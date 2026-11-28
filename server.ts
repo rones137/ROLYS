@@ -94,7 +94,13 @@ import {
 } from './src/shared/quiz.ts';
 import type { DiscoverCategory, PlanTier } from './src/types/anivora.ts';
 
-const __filename = fileURLToPath(import.meta.url);
+const __filename = (() => {
+  try {
+    return fileURLToPath(import.meta.url);
+  } catch {
+    return path.resolve(process.cwd(), 'server.js');
+  }
+})();
 const __dirname = path.dirname(__filename);
 
 if (!getAdminApps().length && firebaseConfig?.projectId) {
@@ -2159,13 +2165,38 @@ async function startServer() {
 }
 
 let cachedApp: express.Express | null = null;
+let bootPromise: Promise<express.Express> | null = null;
+
+async function getApp() {
+  if (cachedApp) return cachedApp;
+  if (!bootPromise) {
+    bootPromise = startServer()
+      .then((app) => {
+        cachedApp = app;
+        return app;
+      })
+      .catch((err) => {
+        bootPromise = null;
+        throw err;
+      });
+  }
+  return bootPromise;
+}
 
 /** Vercel / serverless entry — Express app as request listener. */
 export default async function handler(req: Request, res: Response) {
-  if (!cachedApp) {
-    cachedApp = await startServer();
+  try {
+    const app = await getApp();
+    return app(req, res);
+  } catch (err) {
+    console.error('ANIVORA serverless boot failed:', err);
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'ANIVORA API failed to start.',
+        detail: err instanceof Error ? err.message : 'Unknown boot error',
+      });
+    }
   }
-  return cachedApp(req, res);
 }
 
 if (!process.env.VERCEL) {

@@ -10,3 +10,4 @@ coverage/
 api/index.js.map
 data/
 .aistudio/
+.vercel
