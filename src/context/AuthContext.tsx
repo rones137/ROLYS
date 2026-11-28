@@ -425,6 +425,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
   });
+  const masterSessionRef = useRef<MasterSessionState | null>(masterSession);
+  masterSessionRef.current = masterSession;
   const reconcilingRef = useRef<boolean>(false);
   const authEpochRef = useRef<number>(0);
   const currentUidRef = useRef<string | null>(null);
@@ -709,9 +711,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
 
       const allowUnverifiedAdmin = Boolean(user && isPrimaryAdminEmail(user.email));
+      const hasMasterSession = Boolean(masterSessionRef.current);
 
-      // Always clear user-scoped state on logout OR direct account switch (User A -> User B)
-      if (!user || uidChanged || (!user.emailVerified && !allowUnverifiedAdmin)) {
+      // Always clear user-scoped state on logout OR direct account switch (User A -> User B).
+      // Preserve synthetic master-session profile when Firebase has no user (password unlock path).
+      if ((!user && !hasMasterSession) || (user && uidChanged) || (user && !user.emailVerified && !allowUnverifiedAdmin)) {
         setUserPublic(null);
         setUserPrivate(null);
         setProfiles([]);
@@ -933,6 +937,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
       if (mode) {
         setAuthModalMode(mode);
+      } else if (masterSession) {
+        setAuthModalMode('session');
       } else if (firebaseUser) {
         setAuthModalMode(firebaseUser.emailVerified ? 'session' : 'verify');
       } else {
@@ -940,7 +946,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setAuthModalOpen(true);
     },
-    [firebaseUser]
+    [firebaseUser, masterSession]
   );
 
   const closeAuthModal = useCallback(() => {
@@ -1080,13 +1086,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithEmail: AuthContextValue['signInWithEmail'] = async ({ email, password }) => {
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
     if (!validateEmailAddress(cleanEmail)) {
       const msg = 'Please enter a valid email address.';
       setAuthError(msg);
       return { ok: false, error: msg };
     }
-    if (!password) {
+    if (!cleanPassword) {
       const msg = 'Please enter your password.';
       setAuthError(msg);
       return { ok: false, error: msg };
@@ -1096,8 +1103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       // Owner account: password-only master unlock — never touch Firebase Auth.
-      if (cleanEmail.toLowerCase() === MASTER_ADMIN_EMAIL) {
-        const master = await completeMasterLogin(cleanEmail, password);
+      if (cleanEmail === MASTER_ADMIN_EMAIL) {
+        const master = await completeMasterLogin(cleanEmail, cleanPassword);
         if (!master.ok) {
           const msg = master.error || 'Invalid email or password.';
           setAuthError(msg);
@@ -1114,7 +1121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, cleanPassword);
         if (!cred.user.emailVerified && !isPrimaryAdminEmail(cred.user.email)) {
           setAuthModalMode('verify');
           return { ok: true, needsVerification: true };

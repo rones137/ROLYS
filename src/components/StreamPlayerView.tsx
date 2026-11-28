@@ -335,7 +335,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
       setStreamError(null);
       setAccessGate(null);
       try {
-        const token = firebaseUser ? await getIdToken() : null;
+        const token = await getIdToken();
         const res = await fetch(
           `/api/providers/stream/${media.id}/${episode}?demo=${useShowcaseDemo}`,
           {
@@ -379,12 +379,13 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
 
   // Simultaneous stream session heartbeat (enforces maxSimultaneousStreams per tier)
   useEffect(() => {
-    if (!firebaseUser || !source?.authorized || accessGate) return;
+    if (!source?.authorized || accessGate) return;
     let active = true;
     const sessionId = streamSessionIdRef.current;
 
     const sendHeartbeat = async () => {
       const token = await getIdToken();
+      // Guests and unauthenticated viewers skip heartbeat; master/Firebase sessions enroll.
       if (!token || !active) return;
       try {
         const res = await fetch('/api/streams/session/heartbeat', {
@@ -440,10 +441,11 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
         }).catch(() => {});
       });
     };
-  }, [firebaseUser?.uid, source?.authorized, accessGate, media.id, deviceId, effectiveTier, getIdToken]);
+  }, [source?.authorized, accessGate, media.id, deviceId, effectiveTier, getIdToken]);
 
   const handleSaveOffline = async () => {
-    if (!firebaseUser) {
+    const tokenProbe = await getIdToken();
+    if (!tokenProbe) {
       openAuthModal('signin');
       return;
     }
@@ -495,10 +497,12 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
     }
   };
 
-  // Attach HLS.js when an authorized HLS manifest is active
+  // Attach progressive MP4 test clips or HLS.js when an authorized source is active
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !source?.authorized || !source.hlsUrl) return;
+    const mp4Url = source?.mp4Url || null;
+    const hlsUrl = source?.hlsUrl || null;
+    if (!video || !source?.authorized || (!mp4Url && !hlsUrl)) return;
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -515,10 +519,22 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
       pendingResumeRef.current = savedResumeSec;
     }
 
+    // Prefer local progressive MP4 demos (license-free playback verification).
+    if (mp4Url) {
+      video.src = mp4Url;
+      video.load();
+      return () => {
+        video.removeAttribute('src');
+        video.load();
+      };
+    }
+
+    if (!hlsUrl) return;
+
     if (Hls.isSupported()) {
       const hls = new Hls({ enableWorker: true });
       hlsRef.current = hls;
-      hls.loadSource(source.hlsUrl);
+      hls.loadSource(hlsUrl);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -581,7 +597,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
         }
       });
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = source.hlsUrl;
+      video.src = hlsUrl;
     }
 
     return () => {
@@ -590,7 +606,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
         hlsRef.current = null;
       }
     };
-  }, [source?.hlsUrl, source?.authorized, episode, streamRetryNonce]);
+  }, [source?.mp4Url, source?.hlsUrl, source?.authorized, episode, streamRetryNonce]);
 
   const persistCurrentPosition = useCallback(
     (posSec?: number, targetEpisode?: number) => {
@@ -1182,7 +1198,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
             <Loader2 className="w-7 h-7 text-[#E21B3C] animate-spin" />
             <p className="text-xs text-[#A1A1AA]">Connecting to stream provider...</p>
           </div>
-        ) : source?.authorized && source.hlsUrl ? (
+        ) : source?.authorized && (source.mp4Url || source.hlsUrl) ? (
           <div className={`relative bg-black ${isFullscreen ? 'w-full h-full flex items-center justify-center' : 'aspect-video'}`}>
             <video
               ref={videoRef}
@@ -1257,6 +1273,21 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
                 }
               }}
             />
+
+            {/* Persistent legal / test-playback notice — not a decorative sticker; fixed bottom strip */}
+            {(source.isShowcaseDemo || source.testPlaybackBanner) && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-3 md:px-4 md:pb-4">
+                <div className="mx-auto max-w-3xl rounded-md border border-amber-500/35 bg-[#1a1208]/92 px-3 py-2 text-left shadow-[0_-8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300/90">
+                    Demo playback · No anime license
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[#F5F5F7]/90">
+                    {source.testPlaybackBanner ||
+                      'This clip verifies player controls only. ANIVORA does not hold distribution rights for commercial anime catalogues.'}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Top Cinema Scrim Overlay */}
             <div

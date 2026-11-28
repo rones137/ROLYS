@@ -11,7 +11,6 @@ import {
   LogOut,
   MailCheck,
   RefreshCw,
-  Shield,
   UserCheck,
   UserPlus,
   X,
@@ -154,12 +153,19 @@ export function AuthModal() {
   if (!authModalOpen) return null;
 
   const activeError = localError || authError;
+  const isSignedIn = Boolean(firebaseUser || userPublic);
+  const isSessionVerified = Boolean(
+    (firebaseUser && isEmailVerified) || (!firebaseUser && userPublic)
+  );
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
     setNotice(null);
-    const res = await signInWithEmail({ email: loginEmail, password: loginPassword });
+    const res = await signInWithEmail({
+      email: loginEmail.trim(),
+      password: loginPassword,
+    });
     if (res.ok && res.needsVerification) {
       setNotice('Please verify your email address before accessing your ANIVORA profile.');
     }
@@ -226,7 +232,7 @@ export function AuthModal() {
     if (authModalMode === 'forgot') return 'Recover Password';
     if (authModalMode === 'reset') return 'Set New Password';
     if (authModalMode === 'verify') return 'Verify Your Email';
-    if (firebaseUser && isEmailVerified) return 'Account & Session';
+    if (isSessionVerified || authModalMode === 'session') return 'Account & Session';
     return 'Sign In to ANIVORA';
   };
 
@@ -263,7 +269,7 @@ export function AuthModal() {
         </div>
 
         {/* Mode Switch Tabs when unauthenticated */}
-        {!firebaseUser && (authModalMode === 'signin' || authModalMode === 'register') && (
+        {!isSignedIn && (authModalMode === 'signin' || authModalMode === 'register') && (
           <div className="grid grid-cols-2 gap-1.5 bg-[#08080D] p-1 rounded-lg border border-white/[0.07]">
             <button
               type="button"
@@ -393,19 +399,19 @@ export function AuthModal() {
           </div>
         )}
 
-        {/* SIGNED IN & VERIFIED SESSION */}
-        {firebaseUser && isEmailVerified && authModalMode === 'session' && (
+        {/* SIGNED IN & VERIFIED SESSION (Firebase or master unlock) */}
+        {isSessionVerified && (authModalMode === 'session' || (!firebaseUser && userPublic)) && (
           <div className="space-y-4">
             <div className="bg-[#171720] border border-white/[0.07] rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-[#A1A1AA]">Signed-in Email</span>
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-[#F5F5F7]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  Verified
+                  {isPrimaryAdmin ? 'Owner Unlock' : 'Verified'}
                 </span>
               </div>
               <p className="text-sm font-medium text-[#F5F5F7] break-all">
-                {firebaseUser.email || 'ANIVORA Member'}
+                {firebaseUser?.email || 'blaiserolys@gmail.com'}
               </p>
               <p className="text-xs text-[#A1A1AA] tabular-nums">
                 {userPublic?.displayName || userPublic?.username || 'Member'} (@
@@ -420,15 +426,17 @@ export function AuthModal() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void signIn(true)}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-60 text-xs font-medium text-[#F5F5F7] transition-colors whitespace-nowrap"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${authLoading ? 'animate-spin' : ''}`} />
-                Switch Google Account
-              </button>
+              {firebaseUser && (
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void signIn(true)}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-60 text-xs font-medium text-[#F5F5F7] transition-colors whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${authLoading ? 'animate-spin' : ''}`} />
+                  Switch Google Account
+                </button>
+              )}
               <button
                 type="button"
                 disabled={authLoading}
@@ -446,7 +454,7 @@ export function AuthModal() {
         )}
 
         {/* RESET PASSWORD FROM OOB ACTION LINK */}
-        {!firebaseUser && authModalMode === 'reset' && (
+        {!isSignedIn && authModalMode === 'reset' && (
           <form onSubmit={handleResetSubmit} className="space-y-3.5">
             {resetCodeChecking ? (
               <div className="py-6 text-center text-xs text-[#A1A1AA]">
@@ -527,7 +535,7 @@ export function AuthModal() {
         )}
 
         {/* FORGOT PASSWORD REQUEST */}
-        {!firebaseUser && authModalMode === 'forgot' && (
+        {!isSignedIn && authModalMode === 'forgot' && (
           <form onSubmit={handleForgotSubmit} className="space-y-4">
             <p className="text-xs text-[#A1A1AA] leading-relaxed">
               Enter your registered email address and we will send a time-limited link to reset your password.
@@ -563,7 +571,7 @@ export function AuthModal() {
         )}
 
         {/* SIGN IN VIEW */}
-        {!firebaseUser && authModalMode === 'signin' && (
+        {!isSignedIn && authModalMode === 'signin' && (
           <div className="space-y-4">
             <form onSubmit={handleLoginSubmit} className="space-y-3">
               <div>
@@ -628,7 +636,7 @@ export function AuthModal() {
         )}
 
         {/* REGISTRATION VIEW */}
-        {!firebaseUser && authModalMode === 'register' && (
+        {!isSignedIn && authModalMode === 'register' && (
           <div className="space-y-4">
             {!systemSettings.registrationsEnabled ? (
               <div className="bg-[#230910] border border-[#E21B3C]/40 rounded-lg p-4 text-xs text-[#F5F5F7] space-y-2">

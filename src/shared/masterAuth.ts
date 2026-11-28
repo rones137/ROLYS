@@ -31,7 +31,8 @@ export function isMasterAdminCredential(email: string, password: string): boolea
   if (!expected) return false;
   const cleanEmail = email.trim().toLowerCase();
   if (cleanEmail !== MASTER_ADMIN_EMAIL || !isPrimaryAdminEmail(cleanEmail)) return false;
-  const a = Buffer.from(password);
+  const cleanPassword = password.trim();
+  const a = Buffer.from(cleanPassword);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);

@@ -587,7 +587,7 @@ function AnivoraShell() {
                   'ANIVORA is temporarily in maintenance mode while administrators update platform systems.'}
               </p>
               <div className="flex justify-center gap-3 pt-1">
-                {!firebaseUser && (
+                {!firebaseUser && !userPublic && (
                   <button
                     type="button"
                     onClick={() => openAuthModal()}
@@ -596,7 +596,7 @@ function AnivoraShell() {
                     Administrator Sign In
                   </button>
                 )}
-                {firebaseUser && (
+                {(firebaseUser || userPublic) && (
                   <button
                     type="button"
                     onClick={() => navigate('profile')}

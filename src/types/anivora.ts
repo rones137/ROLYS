@@ -135,6 +135,8 @@ export interface StreamSourceResponse {
   isShowcaseDemo: boolean;
   providerLabel: string;
   notice: string;
+  /** Progressive MP4 test playback (preferred for local license-free demos). */
+  mp4Url?: string | null;
   hlsUrl: string | null;
   audioTracks: { id: string; label: string; language: string }[];
   subtitles: { id: string; label: string; language: string }[];
@@ -146,6 +148,8 @@ export interface StreamSourceResponse {
   offlineDownloadsEnabled?: boolean;
   code?: string;
   requiredTier?: PlanTier;
+  /** Persistent on-player legal/test banner. */
+  testPlaybackBanner?: string | null;
 }
 
 export interface EpisodeListItem {

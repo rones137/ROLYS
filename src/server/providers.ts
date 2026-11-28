@@ -1,19 +1,24 @@
 import type { MangaChapterResponse, MangaPageAsset, StreamSourceResponse } from '../types/anivora.ts';
 import { getMediaDetail } from './anilist.ts';
 
-// Verified CORS-open HLS showcase streams
-const OPEN_LICENSE_HLS_STREAMS = [
+/** Local progressive MP4s used only to verify player UI — not licensed anime. */
+const TEST_PLAYBACK_MP4_STREAMS = [
   {
-    id: 'anivora-showcase-hls',
-    label: 'ANIVORA Adaptive HLS Showcase Stream',
-    url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    id: 'anivora-test-tokyo-leateq',
+    label: 'ANIVORA Test Playback A',
+    title: 'Tokyo / Leat’eq — Playback Verification Clip',
+    mp4Url: '/assets/test-playback/tokyo-leateq-demo.mp4',
   },
   {
-    id: 'anivora-multitrack-hls',
-    label: 'ANIVORA Multi-Track Showcase (Multi-Audio & Subtitle HLS)',
-    url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
+    id: 'anivora-test-bling-bang',
+    label: 'ANIVORA Test Playback B',
+    title: 'Bling-Bang-Bang-Born — Playback Verification Clip',
+    mp4Url: '/assets/test-playback/bling-bang-bang-born-demo.mp4',
   },
 ];
+
+const TEST_PLAYBACK_BANNER =
+  'This video is for playback testing only. Licensed anime titles cannot stream here because ANIVORA does not hold distribution rights for commercial anime catalogues.';
 
 const MANGADEX_API = 'https://api.mangadex.org';
 export const MANGADEX_USER_AGENT = 'Anivora/1.0 (Non-Commercial Anime & Manga Companion)';
@@ -212,27 +217,26 @@ export async function resolveStreamProvider(
     }
   }
 
-  const stream = OPEN_LICENSE_HLS_STREAMS[episode % OPEN_LICENSE_HLS_STREAMS.length];
+  // Alternate the two local test clips by episode so every title can exercise the player.
+  const stream = TEST_PLAYBACK_MP4_STREAMS[(Math.max(1, episode) - 1) % TEST_PLAYBACK_MP4_STREAMS.length];
   return {
     mediaId,
     episode,
     authorized: true,
     isShowcaseDemo: true,
     providerLabel: stream.label,
-    notice: useShowcaseDemo
-      ? 'Playing an authorized open-license HLS showcase stream so all player controls and cross-device resume sync operate genuinely.'
-      : 'Playing the authorized open-license HLS showcase stream (configure AUTHORIZED_VIDEO_PROVIDER_URL & AUTHORIZED_VIDEO_API_KEY in server secrets for commercial partner feeds).',
-    hlsUrl: stream.url,
+    notice:
+      'Test playback active. This clip verifies player controls only — ANIVORA is not licensed to stream commercial anime catalogues.',
+    mp4Url: stream.mp4Url,
+    hlsUrl: null,
+    testPlaybackBanner: TEST_PLAYBACK_BANNER,
     audioTracks: [
-      { id: 'jp', label: 'Japanese (Original Track)', language: 'ja' },
-      { id: 'en', label: 'English (Dub Track)', language: 'en' },
+      { id: 'src', label: 'Source Audio', language: 'und' },
     ],
     subtitles: [
       { id: 'off', label: 'Off', language: 'none' },
-      { id: 'en', label: 'English Subtitles', language: 'en' },
-      { id: 'ja', label: 'Japanese CC', language: 'ja' },
     ],
-    qualities: ['Auto', '1080p', '720p', '480p'],
+    qualities: ['Source'],
   };
 }
 
