@@ -657,7 +657,10 @@ export async function createHostedCheckoutSession(params: {
 
   if (chosenProviderId === 'anivora') {
     const nowIso = new Date().toISOString();
-    const txId = `tx-anivora-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    // Embed plan + interval in the session id so confirm works across serverless instances.
+    const txId = `tx-anivora-${normalizedTier}-${quote.billingInterval}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}`;
     const invoiceNumber = `INV-ANIVORA-${Date.now().toString(36).toUpperCase()}`;
     const periodEnd = new Date();
     periodEnd.setMonth(periodEnd.getMonth() + (quote.billingInterval === 'YEAR' ? 12 : 1));
@@ -732,6 +735,7 @@ export async function createHostedCheckoutSession(params: {
       reason: 'ANIVORA Preview Billing activation',
       actorUid: 'system:anivora-preview-billing',
     });
+    persistBillingState();
 
     const payload = {
       ok: true as const,
@@ -1009,19 +1013,50 @@ export async function confirmHostedCheckoutSession(params: {
     const tx = Object.values(transactions).find(
       (t) => t.uid === params.uid && (t.id === params.sessionId || t.providerSessionId === params.sessionId)
     );
-    if (!tx) {
+    if (tx) {
+      return {
+        ok: true as const,
+        httpStatus: 200,
+        provider: 'anivora' as const,
+        activated: tx.status === 'SUCCEEDED',
+        planTier: tx.planTier,
+        sessionId: params.sessionId,
+      };
+    }
+
+    // Vercel serverless: in-memory tx from session create may be gone.
+    // Session ids encode plan + interval: tx-anivora-{TIER}-{MONTH|YEAR}-{ts}-{rand}
+    const parts = params.sessionId.split('-');
+    // ["tx","anivora",TIER,INTERVAL,ts,rand] — TIER may be PREMIUM_PLUS etc.
+    if (parts[0] !== 'tx' || parts[1] !== 'anivora' || parts.length < 5) {
       return {
         ok: false as const,
         httpStatus: 404,
         error: 'Preview checkout session was not found.',
       };
     }
+    const intervalToken = parts[parts.length - 3];
+    const tierToken = parts.slice(2, parts.length - 3).join('-');
+    const planTier = normalizePlanTier(tierToken || 'BASIC');
+    const billingInterval: BillingInterval =
+      intervalToken === 'YEAR' ? 'YEAR' : 'MONTH';
+
+    setAdminUserSubscriptionControl({
+      uid: params.uid,
+      action: 'SET_TIER',
+      planTier,
+      periodDays: billingInterval === 'YEAR' ? 365 : 31,
+      reason: 'ANIVORA Preview Billing confirm (serverless replay)',
+      actorUid: 'system:anivora-preview-billing',
+    });
+    persistBillingState();
+
     return {
       ok: true as const,
       httpStatus: 200,
       provider: 'anivora' as const,
-      activated: tx.status === 'SUCCEEDED',
-      planTier: tx.planTier,
+      activated: true,
+      planTier,
       sessionId: params.sessionId,
     };
   }
