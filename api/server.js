@@ -1242,8 +1242,152 @@ async function getWeeklyAiringSchedule(kidsSafe) {
   }
 }
 
+// src/server/llmClient.ts
+function getConfiguredAiProviders() {
+  const xai = Boolean(
+    process.env.XAI_API_KEY?.trim() || process.env.GROK_API_KEY?.trim() || process.env.GROK_APIKEY?.trim()
+  );
+  const gemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  return {
+    xai,
+    gemini,
+    any: xai || gemini,
+    primary: xai ? "xai" : gemini ? "gemini" : null
+  };
+}
+function resolveXaiKey() {
+  return process.env.XAI_API_KEY?.trim() || process.env.GROK_API_KEY?.trim() || process.env.GROK_APIKEY?.trim() || null;
+}
+async function generateJsonViaXai(params) {
+  const apiKey = resolveXaiKey();
+  if (!apiKey) {
+    throw new Error("XAI/GROK API key is not configured.");
+  }
+  const models = [
+    process.env.XAI_MODEL?.trim(),
+    "grok-3-mini",
+    "grok-3",
+    "grok-2-latest"
+  ].filter((m) => Boolean(m));
+  let lastError = null;
+  for (const model of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 12e3);
+    try {
+      const res = await fetch("https://api.x.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.4,
+          max_tokens: 1200,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: params.system },
+            { role: "user", content: params.user }
+          ]
+        })
+      });
+      const raw = await res.text();
+      if (!res.ok) {
+        lastError = new Error(`xAI HTTP ${res.status}: ${raw.slice(0, 220)}`);
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          throw lastError;
+        }
+        continue;
+      }
+      const parsed = JSON.parse(raw);
+      const text = String(parsed.choices?.[0]?.message?.content || "").trim();
+      if (!text) {
+        lastError = new Error("xAI returned an empty completion.");
+        continue;
+      }
+      return { text, provider: "xai", model };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (/Incorrect API key|invalid.?api.?key|401|403/i.test(lastError.message)) {
+        throw lastError;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError || new Error("xAI completion failed.");
+}
+async function generateJsonViaGemini(params) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured.");
+  }
+  const { GoogleGenAI: GoogleGenAI2 } = await import("@google/genai");
+  const ai = new GoogleGenAI2({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build"
+      }
+    }
+  });
+  const models = ["gemini-3.1-flash-lite", "gemini-2.0-flash"];
+  let lastError = null;
+  for (const model of models) {
+    try {
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model,
+          contents: params.user,
+          config: {
+            systemInstruction: params.system,
+            responseMimeType: "application/json"
+          }
+        }),
+        new Promise(
+          (_, reject) => setTimeout(
+            () => reject(new Error("TIMEOUT reaching Gemini")),
+            params.timeoutMs ?? 8500
+          )
+        )
+      ]);
+      const text = String(response.text || "").trim();
+      if (!text) {
+        lastError = new Error("Gemini returned an empty response.");
+        continue;
+      }
+      return { text, provider: "gemini", model };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  throw lastError || new Error("Gemini completion failed.");
+}
+async function generateJsonCompletion(params) {
+  const configured = getConfiguredAiProviders();
+  const errors = [];
+  if (configured.xai) {
+    try {
+      return await generateJsonViaXai(params);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (configured.gemini) {
+    try {
+      return await generateJsonViaGemini(params);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (!configured.any) {
+    throw new Error("No AI API key configured (set XAI_API_KEY / GROK_API_KEY or GEMINI_API_KEY).");
+  }
+  throw new Error(errors[0] || "All configured AI providers failed.");
+}
+
 // src/server/aiCompanion.ts
-import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 var AiCompanionHttpError = class extends Error {
   constructor(statusCode, message) {
     super(message);
@@ -1337,75 +1481,6 @@ function extractSearchKeywords(prompt) {
   }
   return void 0;
 }
-function parseGeminiError(err) {
-  const raw = err instanceof Error ? err.message : String(err || "");
-  let code = 0;
-  let apiStatus = "";
-  let apiMessage = raw;
-  if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
-    code = err.status;
-  }
-  const jsonStart = raw.indexOf("{");
-  if (jsonStart !== -1) {
-    try {
-      const parsed = JSON.parse(raw.slice(jsonStart));
-      if (parsed?.error) {
-        if (typeof parsed.error.code === "number") code = parsed.error.code;
-        if (typeof parsed.error.status === "string") apiStatus = parsed.error.status;
-        if (typeof parsed.error.message === "string") apiMessage = parsed.error.message;
-      }
-    } catch {
-    }
-  }
-  const upper = `${apiStatus} ${apiMessage} ${raw}`.toUpperCase();
-  if (code === 503 || upper.includes("UNAVAILABLE") || upper.includes("HIGH DEMAND")) {
-    return {
-      status: 503,
-      message: "The AI curation service is temporarily busy. Please try again in a few moments.",
-      retryable: true
-    };
-  }
-  if (code === 429 || upper.includes("RESOURCE_EXHAUSTED") || upper.includes("QUOTA") || upper.includes("RATE LIMIT")) {
-    return {
-      status: 429,
-      message: "AI request quota is temporarily saturated. Please wait a moment and retry.",
-      retryable: true
-    };
-  }
-  if (code === 400 || upper.includes("API_KEY_INVALID") || upper.includes("INVALID_ARGUMENT")) {
-    return {
-      status: 400,
-      message: "AI service rejected the request configuration. Please verify the server configuration.",
-      retryable: false
-    };
-  }
-  if (code === 403 || upper.includes("PERMISSION_DENIED")) {
-    return {
-      status: 503,
-      message: "AI service credentials lack required permissions. Check Settings > Secrets.",
-      retryable: false
-    };
-  }
-  if (code === 404 || upper.includes("NOT_FOUND")) {
-    return {
-      status: 502,
-      message: "Configured AI curation model is currently unavailable.",
-      retryable: false
-    };
-  }
-  if (upper.includes("TIMEOUT") || upper.includes("FETCH") || upper.includes("ECONNRESET") || upper.includes("NETWORK")) {
-    return {
-      status: 503,
-      message: "Network interruption reaching the AI curation service. Please try again.",
-      retryable: true
-    };
-  }
-  return {
-    status: code >= 400 && code < 600 ? code : 502,
-    message: apiMessage.slice(0, 220) || "AI Companion failed to respond.",
-    retryable: code >= 500
-  };
-}
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -1418,11 +1493,47 @@ function getAiCacheKey(input) {
   const libSig = (input.libraryTitles || []).slice(0, 6).join("|").toLowerCase();
   return `${input.mode}::${input.kidsSafe ? "1" : "0"}::${normMsg}::${libSig}`;
 }
-async function runAnimeCompanion(input) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new AiCompanionHttpError(503, "AI Companion is not configured on the server (missing GEMINI_API_KEY).");
+function cleanExternalMentions(text) {
+  return text.replace(/\bAniList\b/gi, "ANIVORA Catalogue").replace(/\bMyAnimeList\b|\bJikan\b|\bMangaDex\b/gi, "ANIVORA Index");
+}
+function scoreCatalogueMatch(media, input, genre) {
+  const lower = input.message.toLowerCase();
+  let score = (media.averageScore ?? 50) + Math.min(25, Math.log10((media.popularity ?? 1) + 10) * 6);
+  if (genre && media.genres.some((g) => g.toLowerCase() === genre.toLowerCase())) score += 28;
+  for (const g of media.genres) {
+    if (lower.includes(g.toLowerCase())) score += 10;
   }
+  if (/\b(dark|grim|brutal)\b/.test(lower) && media.genres.some((g) => /Horror|Thriller|Psychological|Action/i.test(g))) {
+    score += 12;
+  }
+  if (/\b(wholesome|cozy|relax|slice)\b/.test(lower) && media.genres.includes("Slice of Life")) score += 14;
+  if (/\b(romance|love)\b/.test(lower) && media.genres.includes("Romance")) score += 12;
+  if (input.mode === "HIDDEN_GEMS") {
+    score += Math.max(0, 20 - Math.log10((media.popularity ?? 1) + 10) * 4);
+  }
+  if (input.libraryTitles?.some((t) => t.toLowerCase() === media.title.toLowerCase())) score -= 40;
+  return score;
+}
+function buildCatalogueFallback(input, candidates, genre) {
+  const pickCount = input.mode === "COMPARE" ? 3 : 5;
+  const ranked = [...candidates].sort((a, b) => scoreCatalogueMatch(b, input, genre) - scoreCatalogueMatch(a, input, genre)).slice(0, pickCount);
+  return {
+    summary: cleanExternalMentions(
+      ranked.length ? `Catalogue-grounded picks for \u201C${input.message.slice(0, 80)}\u201D \u2014 every title is verified in the live ANIVORA catalogue.` : "No matching catalogue titles were found for those constraints."
+    ),
+    reasoning: cleanExternalMentions(
+      genre ? `Ranked live catalogue matches with emphasis on ${genre}, score, and tone signals from your request.` : "Ranked live catalogue matches by relevance to your request, community score, and discovery fit."
+    ),
+    recommendations: ranked.map((media) => ({
+      media,
+      whyItFits: cleanExternalMentions(
+        `${media.title} fits via ${media.genres.slice(0, 3).join(", ") || "catalogue tags"}${media.averageScore ? ` \xB7 catalogue score ${media.averageScore}` : ""}.`
+      )
+    })),
+    groundedSource: "ANIVORA Catalogue AI \xB7 Catalogue-Grounded Curation"
+  };
+}
+async function runAnimeCompanion(input) {
   const cacheKey = getAiCacheKey(input);
   if (cacheKey) {
     const cached = AI_RESPONSE_CACHE.get(cacheKey);
@@ -1430,14 +1541,6 @@ async function runAnimeCompanion(input) {
       return cached.result;
     }
   }
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build"
-      }
-    }
-  });
   const rawGenre = extractGenreFromPrompt(input.message);
   const genre = input.kidsSafe && (rawGenre === "Horror" || rawGenre === "Psychological") ? void 0 : rawGenre;
   const requestedType = detectRequestedMediaType(input.message);
@@ -1565,7 +1668,8 @@ CRITICAL RULES:
 1. ONLY select titles present in PROVIDED_CATALOGUE. Never invent titles, IDs, scores, counts, or studios.
 2. NEVER mention any external metadata databases, APIs, or third-party sources; refer only to ANIVORA's catalogue.
 3. Pick ${input.mode === "COMPARE" ? "2 to 4" : "3 to 5"} best matches from PROVIDED_CATALOGUE and return exact numeric "id" and "mediaType" ("ANIME" or "MANGA").
-4. Keep "summary", "reasoning", and each "whyItFits" crisp, insightful, and concise (1-2 sentences each).`;
+4. Keep "summary", "reasoning", and each "whyItFits" crisp, insightful, and concise (1-2 sentences each).
+5. Respond with ONLY a JSON object: {"summary":string,"reasoning":string,"picks":[{"id":number,"mediaType":"ANIME"|"MANGA","whyItFits":string}]}`;
   const historyLines = (input.history || []).slice(-4).map((h) => `${h.role === "user" ? "User" : "Companion"}: ${h.text.slice(0, 220)}`).join("\n");
   const userPrompt = `Mode: ${input.mode} | Request: ${input.message}
 ${historyLines ? `Context:
@@ -1574,84 +1678,47 @@ ${historyLines}
 ` : ""}KidsSafe: ${input.kidsSafe ? "YES" : "NO"}
 PROVIDED_CATALOGUE:
 ${JSON.stringify(groundedContext)}`;
-  const responseSchema = {
-    type: Type.OBJECT,
-    properties: {
-      summary: {
-        type: Type.STRING,
-        description: "Direct 1-2 sentence curation summary answering the user request."
-      },
-      reasoning: {
-        type: Type.STRING,
-        description: "Brief note on themes, tone, pacing, or comparison points across the selected titles."
-      },
-      picks: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.INTEGER, description: "Exact numeric id from PROVIDED_CATALOGUE" },
-            mediaType: { type: Type.STRING, description: 'Exact mediaType ("ANIME" or "MANGA")' },
-            whyItFits: { type: Type.STRING, description: "1-2 sentence reason why this title fits" }
-          },
-          required: ["id", "whyItFits"]
-        }
+  const cacheFinal = (finalResult) => {
+    if (cacheKey) {
+      if (AI_RESPONSE_CACHE.size >= AI_MAX_CACHE_ENTRIES) {
+        const oldestKey = AI_RESPONSE_CACHE.keys().next().value;
+        if (oldestKey) AI_RESPONSE_CACHE.delete(oldestKey);
       }
-    },
-    required: ["summary", "reasoning", "picks"]
-  };
-  const attempts = [
-    { model: "gemini-3.1-flash-lite", useLowThinking: false, delayBeforeMs: 0 },
-    { model: "gemini-3.1-flash-lite", useLowThinking: false, delayBeforeMs: 250 },
-    { model: "gemini-4-hydrogen", useLowThinking: true, delayBeforeMs: 250 }
-  ];
-  let responseText;
-  let usedModel = "gemini-3.1-flash-lite";
-  let lastParsedError = null;
-  for (const attempt of attempts) {
-    if (attempt.delayBeforeMs > 0) {
-      await sleep(attempt.delayBeforeMs);
+      AI_RESPONSE_CACHE.set(cacheKey, {
+        expiresAt: Date.now() + AI_CACHE_TTL_MS,
+        result: finalResult
+      });
     }
+    return finalResult;
+  };
+  const configured = getConfiguredAiProviders();
+  let responseText;
+  let usedLabel = "Catalogue-Grounded Curation";
+  if (configured.any) {
     try {
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: attempt.model,
-          contents: userPrompt,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseSchema,
-            ...attempt.useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}
-          }
-        }),
-        new Promise(
-          (_, reject) => setTimeout(() => reject(new Error("TIMEOUT reaching AI curation service")), 8500)
-        )
-      ]);
-      responseText = (response.text ?? "").trim();
-      usedModel = attempt.model;
-      if (responseText) break;
+      const llm = await generateJsonCompletion({
+        system: systemInstruction,
+        user: userPrompt,
+        timeoutMs: 12e3
+      });
+      responseText = llm.text;
+      usedLabel = llm.provider === "xai" ? `Grok \xB7 ${llm.model}` : llm.model.includes("hydrogen") ? "Deep Curation" : "Instant Curation";
     } catch (err) {
-      const parsedErr = parseGeminiError(err);
-      lastParsedError = parsedErr;
-      if (!parsedErr.retryable) {
-        throw new AiCompanionHttpError(parsedErr.status, parsedErr.message);
-      }
+      console.warn(
+        "AI Companion LLM unavailable, using catalogue fallback:",
+        err instanceof Error ? err.message : err
+      );
     }
   }
   if (!responseText) {
-    const errInfo = lastParsedError || {
-      status: 503,
-      message: "AI curation service is temporarily unavailable. Please try again shortly."
-    };
-    throw new AiCompanionHttpError(errInfo.status, errInfo.message);
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
   }
   const cleanedJson = responseText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/i, "").trim();
   let parsed = {};
   try {
     parsed = JSON.parse(cleanedJson);
   } catch {
-    throw new AiCompanionHttpError(502, "AI Companion returned an unreadable response. Please retry.");
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
   }
   const verifiedRecommendations = [];
   const seenKeys = /* @__PURE__ */ new Set();
@@ -1670,26 +1737,17 @@ ${JSON.stringify(groundedContext)}`;
       }
     }
   }
-  const cleanExternalMentions = (text) => text.replace(/\bAniList\b/gi, "ANIVORA Catalogue").replace(/\bMyAnimeList\b|\bJikan\b|\bMangaDex\b/gi, "ANIVORA Index");
-  const finalResult = {
+  if (verifiedRecommendations.length === 0) {
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
+  }
+  return cacheFinal({
     summary: cleanExternalMentions(
       String(parsed.summary || "Curated recommendations verified against the ANIVORA catalogue.")
     ),
     reasoning: cleanExternalMentions(String(parsed.reasoning || "")),
     recommendations: verifiedRecommendations,
-    groundedSource: usedModel === "gemini-4-hydrogen" ? "ANIVORA Catalogue AI \xB7 Deep Curation" : "ANIVORA Catalogue AI \xB7 Instant Curation"
-  };
-  if (cacheKey) {
-    if (AI_RESPONSE_CACHE.size >= AI_MAX_CACHE_ENTRIES) {
-      const oldestKey = AI_RESPONSE_CACHE.keys().next().value;
-      if (oldestKey) AI_RESPONSE_CACHE.delete(oldestKey);
-    }
-    AI_RESPONSE_CACHE.set(cacheKey, {
-      expiresAt: Date.now() + AI_CACHE_TTL_MS,
-      result: finalResult
-    });
-  }
-  return finalResult;
+    groundedSource: `ANIVORA Catalogue AI \xB7 ${usedLabel}`
+  });
 }
 
 // src/shared/entitlements.ts
@@ -5838,7 +5896,7 @@ function getCuratedSeedQuestions() {
 }
 
 // src/server/quizAi.ts
-import { GoogleGenAI as GoogleGenAI2, ThinkingLevel as ThinkingLevel2, Type as Type2 } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 function stripMarkup(text) {
   return text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -6041,13 +6099,21 @@ async function synthesizeDynamicQuestionsFromCatalogue(params) {
 }
 async function generateAndVerifyAiQuestions(params) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const xaiKey = process.env.XAI_API_KEY?.trim() || process.env.GROK_API_KEY?.trim() || process.env.GROK_APIKEY?.trim();
+  if (!apiKey && !xaiKey) {
+    throw new Error(
+      "No AI API key configured on the server (set XAI_API_KEY / GROK_API_KEY or GEMINI_API_KEY)."
+    );
+  }
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured on the server.");
+    throw new Error(
+      "Quiz AI generation currently requires GEMINI_API_KEY (Grok key is used by AI Companion)."
+    );
   }
   const count = Math.min(8, Math.max(1, params.count || 4));
   const diffMeta = getDifficultyMeta(params.difficulty);
   const catMeta = QUIZ_CATEGORIES.find((c) => c.id === params.category);
-  const ai = new GoogleGenAI2({
+  const ai = new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -6073,21 +6139,21 @@ ${params.topicOrFranchise ? `- Focus Franchise / Topic: ${params.topicOrFranchis
       systemInstruction: "You are an editorial anime encyclopedia quiz author. Output strictly verifiable canonical anime knowledge with unambiguous single correct answers.",
       responseMimeType: "application/json",
       responseSchema: {
-        type: Type2.OBJECT,
+        type: Type.OBJECT,
         properties: {
           questions: {
-            type: Type2.ARRAY,
+            type: Type.ARRAY,
             items: {
-              type: Type2.OBJECT,
+              type: Type.OBJECT,
               properties: {
-                prompt: { type: Type2.STRING },
-                franchise: { type: Type2.STRING },
-                correctAnswer: { type: Type2.STRING },
+                prompt: { type: Type.STRING },
+                franchise: { type: Type.STRING },
+                correctAnswer: { type: Type.STRING },
                 distractors: {
-                  type: Type2.ARRAY,
-                  items: { type: Type2.STRING }
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING }
                 },
-                explanation: { type: Type2.STRING }
+                explanation: { type: Type.STRING }
               },
               required: ["prompt", "franchise", "correctAnswer", "distractors", "explanation"]
             }
@@ -6158,20 +6224,20 @@ CANDIDATES:
 ${JSON.stringify(structuralValid)}`,
     config: {
       systemInstruction: "You are a strict fact-checker. Reject any question that has even slight factual ambiguity or multiple valid answers.",
-      thinkingConfig: { thinkingLevel: ThinkingLevel2.LOW },
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",
       responseSchema: {
-        type: Type2.OBJECT,
+        type: Type.OBJECT,
         properties: {
           reviews: {
-            type: Type2.ARRAY,
+            type: Type.ARRAY,
             items: {
-              type: Type2.OBJECT,
+              type: Type.OBJECT,
               properties: {
-                index: { type: Type2.INTEGER },
-                approved: { type: Type2.BOOLEAN },
-                suggestedDifficulty: { type: Type2.INTEGER },
-                reason: { type: Type2.STRING }
+                index: { type: Type.INTEGER },
+                approved: { type: Type.BOOLEAN },
+                suggestedDifficulty: { type: Type.INTEGER },
+                reason: { type: Type.STRING }
               },
               required: ["index", "approved", "suggestedDifficulty", "reason"]
             }
@@ -8540,7 +8606,17 @@ async function startServer() {
           status: reg.hasYouTubeTrailers ? "OPERATIONAL" : "CATALOGUE_TRAILERS_ONLY",
           mode: reg.hasYouTubeTrailers ? "Server Secret Configured" : "Using Indexed Official Trailer IDs"
         },
-        { name: "Gemini AI Companion", status: process.env.GEMINI_API_KEY ? "OPERATIONAL" : "MISSING_KEY", mode: "gemini-3.1-flash-lite (instant primary) + gemini-4-hydrogen" },
+        (() => {
+          const hasXai = Boolean(
+            process.env.XAI_API_KEY?.trim() || process.env.GROK_API_KEY?.trim() || process.env.GROK_APIKEY?.trim()
+          );
+          const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+          return {
+            name: "ANIVORA AI Companion",
+            status: hasXai || hasGemini ? "OPERATIONAL" : "CATALOGUE_FALLBACK",
+            mode: hasXai ? "Grok / xAI (primary) + catalogue-grounded failover" : hasGemini ? "Gemini (primary) + catalogue-grounded failover" : "Catalogue-grounded curation (no LLM key)"
+          };
+        })(),
         {
           name: "Cloudflare Stream Media Origin",
           status: cfConnected ? "CONFIGURED" : "NOT_CONNECTED",

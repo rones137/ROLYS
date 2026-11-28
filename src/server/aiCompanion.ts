@@ -1,5 +1,5 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { discoverMedia, getHomeCatalogue, getMediaDetail } from './anilist.ts';
+import { generateJsonCompletion, getConfiguredAiProviders } from './llmClient.ts';
 import type { MediaDetail, MediaSummary, MediaType } from '../types/anivora.ts';
 
 export type AiMode =
@@ -156,85 +156,6 @@ function extractSearchKeywords(prompt: string): string | undefined {
   return undefined;
 }
 
-function parseGeminiError(err: unknown): { status: number; message: string; retryable: boolean } {
-  const raw = err instanceof Error ? err.message : String(err || '');
-  let code = 0;
-  let apiStatus = '';
-  let apiMessage = raw;
-
-  // Check numeric status on SDK error object if present
-  if (err && typeof err === 'object' && 'status' in err && typeof (err as { status?: unknown }).status === 'number') {
-    code = (err as { status: number }).status;
-  }
-
-  // Extract JSON payload embedded inside SDK error messages
-  const jsonStart = raw.indexOf('{');
-  if (jsonStart !== -1) {
-    try {
-      const parsed = JSON.parse(raw.slice(jsonStart)) as {
-        error?: { code?: number; message?: string; status?: string };
-      };
-      if (parsed?.error) {
-        if (typeof parsed.error.code === 'number') code = parsed.error.code;
-        if (typeof parsed.error.status === 'string') apiStatus = parsed.error.status;
-        if (typeof parsed.error.message === 'string') apiMessage = parsed.error.message;
-      }
-    } catch {
-      // Non-JSON error message; fall back to regex inspection
-    }
-  }
-
-  const upper = `${apiStatus} ${apiMessage} ${raw}`.toUpperCase();
-  if (code === 503 || upper.includes('UNAVAILABLE') || upper.includes('HIGH DEMAND')) {
-    return {
-      status: 503,
-      message: 'The AI curation service is temporarily busy. Please try again in a few moments.',
-      retryable: true,
-    };
-  }
-  if (code === 429 || upper.includes('RESOURCE_EXHAUSTED') || upper.includes('QUOTA') || upper.includes('RATE LIMIT')) {
-    return {
-      status: 429,
-      message: 'AI request quota is temporarily saturated. Please wait a moment and retry.',
-      retryable: true,
-    };
-  }
-  if (code === 400 || upper.includes('API_KEY_INVALID') || upper.includes('INVALID_ARGUMENT')) {
-    return {
-      status: 400,
-      message: 'AI service rejected the request configuration. Please verify the server configuration.',
-      retryable: false,
-    };
-  }
-  if (code === 403 || upper.includes('PERMISSION_DENIED')) {
-    return {
-      status: 503,
-      message: 'AI service credentials lack required permissions. Check Settings > Secrets.',
-      retryable: false,
-    };
-  }
-  if (code === 404 || upper.includes('NOT_FOUND')) {
-    return {
-      status: 502,
-      message: 'Configured AI curation model is currently unavailable.',
-      retryable: false,
-    };
-  }
-  if (upper.includes('TIMEOUT') || upper.includes('FETCH') || upper.includes('ECONNRESET') || upper.includes('NETWORK')) {
-    return {
-      status: 503,
-      message: 'Network interruption reaching the AI curation service. Please try again.',
-      retryable: true,
-    };
-  }
-
-  return {
-    status: code >= 400 && code < 600 ? code : 502,
-    message: apiMessage.slice(0, 220) || 'AI Companion failed to respond.',
-    retryable: code >= 500,
-  };
-}
-
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -250,12 +171,65 @@ function getAiCacheKey(input: CompanionRequest): string | null {
   return `${input.mode}::${input.kidsSafe ? '1' : '0'}::${normMsg}::${libSig}`;
 }
 
-export async function runAnimeCompanion(input: CompanionRequest): Promise<CompanionResult> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new AiCompanionHttpError(503, 'AI Companion is not configured on the server (missing GEMINI_API_KEY).');
-  }
+function cleanExternalMentions(text: string) {
+  return text
+    .replace(/\bAniList\b/gi, 'ANIVORA Catalogue')
+    .replace(/\bMyAnimeList\b|\bJikan\b|\bMangaDex\b/gi, 'ANIVORA Index');
+}
 
+function scoreCatalogueMatch(media: MediaSummary, input: CompanionRequest, genre?: string): number {
+  const lower = input.message.toLowerCase();
+  let score = (media.averageScore ?? 50) + Math.min(25, Math.log10((media.popularity ?? 1) + 10) * 6);
+  if (genre && media.genres.some((g) => g.toLowerCase() === genre.toLowerCase())) score += 28;
+  for (const g of media.genres) {
+    if (lower.includes(g.toLowerCase())) score += 10;
+  }
+  if (/\b(dark|grim|brutal)\b/.test(lower) && media.genres.some((g) => /Horror|Thriller|Psychological|Action/i.test(g))) {
+    score += 12;
+  }
+  if (/\b(wholesome|cozy|relax|slice)\b/.test(lower) && media.genres.includes('Slice of Life')) score += 14;
+  if (/\b(romance|love)\b/.test(lower) && media.genres.includes('Romance')) score += 12;
+  if (input.mode === 'HIDDEN_GEMS') {
+    score += Math.max(0, 20 - Math.log10((media.popularity ?? 1) + 10) * 4);
+  }
+  if (input.libraryTitles?.some((t) => t.toLowerCase() === media.title.toLowerCase())) score -= 40;
+  return score;
+}
+
+function buildCatalogueFallback(
+  input: CompanionRequest,
+  candidates: MediaSummary[],
+  genre?: string
+): CompanionResult {
+  const pickCount = input.mode === 'COMPARE' ? 3 : 5;
+  const ranked = [...candidates]
+    .sort((a, b) => scoreCatalogueMatch(b, input, genre) - scoreCatalogueMatch(a, input, genre))
+    .slice(0, pickCount);
+
+  return {
+    summary: cleanExternalMentions(
+      ranked.length
+        ? `Catalogue-grounded picks for “${input.message.slice(0, 80)}” — every title is verified in the live ANIVORA catalogue.`
+        : 'No matching catalogue titles were found for those constraints.'
+    ),
+    reasoning: cleanExternalMentions(
+      genre
+        ? `Ranked live catalogue matches with emphasis on ${genre}, score, and tone signals from your request.`
+        : 'Ranked live catalogue matches by relevance to your request, community score, and discovery fit.'
+    ),
+    recommendations: ranked.map((media) => ({
+      media,
+      whyItFits: cleanExternalMentions(
+        `${media.title} fits via ${media.genres.slice(0, 3).join(', ') || 'catalogue tags'}${
+          media.averageScore ? ` · catalogue score ${media.averageScore}` : ''
+        }.`
+      ),
+    })),
+    groundedSource: 'ANIVORA Catalogue AI · Catalogue-Grounded Curation',
+  };
+}
+
+export async function runAnimeCompanion(input: CompanionRequest): Promise<CompanionResult> {
   const cacheKey = getAiCacheKey(input);
   if (cacheKey) {
     const cached = AI_RESPONSE_CACHE.get(cacheKey);
@@ -263,15 +237,6 @@ export async function runAnimeCompanion(input: CompanionRequest): Promise<Compan
       return cached.result;
     }
   }
-
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
 
   // Step 1: Gather verified real-time catalogue candidates with compact network fan-out
   const rawGenre = extractGenreFromPrompt(input.message);
@@ -443,7 +408,8 @@ CRITICAL RULES:
 1. ONLY select titles present in PROVIDED_CATALOGUE. Never invent titles, IDs, scores, counts, or studios.
 2. NEVER mention any external metadata databases, APIs, or third-party sources; refer only to ANIVORA's catalogue.
 3. Pick ${input.mode === 'COMPARE' ? '2 to 4' : '3 to 5'} best matches from PROVIDED_CATALOGUE and return exact numeric "id" and "mediaType" ("ANIME" or "MANGA").
-4. Keep "summary", "reasoning", and each "whyItFits" crisp, insightful, and concise (1-2 sentences each).`;
+4. Keep "summary", "reasoning", and each "whyItFits" crisp, insightful, and concise (1-2 sentences each).
+5. Respond with ONLY a JSON object: {"summary":string,"reasoning":string,"picks":[{"id":number,"mediaType":"ANIME"|"MANGA","whyItFits":string}]}`;
 
   const historyLines = (input.history || [])
     .slice(-4)
@@ -455,87 +421,51 @@ ${historyLines ? `Context:\n${historyLines}\n` : ''}${input.libraryTitles?.lengt
 PROVIDED_CATALOGUE:
 ${JSON.stringify(groundedContext)}`;
 
-  const responseSchema = {
-    type: Type.OBJECT,
-    properties: {
-      summary: {
-        type: Type.STRING,
-        description: 'Direct 1-2 sentence curation summary answering the user request.',
-      },
-      reasoning: {
-        type: Type.STRING,
-        description: 'Brief note on themes, tone, pacing, or comparison points across the selected titles.',
-      },
-      picks: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.INTEGER, description: 'Exact numeric id from PROVIDED_CATALOGUE' },
-            mediaType: { type: Type.STRING, description: 'Exact mediaType ("ANIME" or "MANGA")' },
-            whyItFits: { type: Type.STRING, description: '1-2 sentence reason why this title fits' },
-          },
-          required: ['id', 'whyItFits'],
-        },
-      },
-    },
-    required: ['summary', 'reasoning', 'picks'],
+  const cacheFinal = (finalResult: CompanionResult) => {
+    if (cacheKey) {
+      if (AI_RESPONSE_CACHE.size >= AI_MAX_CACHE_ENTRIES) {
+        const oldestKey = AI_RESPONSE_CACHE.keys().next().value;
+        if (oldestKey) AI_RESPONSE_CACHE.delete(oldestKey);
+      }
+      AI_RESPONSE_CACHE.set(cacheKey, {
+        expiresAt: Date.now() + AI_CACHE_TTL_MS,
+        result: finalResult,
+      });
+    }
+    return finalResult;
   };
 
-  // Prioritize gemini-3.1-flash-lite (minimal thinking latency) first, with gemini-4-hydrogen (LOW thinking) failover
-  const attempts: { model: string; useLowThinking: boolean; delayBeforeMs: number }[] = [
-    { model: 'gemini-3.1-flash-lite', useLowThinking: false, delayBeforeMs: 0 },
-    { model: 'gemini-3.1-flash-lite', useLowThinking: false, delayBeforeMs: 250 },
-    { model: 'gemini-4-hydrogen', useLowThinking: true, delayBeforeMs: 250 },
-  ];
-
+  const configured = getConfiguredAiProviders();
   let responseText: string | undefined;
-  let usedModel = 'gemini-3.1-flash-lite';
-  let lastParsedError: { status: number; message: string; retryable: boolean } | null = null;
+  let usedLabel = 'Catalogue-Grounded Curation';
 
-  for (const attempt of attempts) {
-    if (attempt.delayBeforeMs > 0) {
-      await sleep(attempt.delayBeforeMs);
-    }
+  if (configured.any) {
     try {
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: attempt.model,
-          contents: userPrompt,
-          config: {
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema,
-            ...(attempt.useLowThinking
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-          },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('TIMEOUT reaching AI curation service')), 8500)
-        ),
-      ]);
-      responseText = (response.text ?? '').trim();
-      usedModel = attempt.model;
-      if (responseText) break;
+      const llm = await generateJsonCompletion({
+        system: systemInstruction,
+        user: userPrompt,
+        timeoutMs: 12000,
+      });
+      responseText = llm.text;
+      usedLabel =
+        llm.provider === 'xai'
+          ? `Grok · ${llm.model}`
+          : llm.model.includes('hydrogen')
+            ? 'Deep Curation'
+            : 'Instant Curation';
     } catch (err) {
-      const parsedErr = parseGeminiError(err);
-      lastParsedError = parsedErr;
-      if (!parsedErr.retryable) {
-        throw new AiCompanionHttpError(parsedErr.status, parsedErr.message);
-      }
+      // Invalid / exhausted keys fall through to catalogue-grounded ranking so Companion stays usable.
+      console.warn(
+        'AI Companion LLM unavailable, using catalogue fallback:',
+        err instanceof Error ? err.message : err
+      );
     }
   }
 
   if (!responseText) {
-    const errInfo = lastParsedError || {
-      status: 503,
-      message: 'AI curation service is temporarily unavailable. Please try again shortly.',
-    };
-    throw new AiCompanionHttpError(errInfo.status, errInfo.message);
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
   }
 
-  // Strip optional markdown code fences before JSON parsing
   const cleanedJson = responseText
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
@@ -551,7 +481,7 @@ ${JSON.stringify(groundedContext)}`;
   try {
     parsed = JSON.parse(cleanedJson);
   } catch {
-    throw new AiCompanionHttpError(502, 'AI Companion returned an unreadable response. Please retry.');
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
   }
 
   const verifiedRecommendations: { media: MediaSummary; whyItFits: string }[] = [];
@@ -576,33 +506,16 @@ ${JSON.stringify(groundedContext)}`;
     }
   }
 
-  const cleanExternalMentions = (text: string) =>
-    text
-      .replace(/\bAniList\b/gi, 'ANIVORA Catalogue')
-      .replace(/\bMyAnimeList\b|\bJikan\b|\bMangaDex\b/gi, 'ANIVORA Index');
+  if (verifiedRecommendations.length === 0) {
+    return cacheFinal(buildCatalogueFallback(input, candidates, genre));
+  }
 
-  const finalResult: CompanionResult = {
+  return cacheFinal({
     summary: cleanExternalMentions(
       String(parsed.summary || 'Curated recommendations verified against the ANIVORA catalogue.')
     ),
     reasoning: cleanExternalMentions(String(parsed.reasoning || '')),
     recommendations: verifiedRecommendations,
-    groundedSource:
-      usedModel === 'gemini-4-hydrogen'
-        ? 'ANIVORA Catalogue AI · Deep Curation'
-        : 'ANIVORA Catalogue AI · Instant Curation',
-  };
-
-  if (cacheKey) {
-    if (AI_RESPONSE_CACHE.size >= AI_MAX_CACHE_ENTRIES) {
-      const oldestKey = AI_RESPONSE_CACHE.keys().next().value;
-      if (oldestKey) AI_RESPONSE_CACHE.delete(oldestKey);
-    }
-    AI_RESPONSE_CACHE.set(cacheKey, {
-      expiresAt: Date.now() + AI_CACHE_TTL_MS,
-      result: finalResult,
-    });
-  }
-
-  return finalResult;
+    groundedSource: `ANIVORA Catalogue AI · ${usedLabel}`,
+  });
 }

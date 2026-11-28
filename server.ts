@@ -1379,7 +1379,23 @@ app.get('/api/subscriptions/plans', async (_req, res) => {
           status: reg.hasYouTubeTrailers ? 'OPERATIONAL' : 'CATALOGUE_TRAILERS_ONLY',
           mode: reg.hasYouTubeTrailers ? 'Server Secret Configured' : 'Using Indexed Official Trailer IDs',
         },
-        { name: 'Gemini AI Companion', status: process.env.GEMINI_API_KEY ? 'OPERATIONAL' : 'MISSING_KEY', mode: 'gemini-3.1-flash-lite (instant primary) + gemini-4-hydrogen' },
+        (() => {
+          const hasXai = Boolean(
+            process.env.XAI_API_KEY?.trim() ||
+              process.env.GROK_API_KEY?.trim() ||
+              process.env.GROK_APIKEY?.trim()
+          );
+          const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+          return {
+            name: 'ANIVORA AI Companion',
+            status: hasXai || hasGemini ? 'OPERATIONAL' : 'CATALOGUE_FALLBACK',
+            mode: hasXai
+              ? 'Grok / xAI (primary) + catalogue-grounded failover'
+              : hasGemini
+                ? 'Gemini (primary) + catalogue-grounded failover'
+                : 'Catalogue-grounded curation (no LLM key)',
+          };
+        })(),
         {
           name: 'Cloudflare Stream Media Origin',
           status: cfConnected ? 'CONFIGURED' : 'NOT_CONNECTED',

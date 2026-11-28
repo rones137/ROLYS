@@ -283,8 +283,19 @@ export async function generateAndVerifyAiQuestions(params: {
   existingQuestions: QuizQuestionInternal[];
 }): Promise<AiGeneratedBatchResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const xaiKey =
+    process.env.XAI_API_KEY?.trim() ||
+    process.env.GROK_API_KEY?.trim() ||
+    process.env.GROK_APIKEY?.trim();
+  if (!apiKey && !xaiKey) {
+    throw new Error(
+      'No AI API key configured on the server (set XAI_API_KEY / GROK_API_KEY or GEMINI_API_KEY).'
+    );
+  }
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
+    throw new Error(
+      'Quiz AI generation currently requires GEMINI_API_KEY (Grok key is used by AI Companion).'
+    );
   }
 
   const count = Math.min(8, Math.max(1, params.count || 4));
