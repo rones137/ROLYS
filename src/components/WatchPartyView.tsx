@@ -349,7 +349,8 @@ export function WatchPartyView({ seedMedia }: WatchPartyViewProps) {
   }
 
   if (activeParty) {
-    const isHost = activeParty.hostUid === firebaseUser.uid;
+    const sessionUid = firebaseUser?.uid || userPublic?.uid || '';
+    const isHost = Boolean(sessionUid) && activeParty.hostUid === sessionUid;
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 bg-[#101018] border border-white/[0.08] rounded-xl p-4">
