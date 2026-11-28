@@ -5,7 +5,6 @@ import {
   Crown,
   Globe,
   Lock,
-  ShieldCheck,
   Sparkles,
   Tag,
   X,
@@ -322,62 +321,39 @@ export function MembershipView({
         </div>
       )}
 
-      {/* Payment Methods & Promotional Code Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-[#101018] border border-white/[0.08] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-xs font-semibold text-[#F5F5F7]">Payment Methods:</span>
-            <PaymentBrandMark method="VISA" />
-            <PaymentBrandMark method="MASTERCARD" />
-            <PaymentBrandMark method="APPLE_PAY" />
-            <PaymentBrandMark method="GOOGLE_PAY" />
-            <PaymentBrandMark method="PAYPAL" />
+      {/* Compact promo + accepted cards */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#101018] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <PaymentBrandMark method="VISA" />
+          <PaymentBrandMark method="MASTERCARD" />
+          <PaymentBrandMark method="APPLE_PAY" />
+          <PaymentBrandMark method="GOOGLE_PAY" />
+          <PaymentBrandMark method="PAYPAL" />
+        </div>
+        <div className="flex items-center gap-2 min-w-[220px] flex-1 sm:flex-initial sm:max-w-xs">
+          <div className="relative flex-1">
+            <Tag className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={promoDraft}
+              onChange={(e) => setPromoDraft(e.target.value.toUpperCase())}
+              placeholder="Promo code"
+              className="w-full pl-8 pr-3 py-1.5 bg-[#171720] border border-white/10 rounded-lg text-xs font-mono text-[#F5F5F7]"
+            />
           </div>
-          <p className="text-[11px] text-[#A1A1AA]">
-            VAT / regional taxes computed transparently at checkout
+          <button
+            type="button"
+            onClick={() => applyPromoCode(promoDraft)}
+            className="px-3 py-1.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-xs font-medium text-[#F5F5F7]"
+          >
+            Apply
+          </button>
+        </div>
+        {promoFeedback && (
+          <p className={`w-full text-[11px] ${appliedPromo ? 'text-emerald-400' : 'text-[#FF3655]'}`}>
+            {promoFeedback}
           </p>
-        </div>
-
-        <div className="lg:col-span-5 bg-[#101018] border border-white/[0.08] rounded-xl p-4 space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Tag className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={promoDraft}
-                onChange={(e) => setPromoDraft(e.target.value.toUpperCase())}
-                placeholder="Enter promo code (e.g. ANIMEWELCOME)"
-                className="w-full pl-8 pr-3 py-1.5 bg-[#171720] border border-white/10 rounded-lg text-xs font-mono text-[#F5F5F7]"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => applyPromoCode(promoDraft)}
-              className="px-3 py-1.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-xs font-medium text-[#F5F5F7]"
-            >
-              Apply
-            </button>
-          </div>
-          {promoFeedback ? (
-            <p className={`text-[11px] ${appliedPromo ? 'text-emerald-400' : 'text-[#FF3655]'}`}>
-              {promoFeedback}
-            </p>
-          ) : activePromos.length > 0 ? (
-            <p className="text-[11px] text-[#A1A1AA]">
-              Active offers:{' '}
-              {activePromos.map((p, idx) => (
-                <button
-                  key={p.code}
-                  type="button"
-                  onClick={() => applyPromoCode(p.code)}
-                  className="text-[#FF3655] hover:underline font-mono mr-2"
-                >
-                  {p.code} (-{p.discountPct}%){idx < activePromos.length - 1 ? ',' : ''}
-                </button>
-              ))}
-            </p>
-          ) : null}
-        </div>
+        )}
       </div>
 
       {checkoutBanner && (
@@ -694,45 +670,9 @@ export function MembershipView({
         </div>
       </section>
 
-      {/* Replaceable Payment Provider Transparency */}
-      <section className="bg-[#101018] border border-white/[0.08] rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#E21B3C]" />
-            <h2 className="font-display text-lg font-semibold text-[#F5F5F7]">
-              International Payment Processors &amp; Merchant Readiness
-            </h2>
-          </div>
-          <span className="text-[11px] font-mono text-[#A1A1AA]">
-            Settlement Currency: {planPricing.settlementCurrency} · {planPricing.settlementSchedule}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(data?.paymentProviders || []).map((prov) => (
-            <div
-              key={prov.id}
-              className="bg-[#171720] border border-white/[0.06] rounded-lg p-4 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[#F5F5F7]">{prov.name}</p>
-                <span
-                  className={`text-[10px] font-mono ${
-                    prov.connected ? 'text-emerald-400' : 'text-[#FF3655]'
-                  }`}
-                >
-                  {prov.status}
-                </span>
-              </div>
-              <p className="text-[11px] text-[#A1A1AA]">{prov.region}</p>
-              <p className="text-xs text-[#A1A1AA] leading-relaxed">{prov.note}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* Downgrade Confirmation Modal */}
       {downgradeTarget && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#101018] border border-white/15 rounded-2xl p-6 space-y-4">
             <h3 className="font-display text-lg font-bold text-[#F5F5F7]">
               Downgrade to {downgradeTarget.name} Plan?

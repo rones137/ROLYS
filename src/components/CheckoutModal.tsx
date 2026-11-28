@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Globe, Lock, ShieldCheck, Tag, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, CheckCircle2, CreditCard, Lock, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PaymentBrandMark } from './PaymentBrandMarks';
 import type {
@@ -75,6 +76,13 @@ const COUNTRIES = [
   { code: 'BR', name: 'Brazil' },
 ];
 
+type PayOption = 'CARD' | 'APPLE_PAY' | 'GOOGLE_PAY' | 'PAYPAL';
+
+function optionToMethod(option: PayOption): PaymentMethodId {
+  if (option === 'CARD') return 'VISA';
+  return option;
+}
+
 export function CheckoutModal({
   open,
   planTier,
@@ -99,7 +107,6 @@ export function CheckoutModal({
     signedInEmail,
     userPublic,
     userPrivate,
-    planPricing,
     openAuthModal,
     getIdToken,
   } = useAuth();
@@ -109,18 +116,20 @@ export function CheckoutModal({
   const [billingInterval, setBillingInterval] = useState<BillingInterval>(initialInterval);
   const [promoDraft, setPromoDraft] = useState(initialPromoCode);
   const [appliedPromo, setAppliedPromo] = useState(initialPromoCode.trim().toUpperCase());
+  const [showPromo, setShowPromo] = useState(Boolean(initialPromoCode));
   const [countryCode, setCountryCode] = useState('US');
   const [billingName, setBillingName] = useState(userPublic?.username || '');
-  const [billingEmail, setBillingEmail] = useState(userPrivate?.email || firebaseUser?.email || '');
-  const [postalCode, setPostalCode] = useState('');
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('VISA');
+  const [billingEmail, setBillingEmail] = useState(
+    userPrivate?.email || firebaseUser?.email || signedInEmail || ''
+  );
+  const [payOption, setPayOption] = useState<PayOption>('CARD');
   const [config, setConfig] = useState<PaymentConfigPayload | null>(null);
   const [quote, setQuote] = useState<QuotePayload | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutState, setCheckoutState] = useState<
     | { kind: 'idle' }
     | { kind: 'redirecting'; message: string }
-    | { kind: 'error'; title: string; message: string; missingCredentials?: string[] }
+    | { kind: 'error'; title: string; message: string }
   >({ kind: 'idle' });
 
   const [idempotencyKey] = useState(
@@ -137,18 +146,27 @@ export function CheckoutModal({
     setBillingInterval(initialInterval);
     setPromoDraft(initialPromoCode);
     setAppliedPromo(initialPromoCode.trim().toUpperCase());
+    setShowPromo(Boolean(initialPromoCode));
+    setCheckoutState({ kind: 'idle' });
   }, [initialCurrency, initialInterval, initialPromoCode, open]);
 
   useEffect(() => {
     if (userPublic?.username && !billingName) setBillingName(userPublic.username);
-    if ((userPrivate?.email || firebaseUser?.email) && !billingEmail) {
-      setBillingEmail(userPrivate?.email || firebaseUser?.email || '');
-    }
-  }, [userPublic?.username, userPrivate?.email, firebaseUser?.email]);
+    const nextEmail = userPrivate?.email || firebaseUser?.email || signedInEmail || '';
+    if (nextEmail && !billingEmail) setBillingEmail(nextEmail);
+  }, [userPublic?.username, userPrivate?.email, firebaseUser?.email, signedInEmail]);
 
   useEffect(() => {
     if (!open) return;
-    setCheckoutState({ kind: 'idle' });
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     fetch(`/api/payments/config?country=${encodeURIComponent(countryCode)}`)
       .then((r) => r.json())
       .then((json) => setConfig(json as PaymentConfigPayload))
@@ -170,35 +188,28 @@ export function CheckoutModal({
       .catch(() => setQuote(null));
   }, [open, planTier, billingInterval, currency, countryCode, appliedPromo]);
 
-  const primaryMethods = (config?.methods || []).filter((m) => m.tier === 'PRIMARY');
-  const secondaryMethods = (config?.methods || []).filter((m) => {
-    if (m.tier !== 'SECONDARY') return false;
-    if (!m.supportedInCountry) return false;
-    if (m.requiresAppleDevice && !supportsApplePayDevice) return false;
-    return true;
-  });
-
-  const visibleMethodIds = useMemo(
-    () => new Set([...primaryMethods, ...secondaryMethods].map((m) => m.id)),
-    [primaryMethods, secondaryMethods]
-  );
-
-  useEffect(() => {
-    if (config && visibleMethodIds.size > 0 && !visibleMethodIds.has(selectedMethod)) {
-      setSelectedMethod('VISA');
-    }
-  }, [config, visibleMethodIds, selectedMethod]);
+  const methodReady = useMemo(() => {
+    const map = new Map((config?.methods || []).map((m) => [m.id, m]));
+    return {
+      card: Boolean(map.get('VISA')?.processorReady || map.get('MASTERCARD')?.processorReady),
+      apple: Boolean(map.get('APPLE_PAY')?.processorReady && supportsApplePayDevice),
+      google: Boolean(map.get('GOOGLE_PAY')?.processorReady),
+      paypal: Boolean(map.get('PAYPAL')?.processorReady),
+    };
+  }, [config, supportsApplePayDevice]);
 
   if (!open) return null;
 
+  const selectedMethod = optionToMethod(payOption);
   const activeMethodObj = config?.methods.find((m) => m.id === selectedMethod);
   const selectedProvider =
-    activeMethodObj?.recommendedProvider || (selectedMethod === 'PAYPAL' ? 'paypal' : 'stripe');
+    activeMethodObj?.recommendedProvider || (payOption === 'PAYPAL' ? 'paypal' : 'stripe');
   const selectedProviderInfo = config?.providers.find((p) => p.id === selectedProvider);
-
-  const handleApplyPromo = () => {
-    setAppliedPromo(promoDraft.trim().toUpperCase());
-  };
+  const processorConnected = selectedProviderInfo?.connected ?? false;
+  const totalLabel = quote
+    ? `${quote.currencySymbol}${quote.totalAmount.toFixed(quote.currency === 'JPY' ? 0 : 2)}`
+    : '—';
+  const intervalLabel = billingInterval === 'YEAR' ? 'year' : 'month';
 
   const handleProceedCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,7 +241,6 @@ export function CheckoutModal({
           currency,
           billingName: billingName.trim(),
           countryCode,
-          postalCode: postalCode.trim() || undefined,
           idempotencyKey,
         }),
       });
@@ -239,20 +249,13 @@ export function CheckoutModal({
         checkoutUrl?: string;
         error?: string;
         code?: string;
-        missingCredentials?: string[];
       };
 
       if (!res.ok) {
         setCheckoutState({
           kind: 'error',
-          title:
-            data.code === 'GATEWAY_NOT_CONNECTED'
-              ? 'Payment Processor Not Connected'
-              : 'Checkout Could Not Start',
-          message:
-            data.error ||
-            'Unable to initiate hosted payment checkout. No charge was made.',
-          missingCredentials: data.missingCredentials,
+          title: 'Payment could not start',
+          message: data.error || 'Unable to open checkout. No charge was made.',
         });
         return;
       }
@@ -260,222 +263,75 @@ export function CheckoutModal({
       if (data.checkoutUrl) {
         setCheckoutState({
           kind: 'redirecting',
-          message: 'Redirecting securely to verified processor hosted checkout...',
+          message: 'Opening secure payment…',
         });
         window.location.assign(data.checkoutUrl);
       }
     } catch {
       setCheckoutState({
         kind: 'error',
-        title: 'Network Error',
-        message: 'Could not reach ANIVORA billing server. Please try again.',
+        title: 'Connection error',
+        message: 'Could not reach billing. Check your connection and try again.',
       });
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-4xl bg-[#101018] border border-white/15 rounded-2xl overflow-hidden shadow-2xl my-6">
-        {/* Header */}
-        <div className="px-6 py-4 bg-[#08080D] border-b border-white/[0.08] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Lock className="w-4 h-4 text-[#E21B3C]" />
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#F5F5F7]">
-                Secure International Checkout
-              </h2>
-              <p className="text-[11px] text-[#A1A1AA]">
-                {planName} Plan · {billingInterval === 'YEAR' ? 'Annual' : 'Monthly'} Billing · Hosted PCI-compliant processing
-              </p>
-            </div>
+  const sheet = (
+    <div
+      className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-title"
+    >
+      <button
+        type="button"
+        aria-label="Close checkout"
+        className="absolute inset-0 bg-black/75 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+
+      <div className="relative z-[201] w-full sm:max-w-[420px] max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#111114] border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:mx-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 pt-4 pb-3 bg-[#111114]/95 backdrop-blur border-b border-white/[0.06]">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#A1A1AA]">
+              ANIVORA Checkout
+            </p>
+            <h2 id="checkout-title" className="font-display text-lg font-bold text-[#F5F5F7] truncate">
+              {planName}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close checkout"
-            className="p-1.5 rounded-lg bg-[#171720] border border-white/10 text-[#A1A1AA] hover:text-[#F5F5F7]"
+            aria-label="Close"
+            className="shrink-0 p-2 rounded-full bg-white/5 hover:bg-white/10 text-[#A1A1AA] hover:text-white"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleProceedCheckout} className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Column: Payment Method & Billing Form */}
-          <div className="lg:col-span-7 p-6 space-y-6 border-b lg:border-b-0 lg:border-r border-white/[0.08]">
-            {/* Primary Card Payment Methods */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#F5F5F7]">
-                  Primary Card Methods
+        <form onSubmit={handleProceedCheckout} className="px-5 pb-5 pt-4 space-y-4">
+          <div className="rounded-xl bg-[#0A0A0E] border border-white/[0.07] px-4 py-3.5">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] text-[#A1A1AA]">Due today</p>
+                <p className="font-display text-[28px] leading-none font-bold text-white tabular-nums mt-1">
+                  {totalLabel}
                 </p>
-                <span className="text-[11px] text-[#FF3655]">Recommended Worldwide</span>
+                <p className="text-[11px] text-[#A1A1AA] mt-1.5">
+                  then {totalLabel}/{intervalLabel} · cancel anytime
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {primaryMethods.map((m) => {
-                  const active = selectedMethod === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSelectedMethod(m.id)}
-                      className={`text-left p-4 rounded-xl border transition-all space-y-2 ${
-                        active
-                          ? 'bg-[#230910] border-[#E21B3C] ring-1 ring-[#E21B3C]/60'
-                          : 'bg-[#171720] border-white/10 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <PaymentBrandMark method={m.id} />
-                        <span
-                          className={`text-[10px] font-mono ${
-                            m.processorReady ? 'text-emerald-400' : 'text-[#A1A1AA]'
-                          }`}
-                        >
-                          {m.processorReady ? 'READY' : 'NOT_CONNECTED'}
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold text-[#F5F5F7]">
-                        {m.label} Credit / Debit
-                      </p>
-                      <p className="text-[11px] text-[#A1A1AA] leading-relaxed">{m.note}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Secondary Payment Methods */}
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                Additional International Wallets
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {secondaryMethods.map((m) => {
-                  const active = selectedMethod === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSelectedMethod(m.id)}
-                      className={`text-left p-3 rounded-xl border transition-all space-y-1.5 ${
-                        active
-                          ? 'bg-[#230910] border-[#E21B3C]'
-                          : 'bg-[#171720] border-white/10 hover:border-white/20'
-                      }`}
-                    >
-                      <PaymentBrandMark method={m.id} />
-                      <p className="text-[10px] text-[#A1A1AA]">
-                        {m.processorReady ? 'Available' : 'Processor pending'}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Billing Information */}
-            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <p className="text-xs font-semibold text-[#F5F5F7]">Billing Information</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] text-[#A1A1AA] mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    value={billingName}
-                    onChange={(e) => setBillingName(e.target.value)}
-                    placeholder="Cardholder / Account Name"
-                    className="w-full bg-[#171720] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#F5F5F7]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#A1A1AA] mb-1">Receipt Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={billingEmail}
-                    onChange={(e) => setBillingEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full bg-[#171720] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#F5F5F7]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#A1A1AA] mb-1">Country / Region</label>
-                  <select
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-full bg-[#171720] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#F5F5F7]"
-                  >
-                    {COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.name} ({c.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] text-[#A1A1AA] mb-1">Postal / ZIP Code</label>
-                  <input
-                    type="text"
-                    maxLength={24}
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
-                    placeholder="Optional / Region specific"
-                    className="w-full bg-[#171720] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#F5F5F7]"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2 rounded-lg bg-[#171720] border border-white/[0.06] p-3 text-[11px] text-[#A1A1AA]">
-                <ShieldCheck className="w-4 h-4 text-[#E21B3C] shrink-0 mt-0.5" />
-                <span>
-                  For PCI security, ANIVORA never collects or stores raw card numbers or CVV codes.
-                  Card entry &amp; 3D Secure authentication happen strictly on the verified payment processor&apos;s hosted page.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Order Summary, Interval, Promo & Status */}
-          <div className="lg:col-span-5 p-6 bg-[#0C0C14] flex flex-col justify-between space-y-5">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-base font-semibold text-[#F5F5F7]">
-                  Order Summary
-                </h3>
-                {planPricing.localizationEnabled && config?.currencies && (
-                  <div className="inline-flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                    <select
-                      aria-label="Checkout currency"
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value as SupportedCurrencyCode)}
-                      className="bg-[#171720] border border-white/10 rounded px-2 py-1 text-[11px] text-[#F5F5F7]"
-                    >
-                      {(Object.keys(config.currencies) as SupportedCurrencyCode[]).map((code) => (
-                        <option key={code} value={code}>
-                          {code}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Billing Cycle Toggle */}
-              <div className="grid grid-cols-2 gap-1.5 bg-[#171720] p-1 rounded-lg border border-white/10 text-xs">
+              <div className="flex rounded-lg bg-[#17171E] p-0.5 border border-white/10 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setBillingInterval('MONTH')}
-                  className={`py-1.5 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-md font-medium ${
                     billingInterval === 'MONTH'
-                      ? 'bg-[#B11226] text-[#F5F5F7]'
-                      : 'text-[#A1A1AA] hover:text-[#F5F5F7]'
+                      ? 'bg-[#B11226] text-white'
+                      : 'text-[#A1A1AA] hover:text-white'
                   }`}
                 >
                   Monthly
@@ -483,160 +339,273 @@ export function CheckoutModal({
                 <button
                   type="button"
                   onClick={() => setBillingInterval('YEAR')}
-                  className={`py-1.5 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-md font-medium ${
                     billingInterval === 'YEAR'
-                      ? 'bg-[#B11226] text-[#F5F5F7]'
-                      : 'text-[#A1A1AA] hover:text-[#F5F5F7]'
+                      ? 'bg-[#B11226] text-white'
+                      : 'text-[#A1A1AA] hover:text-white'
                   }`}
                 >
-                  Annual (Save ~17%)
+                  Yearly
                 </button>
               </div>
+            </div>
 
-              {/* Promo Code Input */}
-              <div className="space-y-1.5">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Tag className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={promoDraft}
-                      onChange={(e) => setPromoDraft(e.target.value.toUpperCase())}
-                      placeholder="Promo code (optional)"
-                      className="w-full pl-8 pr-3 py-1.5 bg-[#171720] border border-white/10 rounded-lg text-xs font-mono text-[#F5F5F7]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleApplyPromo}
-                    className="px-3 py-1.5 rounded-lg bg-[#171720] border border-white/15 hover:border-[#E21B3C] text-xs font-medium text-[#F5F5F7]"
-                  >
-                    Apply
-                  </button>
-                </div>
-                {quote?.promoCodeApplied && (
-                  <p className="text-[11px] text-emerald-400">
-                    Promo {quote.promoCodeApplied} applied (-{quote.discountPct}%)
-                  </p>
-                )}
-                {quote?.promoError && (
-                  <p className="text-[11px] text-[#FF3655]">{quote.promoError}</p>
-                )}
-              </div>
-
-              <div className="bg-[#171720] border border-white/[0.08] rounded-xl p-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-[#F5F5F7]">{planName}</p>
-                    <p className="text-[11px] text-[#A1A1AA]">
-                      Billed {billingInterval === 'YEAR' ? 'Annually' : 'Monthly'} · Cancel anytime
-                    </p>
-                  </div>
-                  <span className="font-mono font-semibold text-[#F5F5F7] tabular-nums">
-                    {quote ? `${quote.currencySymbol}${quote.listSubtotalAmount}` : '—'}
+            {quote && (
+              <div className="mt-3 pt-3 border-t border-white/[0.06] space-y-1 text-[11px] text-[#A1A1AA]">
+                <div className="flex justify-between">
+                  <span>{planName} plan</span>
+                  <span className="tabular-nums text-[#F5F5F7]">
+                    {quote.currencySymbol}
+                    {quote.listSubtotalAmount}
                   </span>
                 </div>
-
-                {quote && quote.discountAmount > 0 && (
-                  <div className="flex items-center justify-between text-[11px] text-emerald-400">
-                    <span>Promo Discount ({quote.promoCodeApplied})</span>
-                    <span className="font-mono tabular-nums">
+                {quote.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Discount</span>
+                    <span className="tabular-nums">
                       -{quote.currencySymbol}
                       {quote.discountAmount}
                     </span>
                   </div>
                 )}
-
-                <div className="pt-2 border-t border-white/[0.06] space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between text-[#A1A1AA]">
-                    <span>Selected Method</span>
-                    <span className="text-[#F5F5F7] font-medium">
-                      {selectedMethod.replace('_', ' ')}
+                {quote.taxAmount > 0 && (
+                  <div className="flex justify-between">
+                    <span>{quote.taxLabel}</span>
+                    <span className="tabular-nums text-[#F5F5F7]">
+                      {quote.currencySymbol}
+                      {quote.taxAmount}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[#A1A1AA]">
-                    <span>{quote?.taxLabel || 'Estimated Tax'}</span>
-                    <span className="font-mono tabular-nums text-[#F5F5F7]">
-                      {quote ? `${quote.currencySymbol}${quote.taxAmount}` : '—'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#A1A1AA]">
-                    <span>Processor Adapter</span>
-                    <span className="font-mono text-[#FF3655]">
-                      {selectedProviderInfo?.name || selectedProvider}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between text-sm font-bold">
-                  <span className="text-[#F5F5F7]">Total Due</span>
-                  <span className="font-mono text-[#F5F5F7] tabular-nums">
-                    {quote ? `${quote.currencySymbol}${quote.totalAmount} ${quote.currency}` : '—'}
-                  </span>
-                </div>
+                )}
               </div>
+            )}
+          </div>
 
-              {checkoutState.kind === 'error' && (
-                <div className="bg-[#230910] border border-[#E21B3C]/60 rounded-xl p-4 space-y-2 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-[#FF3655]">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{checkoutState.title}</span>
-                  </div>
-                  <p className="text-[#F5F5F7] leading-relaxed">{checkoutState.message}</p>
-                  {checkoutState.missingCredentials && checkoutState.missingCredentials.length > 0 && (
-                    <p className="text-[11px] font-mono text-[#A1A1AA]">
-                      Missing env keys: {checkoutState.missingCredentials.join(', ')}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {checkoutState.kind === 'redirecting' && (
-                <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-4 flex items-center gap-2.5 text-xs text-emerald-200">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{checkoutState.message}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2.5 pt-2">
-              {!isSignedIn ? (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold text-[#F5F5F7]">Payment method</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPayOption('CARD')}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  payOption === 'CARD'
+                    ? 'border-[#E21B3C] bg-[#230910]'
+                    : 'border-white/10 bg-[#17171E] hover:border-white/25'
+                }`}
+              >
+                <CreditCard className="w-4 h-4 text-[#F5F5F7]" />
+                <span className="text-xs font-semibold text-[#F5F5F7]">Card</span>
+                <span className="ml-auto flex items-center gap-1">
+                  <PaymentBrandMark method="VISA" />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPayOption('PAYPAL')}
+                disabled={!methodReady.paypal && !processorConnected}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-40 ${
+                  payOption === 'PAYPAL'
+                    ? 'border-[#E21B3C] bg-[#230910]'
+                    : 'border-white/10 bg-[#17171E] hover:border-white/25'
+                }`}
+              >
+                <PaymentBrandMark method="PAYPAL" />
+              </button>
+              {(methodReady.apple || supportsApplePayDevice) && (
                 <button
                   type="button"
-                  onClick={() => openAuthModal('signin')}
-                  className="w-full py-3 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] text-xs font-semibold text-[#F5F5F7]"
+                  onClick={() => setPayOption('APPLE_PAY')}
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    payOption === 'APPLE_PAY'
+                      ? 'border-[#E21B3C] bg-[#230910]'
+                      : 'border-white/10 bg-[#17171E] hover:border-white/25'
+                  }`}
                 >
-                  Sign In to Continue Checkout
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={submitting || (selectedProviderInfo ? !selectedProviderInfo.connected : false)}
-                  className="w-full py-3 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-50 text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  {submitting
-                    ? 'Opening secure card checkout...'
-                    : selectedProvider === 'stripe'
-                      ? `Pay with ${selectedMethod.replace('_', ' ')} · Stripe`
-                      : selectedProvider === 'paypal'
-                        ? 'Continue to PayPal'
-                        : selectedProvider === 'anivora'
-                          ? 'Activate with Preview Billing'
-                          : `Continue with ${selectedMethod.replace('_', ' ')}`}
+                  <PaymentBrandMark method="APPLE_PAY" />
                 </button>
               )}
-              <p className="text-[10px] text-[#A1A1AA] text-center leading-relaxed">
-                {selectedProvider === 'stripe'
-                  ? 'Visa, Mastercard, Apple Pay & Google Pay via Stripe hosted Checkout. ANIVORA never stores raw card numbers. Membership activates when payment confirms.'
-                  : selectedProvider === 'anivora'
-                    ? 'Preview billing unlocks plans without a live card processor. Add Stripe keys for real charges and payouts.'
-                    : 'Card data stays on the processor hosted page. Membership activates after payment confirmation.'}
+              <button
+                type="button"
+                onClick={() => setPayOption('GOOGLE_PAY')}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  payOption === 'GOOGLE_PAY'
+                    ? 'border-[#E21B3C] bg-[#230910]'
+                    : 'border-white/10 bg-[#17171E] hover:border-white/25'
+                }`}
+              >
+                <PaymentBrandMark method="GOOGLE_PAY" />
+              </button>
+            </div>
+            {payOption === 'CARD' && (
+              <p className="text-[10px] text-[#A1A1AA] leading-relaxed">
+                Visa & Mastercard accepted. Card details are entered on the secure payment page — ANIVORA never sees your card number.
               </p>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-[11px] font-semibold text-[#F5F5F7]">Billing details</p>
+            <div>
+              <label className="block text-[10px] text-[#A1A1AA] mb-1" htmlFor="checkout-email">
+                Email
+              </label>
+              <input
+                id="checkout-email"
+                type="email"
+                required
+                value={billingEmail}
+                onChange={(e) => setBillingEmail(e.target.value)}
+                autoComplete="email"
+                className="w-full rounded-lg bg-[#0A0A0E] border border-white/10 px-3 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#52525B] focus:outline-none focus:border-[#E21B3C]/70"
+                placeholder="you@email.com"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-[#A1A1AA] mb-1" htmlFor="checkout-name">
+                Name on account
+              </label>
+              <input
+                id="checkout-name"
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={billingName}
+                onChange={(e) => setBillingName(e.target.value)}
+                autoComplete="name"
+                className="w-full rounded-lg bg-[#0A0A0E] border border-white/10 px-3 py-2.5 text-sm text-[#F5F5F7] placeholder:text-[#52525B] focus:outline-none focus:border-[#E21B3C]/70"
+                placeholder="Full name"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-[#A1A1AA] mb-1" htmlFor="checkout-country">
+                  Country
+                </label>
+                <select
+                  id="checkout-country"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="w-full rounded-lg bg-[#0A0A0E] border border-white/10 px-3 py-2.5 text-sm text-[#F5F5F7] focus:outline-none focus:border-[#E21B3C]/70"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-[#A1A1AA] mb-1" htmlFor="checkout-currency">
+                  Currency
+                </label>
+                <select
+                  id="checkout-currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as SupportedCurrencyCode)}
+                  className="w-full rounded-lg bg-[#0A0A0E] border border-white/10 px-3 py-2.5 text-sm text-[#F5F5F7] focus:outline-none focus:border-[#E21B3C]/70"
+                >
+                  {(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'] as SupportedCurrencyCode[]).map(
+                    (code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
             </div>
           </div>
+
+          <div>
+            {!showPromo ? (
+              <button
+                type="button"
+                onClick={() => setShowPromo(true)}
+                className="text-[11px] text-[#FF3655] hover:underline"
+              >
+                Add promo code
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoDraft}
+                  onChange={(e) => setPromoDraft(e.target.value.toUpperCase())}
+                  placeholder="PROMO"
+                  className="flex-1 rounded-lg bg-[#0A0A0E] border border-white/10 px-3 py-2 text-xs font-mono text-[#F5F5F7] focus:outline-none focus:border-[#E21B3C]/70"
+                />
+                <button
+                  type="button"
+                  onClick={() => setAppliedPromo(promoDraft.trim().toUpperCase())}
+                  className="px-3 py-2 rounded-lg border border-white/15 text-xs font-medium text-[#F5F5F7] hover:border-[#E21B3C]"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+            {quote?.promoCodeApplied && (
+              <p className="mt-1 text-[11px] text-emerald-400">
+                {quote.promoCodeApplied} applied (−{quote.discountPct}%)
+              </p>
+            )}
+            {quote?.promoError && (
+              <p className="mt-1 text-[11px] text-[#FF3655]">{quote.promoError}</p>
+            )}
+          </div>
+
+          {checkoutState.kind === 'error' && (
+            <div className="rounded-xl border border-[#E21B3C]/50 bg-[#230910] px-3 py-2.5 text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-[#FF3655]">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {checkoutState.title}
+              </div>
+              <p className="text-[#F5F5F7] leading-relaxed">{checkoutState.message}</p>
+            </div>
+          )}
+
+          {checkoutState.kind === 'redirecting' && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-3 py-2.5 text-xs text-emerald-200 flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              {checkoutState.message}
+            </div>
+          )}
+
+          {!isSignedIn ? (
+            <button
+              type="button"
+              onClick={() => openAuthModal('signin')}
+              className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-white"
+            >
+              Sign in to pay
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={submitting || !processorConnected}
+              className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-50 text-sm font-semibold text-white inline-flex items-center justify-center gap-2"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              {submitting
+                ? 'Opening payment…'
+                : payOption === 'PAYPAL'
+                  ? `Pay ${totalLabel} with PayPal`
+                  : payOption === 'APPLE_PAY'
+                    ? `Pay ${totalLabel} with Apple Pay`
+                    : payOption === 'GOOGLE_PAY'
+                      ? `Pay ${totalLabel} with Google Pay`
+                      : `Pay ${totalLabel}`}
+            </button>
+          )}
+
+          <p className="text-[10px] text-center text-[#71717A] leading-relaxed">
+            Secured checkout · Cancel anytime · Receipt emailed after payment
+          </p>
         </form>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return sheet;
+  return createPortal(sheet, document.body);
 }
