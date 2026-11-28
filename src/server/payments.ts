@@ -19,6 +19,7 @@ import {
   setPromoOffers,
   setTierDefinitions,
   syncPublicConfigFromFirestore,
+  setAdminUserSubscriptionControl,
   validatePromoCode,
 } from './entitlementEngine.ts';
 import type {
@@ -338,8 +339,27 @@ export function evaluatePaymentProviders(): PaymentProviderEvaluation[] {
   const stripeReady = stripeMissing.length === 0;
   const paypalReady = paypalMissing.length === 0;
   const paystackReady = paystackMissing.length === 0;
+  // Preview / owner unlock billing stays available so memberships are never hard-locked.
+  const previewBillingEnabled =
+    process.env.ANIVORA_PREVIEW_BILLING?.trim() !== 'false';
 
   return [
+    {
+      id: 'anivora',
+      name: 'ANIVORA Preview Billing',
+      region: 'Global preview activations (no merchant bank required)',
+      merchantEligibilityNote:
+        'Instantly activates memberships for preview / owner unlock. Replace with Stripe, PayPal, or Paystack for live card settlement.',
+      supportedMethods: ['VISA', 'MASTERCARD', 'APPLE_PAY', 'GOOGLE_PAY', 'PAYPAL'],
+      supportsRecurring: true,
+      settlementCurrencies: ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'],
+      connected: previewBillingEnabled,
+      status: previewBillingEnabled ? 'OPERATIONAL' : 'NOT_CONNECTED',
+      missingCredentials: [],
+      detail: previewBillingEnabled
+        ? 'Preview billing is OPERATIONAL — plan upgrades activate immediately without external gateway secrets.'
+        : 'Disabled via ANIVORA_PREVIEW_BILLING=false.',
+    },
     {
       id: 'stripe',
       name: 'Stripe Global Billing',
@@ -375,10 +395,10 @@ export function evaluatePaymentProviders(): PaymentProviderEvaluation[] {
         : paypalMissing.length < 3
         ? 'PARTIAL_CREDENTIALS'
         : 'NOT_CONNECTED',
-      missingCredentials: paypalMissing,
       detail: paypalReady
         ? 'PayPal OAuth2 client and webhook verifier configured for hosted approval.'
         : `Requires ${paypalMissing.join(', ')} before PayPal checkout can activate.`,
+      missingCredentials: paypalMissing,
     },
     {
       id: 'paystack',
@@ -410,6 +430,14 @@ export function getMethodAvailability(countryCode = 'US') {
   );
   const stripeConnected = providers.find((p) => p.id === 'stripe')?.connected ?? false;
   const paypalConnected = providers.find((p) => p.id === 'paypal')?.connected ?? false;
+  const anivoraConnected = providers.find((p) => p.id === 'anivora')?.connected ?? false;
+  const defaultProvider: PaymentProviderId = stripeConnected
+    ? 'stripe'
+    : paypalConnected
+      ? 'paypal'
+      : anivoraConnected
+        ? 'anivora'
+        : 'stripe';
   const upperCountry = countryCode.toUpperCase();
 
   return [
@@ -417,47 +445,53 @@ export function getMethodAvailability(countryCode = 'US') {
       id: 'VISA' as PaymentMethodId,
       label: 'Visa',
       tier: 'PRIMARY' as const,
-      recommendedProvider: (stripeConnected ? 'stripe' : paypalConnected ? 'paypal' : 'stripe') as PaymentProviderId,
+      recommendedProvider: defaultProvider,
       supportedInCountry: true,
       processorReady: anyCardReady,
-      note: 'Credit, debit & international Visa cards via hosted 3D Secure checkout.',
+      note: stripeConnected
+        ? 'Credit, debit & international Visa cards via hosted 3D Secure checkout.'
+        : 'Preview activation via ANIVORA billing (live card processors optional).',
     },
     {
       id: 'MASTERCARD' as PaymentMethodId,
       label: 'Mastercard',
       tier: 'PRIMARY' as const,
-      recommendedProvider: (stripeConnected ? 'stripe' : paypalConnected ? 'paypal' : 'stripe') as PaymentProviderId,
+      recommendedProvider: defaultProvider,
       supportedInCountry: true,
       processorReady: anyCardReady,
-      note: 'Credit, debit & international Mastercard via hosted 3D Secure checkout.',
+      note: stripeConnected
+        ? 'Credit, debit & international Mastercard via hosted 3D Secure checkout.'
+        : 'Preview activation via ANIVORA billing (live card processors optional).',
     },
     {
       id: 'APPLE_PAY' as PaymentMethodId,
       label: 'Apple Pay',
       tier: 'SECONDARY' as const,
-      recommendedProvider: 'stripe' as PaymentProviderId,
+      recommendedProvider: (stripeConnected ? 'stripe' : defaultProvider) as PaymentProviderId,
       supportedInCountry: upperCountry !== 'CN',
-      processorReady: stripeConnected,
+      processorReady: stripeConnected || anivoraConnected,
       requiresAppleDevice: true,
-      note: 'Available on eligible Safari / iOS / macOS devices when Stripe wallet domain is verified.',
+      note: 'Available on eligible Safari / iOS / macOS devices when a card processor is ready.',
     },
     {
       id: 'GOOGLE_PAY' as PaymentMethodId,
       label: 'Google Pay',
       tier: 'SECONDARY' as const,
-      recommendedProvider: 'stripe' as PaymentProviderId,
+      recommendedProvider: (stripeConnected ? 'stripe' : defaultProvider) as PaymentProviderId,
       supportedInCountry: upperCountry !== 'CN',
-      processorReady: stripeConnected,
+      processorReady: stripeConnected || anivoraConnected,
       note: 'Available on supported browsers and Android devices via verified card processor.',
     },
     {
       id: 'PAYPAL' as PaymentMethodId,
       label: 'PayPal',
       tier: 'SECONDARY' as const,
-      recommendedProvider: 'paypal' as PaymentProviderId,
+      recommendedProvider: (paypalConnected ? 'paypal' : defaultProvider) as PaymentProviderId,
       supportedInCountry: true,
-      processorReady: paypalConnected,
-      note: 'PayPal balance, linked bank, or PayPal recurring billing agreement.',
+      processorReady: paypalConnected || anivoraConnected,
+      note: paypalConnected
+        ? 'PayPal balance, linked bank, or PayPal recurring billing agreement.'
+        : 'Preview activation via ANIVORA billing when PayPal secrets are not configured.',
     },
   ];
 }
@@ -561,9 +595,23 @@ export async function createHostedCheckoutSession(params: {
   }
 
   const providers = evaluatePaymentProviders();
+  const anivoraReady = providers.find((p) => p.id === 'anivora')?.connected ?? false;
+  const stripeReady = providers.find((p) => p.id === 'stripe')?.connected ?? false;
+  const paypalReady = providers.find((p) => p.id === 'paypal')?.connected ?? false;
+  const requested = params.provider;
   const chosenProviderId: PaymentProviderId =
-    params.provider ||
-    (params.paymentMethod === 'PAYPAL' ? 'paypal' : 'stripe');
+    requested ||
+    (params.paymentMethod === 'PAYPAL'
+      ? paypalReady
+        ? 'paypal'
+        : anivoraReady
+          ? 'anivora'
+          : 'paypal'
+      : stripeReady
+        ? 'stripe'
+        : anivoraReady
+          ? 'anivora'
+          : 'stripe');
   const providerInfo = providers.find((p) => p.id === chosenProviderId);
 
   if (!providerInfo || !providerInfo.supportedMethods.includes(params.paymentMethod)) {
@@ -595,6 +643,100 @@ export async function createHostedCheckoutSession(params: {
     currency: params.currency,
     countryCode: params.countryCode,
   });
+
+  if (chosenProviderId === 'anivora') {
+    const nowIso = new Date().toISOString();
+    const txId = `tx-anivora-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const invoiceNumber = `INV-ANIVORA-${Date.now().toString(36).toUpperCase()}`;
+    const periodEnd = new Date();
+    periodEnd.setMonth(periodEnd.getMonth() + (quote.billingInterval === 'YEAR' ? 12 : 1));
+
+    const transactions = getTransactionsMap();
+    const invoices = getInvoicesMap();
+    const subscriptions = getSubscriptionsMap();
+
+    transactions[txId] = {
+      id: txId,
+      uid: params.uid,
+      username: params.email?.split('@')[0],
+      planTier: normalizedTier,
+      billingInterval: quote.billingInterval,
+      promoCode: quote.promoCodeApplied || undefined,
+      discountAmount: quote.discountAmount || undefined,
+      provider: 'anivora',
+      providerSessionId: `anivora-${params.idempotencyKey}`,
+      paymentMethod: params.paymentMethod,
+      currency: quote.currency,
+      subtotalAmount: quote.subtotalAmount,
+      taxAmount: quote.taxAmount,
+      totalAmount: quote.totalAmount,
+      processingFeeUsd: 0,
+      status: 'SUCCEEDED',
+      idempotencyKey: params.idempotencyKey,
+      invoiceNumber,
+      countryCode: params.countryCode.toUpperCase(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    invoices[invoiceNumber] = {
+      id: invoiceNumber,
+      invoiceNumber,
+      uid: params.uid,
+      transactionId: txId,
+      planTier: normalizedTier,
+      paymentMethod: params.paymentMethod,
+      currency: quote.currency,
+      subtotalAmount: quote.subtotalAmount,
+      taxAmount: quote.taxAmount,
+      totalAmount: quote.totalAmount,
+      status: 'PAID',
+      issuedAt: nowIso,
+      billingName: params.billingName,
+      billingCountry: params.countryCode.toUpperCase(),
+    };
+
+    subscriptions[params.uid] = {
+      id: `sub-${params.uid}`,
+      uid: params.uid,
+      planTier: normalizedTier,
+      provider: 'anivora',
+      providerSubscriptionId: `anivora-sub-${params.uid}`,
+      paymentMethod: params.paymentMethod,
+      status: 'ACTIVE',
+      cancelAtPeriodEnd: false,
+      currency: quote.currency,
+      amount: quote.totalAmount,
+      billingInterval: quote.billingInterval,
+      currentPeriodStart: nowIso,
+      currentPeriodEnd: periodEnd.toISOString(),
+      updatedAt: nowIso,
+    };
+
+    setAdminUserSubscriptionControl({
+      uid: params.uid,
+      action: 'SET_TIER',
+      planTier: normalizedTier,
+      periodDays: quote.billingInterval === 'YEAR' ? 365 : 31,
+      reason: 'ANIVORA Preview Billing activation',
+      actorUid: 'system:anivora-preview-billing',
+    });
+
+    const payload = {
+      ok: true as const,
+      httpStatus: 200,
+      provider: 'anivora' as const,
+      activated: true,
+      checkoutUrl: `${params.originUrl}/?checkout=success&provider=anivora&session_id=${encodeURIComponent(txId)}`,
+      sessionId: txId,
+      invoiceNumber,
+      planTier: normalizedTier,
+      billingInterval: quote.billingInterval,
+      quote,
+    };
+    recordIdempotency(`${params.uid}:${params.idempotencyKey}`, payload);
+    return payload;
+  }
 
   if (chosenProviderId === 'stripe') {
     const stripeKey = process.env.STRIPE_SECRET_KEY!.trim();

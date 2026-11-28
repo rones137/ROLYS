@@ -68,7 +68,7 @@ function MediaRail({
         )}
       </div>
 
-      <div className="flex gap-4 overflow-x-auto no-scrollbar px-4 md:px-8 pb-1 snap-x snap-mandatory">
+      <div className="flex gap-3.5 md:gap-4 overflow-x-auto no-scrollbar px-4 md:px-8 pb-1 snap-x snap-mandatory">
         {items.slice(0, 12).map((media, index) => (
           <motion.div
             key={`${media.type}-${media.id}`}
@@ -76,7 +76,7 @@ function MediaRail({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-40px' }}
             transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.28) }}
-            className="w-[148px] sm:w-[168px] shrink-0 snap-start"
+            className="w-[158px] sm:w-[176px] md:w-[188px] shrink-0 snap-start min-w-0"
           >
             <MediaCard
               media={media}
@@ -185,7 +185,7 @@ export function HomeView({
         </div>
         <div className="px-4 md:px-8 flex gap-4 overflow-hidden">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="w-[168px] shrink-0 aspect-[3/4] rounded-lg bg-[#101018] animate-pulse" />
+            <div key={idx} className="w-[158px] sm:w-[176px] md:w-[188px] shrink-0 aspect-[3/4] rounded-lg bg-[#101018] animate-pulse" />
           ))}
         </div>
       </div>
@@ -380,7 +380,7 @@ export function HomeView({
             </div>
             <div className="flex gap-4 overflow-x-auto no-scrollbar px-4 md:px-8 pb-1">
               {continueWatching.slice(0, 12).map((entry) => (
-                <div key={entry.id} className="w-[148px] sm:w-[168px] shrink-0">
+                <div key={entry.id} className="w-[158px] sm:w-[176px] md:w-[188px] shrink-0 min-w-0">
                   <MediaCard
                     media={{
                       id: entry.mediaId,
@@ -445,7 +445,7 @@ export function HomeView({
                 return (
                   <div
                     key={`${slot.scheduleId}-${slot.media.id}-${slot.episode}`}
-                    className="min-w-[280px] bg-[#12121A]/90 border border-white/[0.07] hover:border-white/20 rounded-xl p-3.5 flex items-center gap-3 transition-colors backdrop-blur-sm"
+                    className="min-w-[300px] max-w-[340px] bg-[#12121A]/90 border border-white/[0.07] hover:border-white/20 rounded-xl p-3.5 flex items-center gap-3 transition-colors backdrop-blur-sm"
                   >
                     <button
                       type="button"
@@ -478,13 +478,14 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => onSelectMedia(slot.media)}
-                        className="text-left block w-full"
+                        title={slot.media.title}
+                        className="text-left block w-full min-w-0"
                       >
-                        <h3 className="text-sm font-medium text-[#F5F5F7] hover:text-[#FF3655] truncate mt-0.5 transition-colors">
+                        <h3 className="text-[13px] leading-snug font-medium text-[#F5F5F7] hover:text-[#FF3655] line-clamp-2 break-words [overflow-wrap:anywhere] mt-0.5 transition-colors">
                           {slot.media.title}
                         </h3>
                       </button>
-                      <p className="text-xs text-[#A1A1AA] truncate">
+                      <p className="text-[11px] text-[#A1A1AA] truncate mt-0.5">
                         {slot.media.genres.slice(0, 2).join(' · ') || 'Simulcast'}
                       </p>
                     </div>
@@ -543,9 +544,9 @@ export function HomeView({
                 Manga
               </button>
             </div>
-            <div className="flex gap-4 overflow-x-auto no-scrollbar px-4 md:px-8 pb-1">
+            <div className="flex gap-3.5 md:gap-4 overflow-x-auto no-scrollbar px-4 md:px-8 pb-1">
               {continueReading.slice(0, 12).map((entry) => (
-                <div key={entry.id} className="w-[148px] sm:w-[168px] shrink-0">
+                <div key={entry.id} className="w-[158px] sm:w-[176px] md:w-[188px] shrink-0 min-w-0">
                   <MediaCard
                     media={{
                       id: entry.mediaId,

@@ -114,12 +114,13 @@ export function MediaCard({
       <button
         type="button"
         onClick={() => onSelect(media)}
-        className="mt-2.5 text-left focus:outline-none"
+        title={media.title}
+        className="mt-2.5 w-full min-w-0 text-left focus:outline-none"
       >
-        <h3 className="text-sm font-medium text-[#F5F5F7] group-hover:text-[#FF3655] transition-colors line-clamp-1">
+        <h3 className="text-[13px] leading-snug font-medium text-[#F5F5F7] group-hover:text-[#FF3655] transition-colors line-clamp-2 break-words [overflow-wrap:anywhere] min-h-[2.5rem]">
           {media.title}
         </h3>
-        <p className="mt-0.5 text-xs text-[#A1A1AA] tabular-nums line-clamp-1">
+        <p className="mt-1 text-[11px] leading-tight text-[#A1A1AA] tabular-nums line-clamp-1">
           {metaParts.length ? metaParts.join(' · ') : media.type}
         </p>
       </button>

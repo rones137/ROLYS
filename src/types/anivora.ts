@@ -440,7 +440,7 @@ export interface StreamingDiagnosticItem {
 }
 
 export type PaymentMethodId = 'VISA' | 'MASTERCARD' | 'APPLE_PAY' | 'GOOGLE_PAY' | 'PAYPAL';
-export type PaymentProviderId = 'stripe' | 'paypal' | 'paystack';
+export type PaymentProviderId = 'stripe' | 'paypal' | 'paystack' | 'anivora';
 export type SupportedCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'JPY';
 
 export interface PlanPricingConfigDoc {
