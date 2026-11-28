@@ -274,7 +274,7 @@ export function BillingSettingsSection({
         <div className="bg-[#171720] border border-white/[0.06] rounded-lg p-4 flex flex-col justify-between gap-2">
           <p className="text-[11px] text-[#A1A1AA]">Subscription Controls</p>
           <div className="flex flex-wrap gap-2">
-            {effectiveTier !== 'ULTIMATE' && (
+            {effectiveTier !== 'ULTIMATE' ? (
               <button
                 type="button"
                 onClick={() =>
@@ -286,6 +286,19 @@ export function BillingSettingsSection({
                 className="px-3 py-1.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-[11px] font-medium text-[#F5F5F7]"
               >
                 Upgrade to {nextUpgradeDef.name}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setCheckoutTarget({
+                    tier: 'ULTIMATE',
+                    name: 'Ultimate',
+                  })
+                }
+                className="px-3 py-1.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-[11px] font-medium text-[#F5F5F7]"
+              >
+                Open Checkout
               </button>
             )}
             <button
@@ -323,7 +336,7 @@ export function BillingSettingsSection({
               type="button"
               disabled={isCurrent}
               onClick={() => {
-                if (isDowngrade) {
+                if (tierId === 'FREE' && isDowngrade) {
                   void handleDowngradeTier(tierId);
                 } else if (!isCurrent) {
                   setCheckoutTarget({ tier: tierId, name: def.name });

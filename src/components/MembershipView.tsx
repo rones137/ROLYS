@@ -67,6 +67,9 @@ export function MembershipView({
 }) {
   const {
     firebaseUser,
+    signedInEmail,
+    userPublic,
+    isPrimaryAdmin,
     effectiveTier,
     entitlement,
     tierDefinitions,
@@ -76,6 +79,7 @@ export function MembershipView({
     openAuthModal,
     refreshEntitlement,
   } = useAuth();
+  const isSignedIn = Boolean(firebaseUser || signedInEmail || userPublic || isPrimaryAdmin);
 
   const [data, setData] = useState<PlansResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -535,33 +539,39 @@ export function MembershipView({
                   disabled={isCurrent || !tier.active}
                   onClick={() => {
                     if (!tier.active || isCurrent) return;
-                    if (!firebaseUser) {
+                    if (!isSignedIn) {
                       openAuthModal('signin');
                       return;
                     }
-                    if (isUpgrade) {
-                      setCheckoutTarget({ tier: tier.id, name: tier.name });
-                    } else if (isDowngrade) {
+                    // Paid plans always open checkout (upgrade / switch / renew).
+                    // FREE uses the downgrade confirmation path.
+                    if (tier.id === 'FREE') {
                       setDowngradeTarget(tier);
+                      return;
                     }
+                    setCheckoutTarget({ tier: tier.id, name: tier.name });
                   }}
                   className={`mt-6 w-full py-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
                     isCurrent
                       ? 'bg-[#171720] border border-white/15 text-[#A1A1AA] cursor-default'
-                      : isDowngrade
+                      : isDowngrade && tier.id === 'FREE'
                       ? 'bg-[#171720] hover:bg-[#1E1E2C] border border-white/15 text-[#F5F5F7]'
                       : 'bg-[#B11226] hover:bg-[#E21B3C] text-[#F5F5F7]'
                   }`}
                 >
-                  {isUpgrade && !data?.paidActivationAllowed && <Lock className="w-3.5 h-3.5" />}
-                  {isDowngrade && <ArrowDownRight className="w-3.5 h-3.5" />}
+                  {tier.id !== 'FREE' && !isCurrent && !data?.paidActivationAllowed && (
+                    <Lock className="w-3.5 h-3.5" />
+                  )}
+                  {isDowngrade && tier.id === 'FREE' && <ArrowDownRight className="w-3.5 h-3.5" />}
                   {isCurrent
                     ? 'Current Plan'
                     : !tier.active
                     ? 'Unavailable'
-                    : isDowngrade
+                    : tier.id === 'FREE'
                     ? `Downgrade to ${tier.name}`
-                    : `Upgrade to ${tier.name}`}
+                    : isUpgrade
+                    ? `Upgrade to ${tier.name}`
+                    : `Checkout — ${tier.name}`}
                 </button>
               </div>
             );

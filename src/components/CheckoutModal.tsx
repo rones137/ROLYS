@@ -95,12 +95,15 @@ export function CheckoutModal({
   const {
     firebaseUser,
     isEmailVerified,
+    isPrimaryAdmin,
+    signedInEmail,
     userPublic,
     userPrivate,
     planPricing,
     openAuthModal,
     getIdToken,
   } = useAuth();
+  const isSignedIn = Boolean(firebaseUser || signedInEmail || isPrimaryAdmin);
 
   const [currency, setCurrency] = useState<SupportedCurrencyCode>(initialCurrency);
   const [billingInterval, setBillingInterval] = useState<BillingInterval>(initialInterval);
@@ -199,8 +202,12 @@ export function CheckoutModal({
 
   const handleProceedCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser || !isEmailVerified) {
-      openAuthModal(firebaseUser ? 'verify' : 'signin');
+    if (!isSignedIn) {
+      openAuthModal('signin');
+      return;
+    }
+    if (firebaseUser && !isEmailVerified && !isPrimaryAdmin) {
+      openAuthModal('verify');
       return;
     }
     setSubmitting(true);
@@ -593,7 +600,7 @@ export function CheckoutModal({
             </div>
 
             <div className="space-y-2.5 pt-2">
-              {!firebaseUser ? (
+              {!isSignedIn ? (
                 <button
                   type="button"
                   onClick={() => openAuthModal('signin')}
