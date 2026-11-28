@@ -35,6 +35,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { ANIVORA_ASSETS } from '../constants/assets';
 import { useAuth } from '../context/AuthContext';
+import { resolveTestPlaybackSource } from '../shared/testPlayback';
 import type {
   EpisodeListItem,
   LibraryEntryDoc,
@@ -113,8 +114,11 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
   );
   const [useShowcaseDemo, setUseShowcaseDemo] = useState(true);
   const [playerMode, setPlayerMode] = useState<'HLS' | 'TRAILER'>('HLS');
-  const [source, setSource] = useState<StreamSourceResponse | null>(null);
-  const [loadingSource, setLoadingSource] = useState(true);
+  // Start buffering the known local demo clip immediately — don't wait on the stream API.
+  const [source, setSource] = useState<StreamSourceResponse | null>(() =>
+    resolveTestPlaybackSource(media.id, Math.max(1, existingEntry?.progress || 1))
+  );
+  const [loadingSource, setLoadingSource] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [accessGate, setAccessGate] = useState<{
     code: string;
@@ -150,7 +154,8 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
   const [bufferedTime, setBufferedTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.85);
-  const [muted, setMuted] = useState(false);
+  // Start muted so browsers allow immediate autoplay; users can unmute from controls.
+  const [muted, setMuted] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [theatreMode, setTheatreMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -333,11 +338,28 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
   useEffect(() => {
     let active = true;
     async function loadProvider() {
-      setLoadingSource(true);
       setStreamError(null);
       setAccessGate(null);
+
+      // Demo/test clips: seed the player instantly, then refresh metadata in the background.
+      if (useShowcaseDemo) {
+        const optimistic = resolveTestPlaybackSource(media.id, episode);
+        setSource(optimistic);
+        setLoadingSource(false);
+        // Warm the first bytes so the progressive MP4 can start as soon as <video> attaches.
+        void fetch(optimistic.mp4Url!, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-131071' },
+          cache: 'force-cache',
+        }).catch(() => {});
+      } else {
+        setLoadingSource(true);
+        setSource(null);
+      }
+
       try {
-        const token = await getIdToken();
+        // Only wait on auth when we need entitlement for licensed streams.
+        const token = useShowcaseDemo ? null : await getIdToken();
         const res = await fetch(
           `/api/providers/stream/${media.id}/${episode}?demo=${useShowcaseDemo}`,
           {
@@ -367,7 +389,10 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
         if (active) setSource(data);
       } catch (err) {
         if (active) {
-          setStreamError(err instanceof Error ? err.message : 'Stream provider unavailable.');
+          // Keep optimistic demo source if the metadata refresh fails.
+          if (!useShowcaseDemo) {
+            setStreamError(err instanceof Error ? err.message : 'Stream provider unavailable.');
+          }
         }
       } finally {
         if (active) setLoadingSource(false);
@@ -523,18 +548,41 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
 
     // Prefer local progressive MP4 demos (license-free playback verification).
     if (mp4Url) {
-      video.src = mp4Url;
-      video.load();
-      return () => {
-        video.removeAttribute('src');
+      if (video.getAttribute('src') !== mp4Url) {
+        video.src = mp4Url;
         video.load();
+      }
+      const tryAutoplay = () => {
+        video.muted = true;
+        setMuted(true);
+        void video.play().then(() => {
+          setIsPlaying(true);
+          setIsBuffering(false);
+        }).catch(() => {
+          // Browser blocked autoplay — user can tap play.
+        });
+      };
+      if (video.readyState >= 2) {
+        tryAutoplay();
+      } else {
+        video.addEventListener('loadeddata', tryAutoplay, { once: true });
+      }
+      return () => {
+        video.removeEventListener('loadeddata', tryAutoplay);
       };
     }
 
     if (!hlsUrl) return;
 
     if (Hls.isSupported()) {
-      const hls = new Hls({ enableWorker: true });
+      const hls = new Hls({
+        enableWorker: true,
+        startLevel: 0,
+        autoStartLoad: true,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 40,
+        backBufferLength: 30,
+      });
       hlsRef.current = hls;
       hls.loadSource(hlsUrl);
       hls.attachMedia(video);
@@ -564,6 +612,15 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
             }))
           );
         }
+        video.muted = true;
+        setMuted(true);
+        void video
+          .play()
+          .then(() => {
+            setIsPlaying(true);
+            setIsBuffering(false);
+          })
+          .catch(() => {});
       });
 
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_evt, data) => {
@@ -1210,7 +1267,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
               </div>
             </div>
           </div>
-        ) : loadingSource ? (
+        ) : loadingSource && !(source?.authorized && (source.mp4Url || source.hlsUrl)) ? (
           <div className="aspect-video bg-[#101018] flex flex-col items-center justify-center gap-3">
             <Loader2 className="w-7 h-7 text-[#E21B3C] animate-spin" />
             <p className="text-xs text-[#A1A1AA]">Connecting to stream provider...</p>
@@ -1222,6 +1279,9 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
               poster={media.bannerImage || media.coverImage || ANIVORA_ASSETS.heroBackdrop}
               className={`w-full ${isFullscreen ? 'h-full object-contain' : 'h-full object-contain bg-black'}`}
               playsInline
+              preload="auto"
+              autoPlay
+              muted={muted}
               onClick={() => {
                 if (clickDebounceRef.current) {
                   clearTimeout(clickDebounceRef.current);

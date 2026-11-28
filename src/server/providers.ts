@@ -1,24 +1,6 @@
 import type { MangaChapterResponse, MangaPageAsset, StreamSourceResponse } from '../types/anivora.ts';
+import { resolveTestPlaybackSource } from '../shared/testPlayback.ts';
 import { getMediaDetail } from './anilist.ts';
-
-/** Local progressive MP4s used only to verify player UI — not licensed anime. */
-const TEST_PLAYBACK_MP4_STREAMS = [
-  {
-    id: 'anivora-test-tokyo-leateq',
-    label: 'ANIVORA Test Playback A',
-    title: 'Tokyo / Leat’eq — Playback Verification Clip',
-    mp4Url: '/assets/test-playback/tokyo-leateq-demo.mp4',
-  },
-  {
-    id: 'anivora-test-bling-bang',
-    label: 'ANIVORA Test Playback B',
-    title: 'Bling-Bang-Bang-Born — Playback Verification Clip',
-    mp4Url: '/assets/test-playback/bling-bang-bang-born-demo.mp4',
-  },
-];
-
-const TEST_PLAYBACK_BANNER =
-  'This video is for playback testing only. Licensed anime titles cannot stream here because ANIVORA does not hold distribution rights for commercial anime catalogues.';
 
 const MANGADEX_API = 'https://api.mangadex.org';
 export const MANGADEX_USER_AGENT = 'Anivora/1.0 (Non-Commercial Anime & Manga Companion)';
@@ -218,26 +200,7 @@ export async function resolveStreamProvider(
   }
 
   // Alternate the two local test clips by episode so every title can exercise the player.
-  const stream = TEST_PLAYBACK_MP4_STREAMS[(Math.max(1, episode) - 1) % TEST_PLAYBACK_MP4_STREAMS.length];
-  return {
-    mediaId,
-    episode,
-    authorized: true,
-    isShowcaseDemo: true,
-    providerLabel: stream.label,
-    notice:
-      'Test playback active. This clip verifies player controls only — ANIVORA is not licensed to stream commercial anime catalogues.',
-    mp4Url: stream.mp4Url,
-    hlsUrl: null,
-    testPlaybackBanner: TEST_PLAYBACK_BANNER,
-    audioTracks: [
-      { id: 'src', label: 'Source Audio', language: 'und' },
-    ],
-    subtitles: [
-      { id: 'off', label: 'Off', language: 'none' },
-    ],
-    qualities: ['Source'],
-  };
+  return resolveTestPlaybackSource(mediaId, episode);
 }
 
 async function lookupMangaDexChapters(

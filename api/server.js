@@ -26,7 +26,7 @@ var firebase_applet_config_default = {
   recaptchaSiteKey: ""
 };
 
-// src/server/providers.ts
+// src/shared/testPlayback.ts
 var TEST_PLAYBACK_MP4_STREAMS = [
   {
     id: "anivora-test-tokyo-leateq",
@@ -42,6 +42,25 @@ var TEST_PLAYBACK_MP4_STREAMS = [
   }
 ];
 var TEST_PLAYBACK_BANNER = "This video is for playback testing only. Licensed anime titles cannot stream here because ANIVORA does not hold distribution rights for commercial anime catalogues.";
+function resolveTestPlaybackSource(mediaId, episode) {
+  const stream = TEST_PLAYBACK_MP4_STREAMS[(Math.max(1, episode) - 1) % TEST_PLAYBACK_MP4_STREAMS.length];
+  return {
+    mediaId,
+    episode,
+    authorized: true,
+    isShowcaseDemo: true,
+    providerLabel: stream.label,
+    notice: "Test playback active. This clip verifies player controls only \u2014 ANIVORA is not licensed to stream commercial anime catalogues.",
+    mp4Url: stream.mp4Url,
+    hlsUrl: null,
+    testPlaybackBanner: TEST_PLAYBACK_BANNER,
+    audioTracks: [{ id: "src", label: "Source Audio", language: "und" }],
+    subtitles: [{ id: "off", label: "Off", language: "none" }],
+    qualities: ["Source"]
+  };
+}
+
+// src/server/providers.ts
 var MANGADEX_API = "https://api.mangadex.org";
 var MANGADEX_USER_AGENT = "Anivora/1.0 (Non-Commercial Anime & Manga Companion)";
 function parseAllowedMangaImageUrl(rawUrl) {
@@ -182,25 +201,7 @@ async function resolveStreamProvider(mediaId, episode, useShowcaseDemo) {
       };
     }
   }
-  const stream = TEST_PLAYBACK_MP4_STREAMS[(Math.max(1, episode) - 1) % TEST_PLAYBACK_MP4_STREAMS.length];
-  return {
-    mediaId,
-    episode,
-    authorized: true,
-    isShowcaseDemo: true,
-    providerLabel: stream.label,
-    notice: "Test playback active. This clip verifies player controls only \u2014 ANIVORA is not licensed to stream commercial anime catalogues.",
-    mp4Url: stream.mp4Url,
-    hlsUrl: null,
-    testPlaybackBanner: TEST_PLAYBACK_BANNER,
-    audioTracks: [
-      { id: "src", label: "Source Audio", language: "und" }
-    ],
-    subtitles: [
-      { id: "off", label: "Off", language: "none" }
-    ],
-    qualities: ["Source"]
-  };
+  return resolveTestPlaybackSource(mediaId, episode);
 }
 async function lookupMangaDexChapters(mediaId) {
   const cacheKey = `md:${mediaId}`;
@@ -7842,6 +7843,18 @@ async function startServer() {
       return res.status(400).json({ error: "Invalid media or episode identifier." });
     }
     const demo = req.query.demo === "true";
+    if (demo) {
+      const stream2 = await resolveStreamProvider(mediaId, episode, true);
+      res.setHeader("Cache-Control", "public, max-age=30");
+      return res.json({
+        ...stream2,
+        accessTier: "FREE",
+        effectiveTier: "FREE",
+        maxVideoQuality: "1080p",
+        adSupported: false,
+        offlineDownloadsEnabled: false
+      });
+    }
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user?.uid,
       email: req.user?.email,
@@ -7878,7 +7891,7 @@ async function startServer() {
         accessTier: requiredTier
       });
     }
-    const stream = await resolveStreamProvider(mediaId, episode, demo);
+    const stream = await resolveStreamProvider(mediaId, episode, false);
     const filteredQualities = filterVideoQualitiesByTier(
       stream.qualities,
       entitlement.limits.maxVideoQuality

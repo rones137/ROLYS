@@ -589,6 +589,20 @@ async function startServer() {
     }
     const demo = req.query.demo === 'true';
 
+    // Showcase/test MP4 path: skip entitlement + AniList so the player can start buffering immediately.
+    if (demo) {
+      const stream = await resolveStreamProvider(mediaId, episode, true);
+      res.setHeader('Cache-Control', 'public, max-age=30');
+      return res.json({
+        ...stream,
+        accessTier: 'FREE',
+        effectiveTier: 'FREE',
+        maxVideoQuality: '1080p',
+        adSupported: false,
+        offlineDownloadsEnabled: false,
+      });
+    }
+
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user?.uid,
       email: req.user?.email,
@@ -630,7 +644,7 @@ async function startServer() {
       });
     }
 
-    const stream = await resolveStreamProvider(mediaId, episode, demo);
+    const stream = await resolveStreamProvider(mediaId, episode, false);
     const filteredQualities = filterVideoQualitiesByTier(
       stream.qualities,
       entitlement.limits.maxVideoQuality
