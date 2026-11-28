@@ -61,8 +61,8 @@ const SHOWCASE_CUES: ShowcaseCue[] = [
   {
     start: 2,
     end: 10,
-    en: 'Authorized Open-License HLS Stream · Playback sync is active.',
-    ja: '正規オープンライセンスHLSストリーム・再生位置同期が有効です。',
+    en: 'Demo test playback · No anime distribution license. Player controls are live.',
+    ja: 'デモ再生のみ・商業アニメ配信ライセンスなし。プレイヤー操作は有効です。',
   },
   {
     start: 11,
@@ -73,8 +73,8 @@ const SHOWCASE_CUES: ShowcaseCue[] = [
   {
     start: 21,
     end: 32,
-    en: 'Timestamps automatically save to Firestore every 30 seconds.',
-    ja: '再生位置は30秒ごとにFirestoreへ自動保存されます。',
+    en: 'Timestamps automatically save every 30 seconds when signed in.',
+    ja: 'サインイン時、再生位置は30秒ごとに自動保存されます。',
   },
 ];
 
@@ -83,6 +83,7 @@ const EPISODES_PER_PAGE = 24;
 export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPlayerViewProps) {
   const {
     firebaseUser,
+    userPublic,
     library,
     upsertLibraryItem,
     effectiveTier,
@@ -93,6 +94,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
     openUpgradeModal,
     refreshEntitlement,
   } = useAuth();
+  const isSignedIn = Boolean(firebaseUser || userPublic);
   const existingEntry = library.find((l) => l.id === `ANIME_${media.id}`);
 
   const [episodesData, setEpisodesData] = useState<SeriesEpisodesResponse | null>(null);
@@ -987,7 +989,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
                 }`}
               >
                 <Tv className="w-3.5 h-3.5" />
-                HLS Stream
+                {source?.mp4Url ? 'Test Playback' : 'Stream'}
               </button>
               <button
                 type="button"
@@ -1273,21 +1275,6 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
                 }
               }}
             />
-
-            {/* Persistent legal / test-playback notice — not a decorative sticker; fixed bottom strip */}
-            {(source.isShowcaseDemo || source.testPlaybackBanner) && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-3 md:px-4 md:pb-4">
-                <div className="mx-auto max-w-3xl rounded-md border border-amber-500/35 bg-[#1a1208]/92 px-3 py-2 text-left shadow-[0_-8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300/90">
-                    Demo playback · No anime license
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#F5F5F7]/90">
-                    {source.testPlaybackBanner ||
-                      'This clip verifies player controls only. ANIVORA does not hold distribution rights for commercial anime catalogues.'}
-                  </p>
-                </div>
-              </div>
-            )}
 
             {/* Top Cinema Scrim Overlay */}
             <div
@@ -1786,12 +1773,26 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-sm font-medium text-[#F5F5F7] transition-colors shadow-lg"
               >
                 <Play className="w-4 h-4 fill-current" />
-                Load Authorized Open-License HLS Showcase
+                Load Demo Test Playback
               </button>
             </div>
           </div>
         )}
       </div>
+
+      {(source?.isShowcaseDemo || source?.testPlaybackBanner) && (
+        <div className={`mx-auto ${theatreMode ? 'w-full' : 'max-w-6xl'}`}>
+          <div className="rounded-lg border border-amber-500/35 bg-[#1a1208] px-4 py-3 text-left">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300/90">
+              Demo playback · No anime license
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#F5F5F7]/90">
+              {source.testPlaybackBanner ||
+                'This clip verifies player controls only. ANIVORA does not hold distribution rights for commercial anime catalogues.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Playback Sync Bar & Available Episodes */}
       <div className={`mx-auto space-y-5 ${theatreMode ? 'w-full' : 'max-w-6xl'}`}>
@@ -1839,14 +1840,16 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
             </h1>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#A1A1AA] tabular-nums">
               <span>
-                {firebaseUser
+                {isSignedIn
                   ? lastSavedSec !== null
                     ? `Saved at ${formatTime(lastSavedSec)} · Auto-saves every 30s`
                     : resumedNoticeSec !== null
                     ? `Resumed from ${formatTime(resumedNoticeSec)} · Auto-saves every 30s`
                     : savedResumeSec > 3
                     ? `Last saved position: ${formatTime(savedResumeSec)}`
-                    : 'Playback position saves to Firestore every 30s'
+                    : firebaseUser
+                    ? 'Playback position saves to Firestore every 30s'
+                    : 'Owner unlock active · Cloud resume sync needs Firebase session'
                   : 'Sign in to save resume position across devices'}
               </span>
 
