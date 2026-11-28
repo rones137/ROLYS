@@ -2997,36 +2997,41 @@ function evaluatePaymentProviders() {
   const paystackMissing = [];
   if (!paystackSecret) paystackMissing.push("PAYSTACK_SECRET_KEY");
   if (!paystackWebhook) paystackMissing.push("PAYSTACK_WEBHOOK_SECRET");
-  const stripeReady = stripeMissing.length === 0;
+  const stripeCheckoutReady = Boolean(stripeSecret);
+  const stripeWebhookReady = Boolean(stripeWebhook);
+  const stripeReady = stripeCheckoutReady;
   const paypalReady = paypalMissing.length === 0;
   const paystackReady = paystackMissing.length === 0;
-  const previewBillingEnabled = process.env.ANIVORA_PREVIEW_BILLING?.trim() !== "false";
+  const previewBillingEnabled = process.env.ANIVORA_PREVIEW_BILLING?.trim() === "true" || !stripeReady && !paypalReady && !paystackReady && process.env.ANIVORA_PREVIEW_BILLING?.trim() !== "false";
   return [
     {
       id: "anivora",
       name: "ANIVORA Preview Billing",
       region: "Global preview activations (no merchant bank required)",
-      merchantEligibilityNote: "Instantly activates memberships for preview / owner unlock. Replace with Stripe, PayPal, or Paystack for live card settlement.",
+      merchantEligibilityNote: "Non-card fallback for demos. Use Stripe for live Visa/Mastercard settlement and payouts.",
       supportedMethods: ["VISA", "MASTERCARD", "APPLE_PAY", "GOOGLE_PAY", "PAYPAL"],
       supportsRecurring: true,
       settlementCurrencies: ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"],
       connected: previewBillingEnabled,
       status: previewBillingEnabled ? "OPERATIONAL" : "NOT_CONNECTED",
       missingCredentials: [],
-      detail: previewBillingEnabled ? "Preview billing is OPERATIONAL \u2014 plan upgrades activate immediately without external gateway secrets." : "Disabled via ANIVORA_PREVIEW_BILLING=false."
+      detail: previewBillingEnabled ? stripeReady ? "Preview fallback available; live card Checkout prefers Stripe." : "Preview billing active until Stripe/PayPal/Paystack secrets are configured." : "Disabled \u2014 live merchant gateways only."
     },
     {
       id: "stripe",
       name: "Stripe Global Billing",
       region: "International (45+ countries; merchant eligibility verified on onboarding)",
-      merchantEligibilityNote: "Verify merchant legal entity and bank payout currency before enabling live charges.",
+      merchantEligibilityNote: "Verify merchant legal entity and bank payout currency before enabling live charges. Use sk_live_ keys for real money.",
       supportedMethods: ["VISA", "MASTERCARD", "APPLE_PAY", "GOOGLE_PAY"],
       supportsRecurring: true,
       settlementCurrencies: ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"],
       connected: stripeReady,
-      status: stripeReady ? "OPERATIONAL" : stripeMissing.length < 2 ? "PARTIAL_CREDENTIALS" : "NOT_CONNECTED",
-      missingCredentials: stripeMissing,
-      detail: stripeReady ? "Server secret and signed webhook verifier configured for hosted Stripe Checkout." : `Requires ${stripeMissing.join(", ")} and merchant eligibility verification before live checkout.`
+      status: stripeReady ? "OPERATIONAL" : "NOT_CONNECTED",
+      missingCredentials: [
+        ...!stripeSecret ? ["STRIPE_SECRET_KEY"] : [],
+        ...!stripeWebhook ? ["STRIPE_WEBHOOK_SECRET"] : []
+      ],
+      detail: stripeReady ? stripeWebhookReady ? "Live Stripe Checkout + signed webhooks configured for Visa/Mastercard/Apple Pay/Google Pay." : "Live Stripe Checkout ready (STRIPE_SECRET_KEY). Add STRIPE_WEBHOOK_SECRET for renewal webhooks; return-URL confirm still activates memberships." : "Add STRIPE_SECRET_KEY (sk_live_\u2026 for real charges, sk_test_\u2026 for sandbox) to enable card payments."
     },
     {
       id: "paypal",
@@ -3304,6 +3309,7 @@ async function createHostedCheckoutSession(params) {
     const decimals = CURRENCY_META[quote.currency].decimals;
     const unitAmount = Math.round(quote.totalAmount * Math.pow(10, decimals));
     const interval = quote.billingInterval === "YEAR" ? "year" : "month";
+    const isLiveMoney = stripeKey.startsWith("sk_live_");
     const form = new URLSearchParams();
     form.set("mode", "subscription");
     form.set("success_url", `${params.originUrl}/?checkout=success&provider=stripe&session_id={CHECKOUT_SESSION_ID}`);
@@ -3311,14 +3317,24 @@ async function createHostedCheckoutSession(params) {
     form.set("client_reference_id", params.uid);
     if (params.email) form.set("customer_email", params.email);
     form.set("payment_method_types[0]", "card");
+    form.set("billing_address_collection", "required");
+    form.set("allow_promotion_codes", "true");
     form.set("line_items[0][price_data][currency]", quote.currency.toLowerCase());
     form.set("line_items[0][price_data][unit_amount]", String(unitAmount));
     form.set("line_items[0][price_data][recurring][interval]", interval);
-    form.set("line_items[0][price_data][product_data][name]", `ANIVORA ${normalizedTier} (${quote.billingInterval})`);
+    form.set(
+      "line_items[0][price_data][product_data][name]",
+      `ANIVORA ${normalizedTier} (${quote.billingInterval})`
+    );
+    form.set(
+      "line_items[0][price_data][product_data][description]",
+      isLiveMoney ? "Live ANIVORA membership subscription" : "ANIVORA membership subscription (Stripe test mode)"
+    );
     form.set("line_items[0][quantity]", "1");
     form.set("metadata[uid]", params.uid);
     form.set("metadata[planTier]", normalizedTier);
     form.set("metadata[billingInterval]", quote.billingInterval);
+    form.set("metadata[currency]", quote.currency);
     if (quote.promoCodeApplied) form.set("metadata[promoCode]", quote.promoCodeApplied);
     form.set("metadata[paymentMethod]", params.paymentMethod);
     form.set("metadata[countryCode]", params.countryCode.toUpperCase());
@@ -3326,6 +3342,9 @@ async function createHostedCheckoutSession(params) {
     form.set("metadata[taxAmount]", String(quote.taxAmount));
     form.set("metadata[discountAmount]", String(quote.discountAmount));
     form.set("metadata[idempotencyKey]", params.idempotencyKey);
+    form.set("subscription_data[metadata][uid]", params.uid);
+    form.set("subscription_data[metadata][planTier]", normalizedTier);
+    form.set("subscription_data[metadata][billingInterval]", quote.billingInterval);
     const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: {
@@ -3374,6 +3393,7 @@ async function createHostedCheckoutSession(params) {
       provider: "stripe",
       sessionId: stripeJson.id,
       checkoutUrl: stripeJson.url,
+      liveMode: isLiveMoney,
       quote,
       replayed: false
     };
@@ -3497,6 +3517,132 @@ async function createHostedCheckoutSession(params) {
   };
   recordIdempotency(`${params.uid}:${params.idempotencyKey}`, payload);
   return { ok: true, httpStatus: 200, ...payload };
+}
+async function confirmHostedCheckoutSession(params) {
+  if (params.provider === "anivora") {
+    const transactions = getTransactionsMap();
+    const tx = Object.values(transactions).find(
+      (t) => t.uid === params.uid && (t.id === params.sessionId || t.providerSessionId === params.sessionId)
+    );
+    if (!tx) {
+      return {
+        ok: false,
+        httpStatus: 404,
+        error: "Preview checkout session was not found."
+      };
+    }
+    return {
+      ok: true,
+      httpStatus: 200,
+      provider: "anivora",
+      activated: tx.status === "SUCCEEDED",
+      planTier: tx.planTier,
+      sessionId: params.sessionId
+    };
+  }
+  if (params.provider === "stripe") {
+    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+    if (!stripeKey) {
+      return {
+        ok: false,
+        httpStatus: 503,
+        error: "STRIPE_SECRET_KEY is not configured on the server."
+      };
+    }
+    if (!params.sessionId.startsWith("cs_")) {
+      return {
+        ok: false,
+        httpStatus: 400,
+        error: "Invalid Stripe Checkout session id."
+      };
+    }
+    const sessionRes = await fetch(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(params.sessionId)}`,
+      {
+        headers: { Authorization: `Bearer ${stripeKey}` },
+        signal: AbortSignal.timeout(1e4)
+      }
+    );
+    const session = await sessionRes.json();
+    if (!sessionRes.ok || !session.id) {
+      return {
+        ok: false,
+        httpStatus: 502,
+        error: session.error?.message || "Unable to retrieve Stripe Checkout session."
+      };
+    }
+    const sessionUid = String(session.client_reference_id || session.metadata?.uid || "");
+    if (sessionUid && sessionUid !== params.uid) {
+      return {
+        ok: false,
+        httpStatus: 403,
+        error: "Checkout session does not belong to this signed-in account."
+      };
+    }
+    const paid = session.payment_status === "paid" || session.status === "complete" || session.payment_status === "no_payment_required";
+    if (!paid) {
+      return {
+        ok: false,
+        httpStatus: 402,
+        error: `Stripe reports payment_status=${session.payment_status || "unknown"}. Membership was not activated.`,
+        paymentStatus: session.payment_status
+      };
+    }
+    applyVerifiedProviderEvent("stripe", "checkout.session.completed", {
+      id: session.id,
+      client_reference_id: session.client_reference_id,
+      amount_total: session.amount_total,
+      currency: session.currency,
+      metadata: session.metadata || {},
+      subscription: typeof session.subscription === "string" ? session.subscription : session.subscription?.id || ""
+    });
+    const planTier = normalizePlanTier(session.metadata?.planTier || "PREMIUM");
+    setAdminUserSubscriptionControl({
+      uid: params.uid,
+      action: "SET_TIER",
+      planTier,
+      periodDays: session.metadata?.billingInterval === "YEAR" ? 365 : 31,
+      reason: "Stripe Checkout return-URL confirmation",
+      actorUid: "system:stripe-checkout-confirm"
+    });
+    const transactions = getTransactionsMap();
+    for (const [id, tx] of Object.entries(transactions)) {
+      if (tx.uid === params.uid && tx.providerSessionId === session.id && tx.status === "PENDING") {
+        transactions[id] = {
+          ...tx,
+          status: "SUCCEEDED",
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      }
+    }
+    persistBillingState();
+    return {
+      ok: true,
+      httpStatus: 200,
+      provider: "stripe",
+      activated: true,
+      liveMode: stripeKey.startsWith("sk_live_"),
+      planTier,
+      sessionId: session.id,
+      paymentStatus: session.payment_status
+    };
+  }
+  if (params.provider === "paypal" || params.provider === "paystack") {
+    return {
+      ok: true,
+      httpStatus: 200,
+      provider: params.provider,
+      activated: false,
+      pendingWebhook: true,
+      sessionId: params.sessionId,
+      message: "Return received. Final activation completes when the payment processor webhook is verified."
+    };
+  }
+  return {
+    ok: false,
+    httpStatus: 400,
+    error: "Unsupported checkout provider for confirmation."
+  };
 }
 function safeCompareHex(a, b) {
   const bufA = Buffer.from(a, "utf8");
@@ -8530,6 +8676,22 @@ async function startServer() {
         countryCode: parsed.data.country
       })
     );
+  });
+  app.post("/api/payments/checkout/confirm", requireAuth, rateLimit(30, 6e4), async (req, res) => {
+    const bodySchema = z.object({
+      provider: z.enum(["stripe", "paypal", "paystack", "anivora"]),
+      sessionId: z.string().min(3).max(200)
+    });
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "provider and sessionId are required." });
+    }
+    const result = await confirmHostedCheckoutSession({
+      uid: req.user.uid,
+      provider: parsed.data.provider,
+      sessionId: parsed.data.sessionId.trim()
+    });
+    return res.status(result.httpStatus).json(result);
   });
   app.post("/api/payments/checkout/session", requireAuth, rateLimit(20, 6e4), async (req, res) => {
     await ensureFreshPricingFromFirestore(firebase_applet_config_default);

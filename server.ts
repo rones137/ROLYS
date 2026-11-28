@@ -56,6 +56,7 @@ import {
   buildInternationalPlans,
   calculateOrderQuote,
   changeSubscriptionPlan,
+  confirmHostedCheckoutSession,
   createCustomerBillingPortal,
   createHostedCheckoutSession,
   CURRENCY_META,
@@ -1160,6 +1161,23 @@ app.get('/api/subscriptions/plans', async (_req, res) => {
         countryCode: parsed.data.country,
       })
     );
+  });
+
+  app.post('/api/payments/checkout/confirm', requireAuth, rateLimit(30, 60_000), async (req: AuthRequest, res) => {
+    const bodySchema = z.object({
+      provider: z.enum(['stripe', 'paypal', 'paystack', 'anivora']),
+      sessionId: z.string().min(3).max(200),
+    });
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'provider and sessionId are required.' });
+    }
+    const result = await confirmHostedCheckoutSession({
+      uid: req.user!.uid,
+      provider: parsed.data.provider,
+      sessionId: parsed.data.sessionId.trim(),
+    });
+    return res.status(result.httpStatus).json(result);
   });
 
   app.post('/api/payments/checkout/session', requireAuth, rateLimit(20, 60_000), async (req: AuthRequest, res) => {

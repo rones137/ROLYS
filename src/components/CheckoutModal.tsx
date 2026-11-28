@@ -604,17 +604,27 @@ export function CheckoutModal({
               ) : (
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || (selectedProviderInfo ? !selectedProviderInfo.connected : false)}
                   className="w-full py-3 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-50 text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   {submitting
-                    ? 'Contacting Payment Processor...'
-                    : `Continue with ${selectedMethod.replace('_', ' ')} Hosted Checkout`}
+                    ? 'Opening secure card checkout...'
+                    : selectedProvider === 'stripe'
+                      ? `Pay with ${selectedMethod.replace('_', ' ')} · Stripe`
+                      : selectedProvider === 'paypal'
+                        ? 'Continue to PayPal'
+                        : selectedProvider === 'anivora'
+                          ? 'Activate with Preview Billing'
+                          : `Continue with ${selectedMethod.replace('_', ' ')}`}
                 </button>
               )}
               <p className="text-[10px] text-[#A1A1AA] text-center leading-relaxed">
-                Subscriptions activate strictly after server-verified signed webhook confirmation.
+                {selectedProvider === 'stripe'
+                  ? 'Visa, Mastercard, Apple Pay & Google Pay via Stripe hosted Checkout. ANIVORA never stores raw card numbers. Membership activates when payment confirms.'
+                  : selectedProvider === 'anivora'
+                    ? 'Preview billing unlocks plans without a live card processor. Add Stripe keys for real charges and payouts.'
+                    : 'Card data stays on the processor hosted page. Membership activates after payment confirmation.'}
               </p>
             </div>
           </div>

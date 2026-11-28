@@ -72,6 +72,7 @@ function AnivoraShell() {
     upgradePrompt,
     closeUpgradeModal,
     refreshEntitlement,
+    getIdToken,
     openAuthModal,
     setPendingActionCode,
     applyVerificationCode,
@@ -89,13 +90,16 @@ function AnivoraShell() {
     if (params.get('view') === 'profile') return 'profile';
     return 'home';
   });
-  const [checkoutBanner] = useState<{ kind: 'success' | 'cancelled'; text: string } | null>(() => {
+  const [checkoutBanner, setCheckoutBanner] = useState<{
+    kind: 'success' | 'cancelled';
+    text: string;
+  } | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const status = params.get('checkout');
     if (status === 'success') {
       return {
         kind: 'success',
-        text: 'Checkout redirect completed. Your membership activates automatically once the payment processor webhook is verified by our server.',
+        text: 'Confirming your payment with the card processor…',
       };
     }
     if (status === 'cancelled') {
@@ -169,10 +173,89 @@ function AnivoraShell() {
   }, [kidsMode]);
 
   useEffect(() => {
-    if (checkoutBanner?.kind === 'success') {
-      void refreshEntitlement();
-    }
-  }, [checkoutBanner?.kind, refreshEntitlement]);
+    if (checkoutBanner?.kind !== 'success') return;
+
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const provider = (params.get('provider') || 'stripe') as
+      | 'stripe'
+      | 'paypal'
+      | 'paystack'
+      | 'anivora';
+    const sessionId = params.get('session_id') || '';
+
+    const confirm = async () => {
+      try {
+        if (sessionId) {
+          const token = await getIdToken();
+          const res = await fetch('/api/payments/checkout/confirm', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ provider, sessionId }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            activated?: boolean;
+            liveMode?: boolean;
+            planTier?: string;
+            error?: string;
+            pendingWebhook?: boolean;
+          };
+          if (!cancelled) {
+            if (res.ok && data.activated) {
+              setCheckoutBanner({
+                kind: 'success',
+                text: data.liveMode
+                  ? `Payment received. Your ${data.planTier || 'paid'} membership is now active.`
+                  : `Payment confirmed${data.planTier ? ` · ${data.planTier} unlocked` : ''}. ${
+                      data.liveMode === false
+                        ? 'Stripe is in test mode — use sk_live_ keys for real charges.'
+                        : ''
+                    }`.trim(),
+              });
+            } else if (res.ok && data.pendingWebhook) {
+              setCheckoutBanner({
+                kind: 'success',
+                text: 'Payment submitted. Membership finalizes when the processor webhook is verified.',
+              });
+            } else {
+              setCheckoutBanner({
+                kind: 'cancelled',
+                text:
+                  data.error ||
+                  'Payment could not be confirmed yet. If you were charged, contact support with your receipt.',
+              });
+            }
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setCheckoutBanner({
+            kind: 'cancelled',
+            text: 'Could not confirm payment with the server. Refresh after a moment or contact support if charged.',
+          });
+        }
+      } finally {
+        await refreshEntitlement();
+        // Clean checkout query params from the URL after handling.
+        params.delete('checkout');
+        params.delete('provider');
+        params.delete('session_id');
+        const clean = params.toString()
+          ? `${window.location.pathname}?${params.toString()}`
+          : window.location.pathname;
+        window.history.replaceState({}, '', clean);
+      }
+    };
+
+    void confirm();
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutBanner?.kind, getIdToken, refreshEntitlement]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
