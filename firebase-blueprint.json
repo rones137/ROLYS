@@ -1,0 +1,609 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly visible non-PII user profile and progression state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "avatarUrl": { "type": "string", "maxLength": 45000 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "role": { "type": "string", "enum": ["USER", "MODERATOR", "ADMIN", "SUPER_ADMIN"] },
+        "planTier": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM", "ULTIMATE", "PREMIUM_PLUS", "ANNUAL"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "RESTRICTED", "SUSPENDED"] },
+        "moderationNote": { "type": "string", "maxLength": 240 },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "quizzesCompleted": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "role", "planTier", "xp", "level", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Unique lowercase username reservation mapped to a verified owner UID without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user PII and account privacy settings isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "showActivityPublicly": { "type": "boolean" },
+        "allowWatchPartyInvites": { "type": "boolean" },
+        "activeProfileId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "showActivityPublicly", "allowWatchPartyInvites", "updatedAt"]
+    },
+    "SubProfile": {
+      "title": "SubProfile",
+      "description": "Household sub-profile supporting Kids mode and optional PIN lock.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "isKids": { "type": "boolean" },
+        "pinProtected": { "type": "boolean" },
+        "pinHash": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "isKids", "pinProtected", "createdAt", "updatedAt"]
+    },
+    "LibraryEntry": {
+      "title": "LibraryEntry",
+      "description": "User anime or manga tracking entry with playback/reading progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaType": { "type": "string", "enum": ["ANIME", "MANGA"] },
+        "mediaId": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["WATCHING", "READING", "COMPLETED", "ON_HOLD", "DROPPED", "PLAN_TO_WATCH", "PLAN_TO_READ"]
+        },
+        "isFavorite": { "type": "boolean" },
+        "progress": { "type": "integer" },
+        "totalCount": { "type": "integer" },
+        "lastPositionSec": { "type": "number" },
+        "lastPage": { "type": "integer" },
+        "rating": { "type": "integer" },
+        "genres": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mediaType", "mediaId", "title", "status", "isFavorite", "progress", "createdAt", "updatedAt"]
+    },
+    "UserCollection": {
+      "title": "UserCollection",
+      "description": "Custom curated collection created by a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 240 },
+        "itemKeys": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "itemKeys", "isPublic", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification record for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "kind": { "type": "string", "enum": ["SYSTEM", "COMMUNITY", "WATCH_PARTY", "MILESTONE", "RELEASE"] },
+        "mediaType": { "type": "string", "enum": ["ANIME", "MANGA"] },
+        "mediaId": { "type": "integer" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "body", "kind", "read", "createdAt"]
+    },
+    "ReleaseAlert": {
+      "title": "ReleaseAlert",
+      "description": "Firestore-synced episode/chapter release alert subscription.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaKey": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaType": { "type": "string", "enum": ["ANIME", "MANGA"] },
+        "mediaId": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "enabled": { "type": "boolean" },
+        "notifyAheadMinutes": { "type": "integer" },
+        "lastNotifiedEpisode": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mediaKey", "mediaType", "mediaId", "title", "enabled", "notifyAheadMinutes", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Community review, discussion thread, or seasonal poll.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "kind": { "type": "string", "enum": ["REVIEW", "DISCUSSION", "POLL"] },
+        "mediaId": { "type": "integer" },
+        "mediaTitle": { "type": "string", "maxLength": 200 },
+        "mediaType": { "type": "string", "enum": ["ANIME", "MANGA", "GENERAL"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "rating": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "pollOptions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "kind", "mediaType", "title", "body", "likesCount", "createdAt", "updatedAt"]
+    },
+    "PostReply": {
+      "title": "PostReply",
+      "description": "Reply to a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorUid", "authorName", "body", "createdAt"]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "Directed follow relationship between users.",
+      "type": "object",
+      "properties": {
+        "followerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerUid", "targetUid", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User-submitted moderation report.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["POST", "REPLY", "USER", "PARTY"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "WatchParty": {
+      "title": "WatchParty",
+      "description": "Synchronized watch party room metadata.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mediaId": { "type": "integer" },
+        "mediaTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "episodeNumber": { "type": "integer" },
+        "authorizedSourceId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["WAITING", "LIVE", "ENDED"] },
+        "playbackTimeSec": { "type": "number" },
+        "isPlaying": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "title", "mediaId", "mediaTitle", "episodeNumber", "authorizedSourceId", "status", "playbackTimeSec", "isPlaying", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative and moderation audit log record.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "target", "createdAt"]
+    },
+    "CatalogTitle": {
+      "title": "CatalogTitle",
+      "description": "Administrator-managed anime or manga CMS record with distribution rights verification.",
+      "type": "object",
+      "properties": {
+        "mediaType": { "type": "string", "enum": ["ANIME", "MANGA"] },
+        "anilistId": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleRomaji": { "type": "string", "maxLength": 200 },
+        "synopsis": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "bannerImage": { "type": "string", "maxLength": 500 },
+        "format": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "releaseYear": { "type": "integer" },
+        "season": { "type": "string", "maxLength": 20 },
+        "genres": { "type": "array" },
+        "studios": { "type": "array" },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "UNPUBLISHED"] },
+        "rightsDocumented": { "type": "boolean" },
+        "rightsHolder": { "type": "string", "maxLength": 160 },
+        "rightsNotes": { "type": "string", "maxLength": 400 },
+        "accessTier": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM", "ULTIMATE", "PREMIUM_PLUS", "ANNUAL"] },
+        "episodeCount": { "type": "integer" },
+        "chapterCount": { "type": "integer" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaType", "title", "synopsis", "coverImage", "format", "genres", "studios", "status", "rightsDocumented", "rightsHolder", "episodeCount", "chapterCount", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "CatalogUnit": {
+      "title": "CatalogUnit",
+      "description": "Episode or manga chapter record managed under a CatalogTitle.",
+      "type": "object",
+      "properties": {
+        "titleKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitType": { "type": "string", "enum": ["EPISODE", "CHAPTER"] },
+        "unitNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "synopsis": { "type": "string", "maxLength": 500 },
+        "durationOrPages": { "type": "integer" },
+        "assetReference": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["DRAFT", "PROCESSING", "READY", "FAILED", "PUBLISHED"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleKey", "unitType", "unitNumber", "title", "durationOrPages", "status", "published", "createdAt", "updatedAt"]
+    },
+    "ModerationAction": {
+      "title": "ModerationAction",
+      "description": "Immutable moderation record with reason and evidence.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["USER", "POST", "REPLY", "PARTY"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "actionType": { "type": "string", "enum": ["WARNING", "RESTRICTION", "SUSPENSION", "RESTORE", "CONTENT_REMOVAL", "REPORT_DISMISSED"] },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "evidence": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "targetType", "targetId", "actionType", "reason", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User account support and moderation appeal ticket.",
+      "type": "object",
+      "properties": {
+        "userUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["ACCOUNT", "APPEAL", "MEMBERSHIP", "CONTENT", "TECHNICAL"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminResponse": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userUid", "username", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Platform feature flags and maintenance controls.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "registrationsEnabled": { "type": "boolean" },
+        "communityPostingEnabled": { "type": "boolean" },
+        "watchPartiesEnabled": { "type": "boolean" },
+        "aiCompanionEnabled": { "type": "boolean" },
+        "kidsFilterStrict": { "type": "boolean" },
+        "requireAdminMfaNote": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "maintenanceMessage", "registrationsEnabled", "communityPostingEnabled", "watchPartiesEnabled", "aiCompanionEnabled", "kidsFilterStrict", "requireAdminMfaNote", "updatedByUid", "updatedAt"]
+    },
+    "PlanConfig": {
+      "title": "PlanConfig",
+      "description": "Admin-configurable subscription plan pricing, tax defaults, currency localization, and settlement schedule.",
+      "type": "object",
+      "properties": {
+        "defaultCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "localizationEnabled": { "type": "boolean" },
+        "basicMonthlyUsd": { "type": "number" },
+        "basicYearlyUsd": { "type": "number" },
+        "premiumMonthlyUsd": { "type": "number" },
+        "premiumYearlyUsd": { "type": "number" },
+        "premiumPlusMonthlyUsd": { "type": "number" },
+        "ultimateMonthlyUsd": { "type": "number" },
+        "ultimateYearlyUsd": { "type": "number" },
+        "annualYearlyUsd": { "type": "number" },
+        "defaultTaxRatePct": { "type": "number" },
+        "taxLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "settlementCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "settlementSchedule": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY"] },
+        "designatedBankLabel": { "type": "string", "maxLength": 120 },
+        "merchantEligibilityVerified": { "type": "boolean" },
+        "tiersJson": { "type": "string", "maxLength": 12000 },
+        "promosJson": { "type": "string", "maxLength": 6000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultCurrency", "localizationEnabled", "premiumMonthlyUsd", "premiumPlusMonthlyUsd", "annualYearlyUsd", "defaultTaxRatePct", "taxLabel", "settlementCurrency", "settlementSchedule", "designatedBankLabel", "merchantEligibilityVerified", "updatedByUid", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Server-verified payment transaction ledger record (no raw card or CVV data).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 60 },
+        "planTier": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM", "ULTIMATE", "PREMIUM_PLUS", "ANNUAL"] },
+        "provider": { "type": "string", "enum": ["stripe", "paypal", "paystack"] },
+        "providerSessionId": { "type": "string", "maxLength": 160 },
+        "paymentMethod": { "type": "string", "enum": ["VISA", "MASTERCARD", "APPLE_PAY", "GOOGLE_PAY", "PAYPAL"] },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "subtotalAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "processingFeeUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCEEDED", "FAILED", "REFUNDED", "DISPUTED"] },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 64 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "failureReason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "planTier", "provider", "paymentMethod", "currency", "subtotalAmount", "taxAmount", "totalAmount", "processingFeeUsd", "status", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Server-verified recurring subscription state for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planTier": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM", "ULTIMATE", "PREMIUM_PLUS", "ANNUAL"] },
+        "provider": { "type": "string", "enum": ["stripe", "paypal", "paystack"] },
+        "providerSubscriptionId": { "type": "string", "maxLength": 160 },
+        "paymentMethod": { "type": "string", "enum": ["VISA", "MASTERCARD", "APPLE_PAY", "GOOGLE_PAY", "PAYPAL"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAST_DUE", "CANCELLED", "EXPIRED", "SUSPENDED", "INCOMPLETE"] },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "amount": { "type": "number" },
+        "billingInterval": { "type": "string", "enum": ["MONTH", "YEAR"] },
+        "currentPeriodStart": { "type": "string", "maxLength": 64 },
+        "currentPeriodEnd": { "type": "string", "maxLength": 64 },
+        "lastPaymentError": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "planTier", "provider", "paymentMethod", "status", "cancelAtPeriodEnd", "currency", "amount", "billingInterval", "updatedAt"]
+    },
+    "BillingInvoice": {
+      "title": "BillingInvoice",
+      "description": "Customer billing receipt / invoice document (read-only to owner).",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planTier": { "type": "string", "enum": ["FREE", "BASIC", "PREMIUM", "ULTIMATE", "PREMIUM_PLUS", "ANNUAL"] },
+        "paymentMethod": { "type": "string", "enum": ["VISA", "MASTERCARD", "APPLE_PAY", "GOOGLE_PAY", "PAYPAL"] },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "subtotalAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PAID", "OPEN", "VOID", "REFUNDED"] },
+        "issuedAt": { "type": "string", "maxLength": 64 },
+        "billingName": { "type": "string", "maxLength": 120 },
+        "billingCountry": { "type": "string", "maxLength": 8 }
+      },
+      "required": ["invoiceNumber", "uid", "transactionId", "planTier", "paymentMethod", "currency", "subtotalAmount", "taxAmount", "totalAmount", "status", "issuedAt"]
+    },
+    "SettlementReport": {
+      "title": "SettlementReport",
+      "description": "Bank settlement reconciliation summary for admin control centre.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["stripe", "paypal", "paystack"] },
+        "settlementCurrency": { "type": "string", "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"] },
+        "grossAmount": { "type": "number" },
+        "processingFees": { "type": "number" },
+        "refundsAndChargebacks": { "type": "number" },
+        "netSettledAmount": { "type": "number" },
+        "transactionCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "IN_TRANSIT", "SETTLED"] },
+        "settledAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["provider", "settlementCurrency", "grossAmount", "processingFees", "refundsAndChargebacks", "netSettledAmount", "transactionCount", "status"]
+    },
+    "WebhookEvent": {
+      "title": "WebhookEvent",
+      "description": "Signed webhook verification audit event.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["stripe", "paypal", "paystack"] },
+        "eventType": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "signatureVerified": { "type": "boolean" },
+        "idempotentDuplicate": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PROCESSED", "REJECTED", "IGNORED"] },
+        "detail": { "type": "string", "maxLength": 300 },
+        "receivedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["provider", "eventType", "signatureVerified", "idempotentDuplicate", "status", "detail", "receivedAt"]
+    },
+    "UserQuizProfile": {
+      "title": "UserQuizProfile",
+      "description": "Serialized adaptive quiz profile, category stats, achievements, and non-repeat history for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileJson": { "type": "string", "minLength": 2, "maxLength": 20000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "profileJson", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable completed quiz attempt record with score breakdown and answer review items.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attemptId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attemptJson": { "type": "string", "minLength": 2, "maxLength": 32000 },
+        "accuracyPct": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "attemptId", "attemptJson", "accuracyPct", "xpEarned", "createdAt"]
+    },
+    "QuizConfig": {
+      "title": "QuizConfig",
+      "description": "Admin-configurable adaptive quiz XP rewards, level thresholds, category toggles, and AI settings.",
+      "type": "object",
+      "properties": {
+        "configJson": { "type": "string", "minLength": 2, "maxLength": 12000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configJson", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Publicly readable non-PII user profile and gamification state."
+    },
+    "/usernames/{handle}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Atomic unique lowercase username reservation registry."
+    },
+    "/users/{uid}/private/account": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner-only PII and privacy settings."
+    },
+    "/users/{uid}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SubProfile" },
+      "description": "Owner-only household sub-profiles with Kids mode and PIN hash."
+    },
+    "/users/{uid}/library/{mediaKey}": {
+      "schema": { "$ref": "#/entities/LibraryEntry" },
+      "description": "Personal anime and manga library entries."
+    },
+    "/users/{uid}/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/UserCollection" },
+      "description": "Personal custom collections."
+    },
+    "/users/{uid}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Owner-only user notifications."
+    },
+    "/users/{uid}/releaseAlerts/{mediaKey}": {
+      "schema": { "$ref": "#/entities/ReleaseAlert" },
+      "description": "Owner-only episode and chapter release alert subscriptions."
+    },
+    "/users/{uid}/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Owner-readable, admin/server-managed recurring subscription state."
+    },
+    "/users/{uid}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Owner-readable, admin/server-managed payment transactions."
+    },
+    "/users/{uid}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/BillingInvoice" },
+      "description": "Owner-readable, admin/server-managed payment receipts and invoices."
+    },
+    "/users/{uid}/quizProfile/{docId}": {
+      "schema": { "$ref": "#/entities/UserQuizProfile" },
+      "description": "Owner-only adaptive quiz progression summary and recent question window."
+    },
+    "/users/{uid}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable completed quiz attempts with review breakdowns."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community reviews, discussions, and polls."
+    },
+    "/communityPosts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/PostReply" },
+      "description": "Replies under a community post."
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/FollowEdge" },
+      "description": "User follow edges."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation reports submitted by verified users."
+    },
+    "/watchParties/{partyId}": {
+      "schema": { "$ref": "#/entities/WatchParty" },
+      "description": "Synchronized watch party rooms."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Admin audit logs."
+    },
+    "/catalogTitles/{titleKey}": {
+      "schema": { "$ref": "#/entities/CatalogTitle" },
+      "description": "Admin-managed anime and manga CMS catalog entries."
+    },
+    "/catalogTitles/{titleKey}/units/{unitId}": {
+      "schema": { "$ref": "#/entities/CatalogUnit" },
+      "description": "Episodes and manga chapters belonging to a catalog title."
+    },
+    "/moderationActions/{actionId}": {
+      "schema": { "$ref": "#/entities/ModerationAction" },
+      "description": "Account warnings, suspensions, and content moderation history."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Account support and appeal tickets."
+    },
+    "/systemConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Platform configuration, feature flags, maintenance controls, configurable subscription pricing (/systemConfig/plans), and adaptive quiz settings (/systemConfig/quiz)."
+    },
+    "/settlementReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SettlementReport" },
+      "description": "Admin-only bank settlement reconciliation summaries."
+    },
+    "/webhookEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/WebhookEvent" },
+      "description": "Admin-only payment webhook verification logs."
+    }
+  }
+}

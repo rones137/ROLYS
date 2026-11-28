@@ -1,0 +1,990 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() && request.auth.token.email == 'ryan2012emmanuel@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAdminRole() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['ADMIN', 'SUPER_ADMIN']
+      );
+    }
+
+    function isModeratorOrHigher() {
+      return isAdminRole() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'MODERATOR'
+      );
+    }
+
+    function isActiveMember() {
+      return isVerified() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'ACTIVE'
+      );
+    }
+
+    function isValidRole(role) {
+      return role in ['USER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
+    }
+
+    function isValidPlanTier(tier) {
+      return tier in ['FREE', 'BASIC', 'PREMIUM', 'ULTIMATE', 'PREMIUM_PLUS', 'ANNUAL'];
+    }
+
+    function isValidAvatarUrl(url) {
+      return url is string && (
+        (url.size() <= 500 && url.matches('^(/|https://).*')) ||
+        (url.size() <= 45000 && url.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidUsernameHandle(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 24 && handle.matches('^[a-z0-9_]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPublic(data, uid) {
+      return data.keys().hasAll(['uid', 'username', 'role', 'planTier', 'xp', 'level', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'usernameLower', 'displayName', 'avatarUrl', 'bannerUrl', 'bio', 'role', 'planTier', 'accountStatus', 'moderationNote', 'xp', 'level', 'quizzesCompleted', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+        && (!('usernameLower' in data) || (data.usernameLower is string && data.usernameLower.size() >= 3 && data.usernameLower.size() <= 40 && data.usernameLower.matches('^[a-z0-9_]+$')))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40))
+        && (!('avatarUrl' in data) || isValidAvatarUrl(data.avatarUrl))
+        && (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 500))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && data.role is string && isValidRole(data.role)
+        && data.planTier is string && isValidPlanTier(data.planTier)
+        && (!('accountStatus' in data) || data.accountStatus in ['ACTIVE', 'RESTRICTED', 'SUSPENDED'])
+        && (!('moderationNote' in data) || (data.moderationNote is string && data.moderationNote.size() <= 240))
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.level is int && data.level >= 1 && data.level <= 1000
+        && (!('quizzesCompleted' in data) || (data.quizzesCompleted is int && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'showActivityPublicly', 'allowWatchPartyInvites', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'showActivityPublicly', 'allowWatchPartyInvites', 'activeProfileId', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.showActivityPublicly is bool
+        && data.allowWatchPartyInvites is bool
+        && (!('activeProfileId' in data) || (data.activeProfileId is string && data.activeProfileId.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'name', 'isKids', 'pinProtected', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'avatarUrl', 'isKids', 'pinProtected', 'pinHash', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.isKids is bool
+        && data.pinProtected is bool
+        && (!('pinHash' in data) || (data.pinHash is string && data.pinHash.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryEntry(data, uid) {
+      return data.keys().hasAll(['uid', 'mediaType', 'mediaId', 'title', 'status', 'isFavorite', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'mediaType', 'mediaId', 'title', 'coverImage', 'status', 'isFavorite', 'progress', 'totalCount', 'lastPositionSec', 'lastPage', 'rating', 'genres', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.mediaType in ['ANIME', 'MANGA']
+        && data.mediaId is int && data.mediaId > 0
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500))
+        && data.status in ['WATCHING', 'READING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_WATCH', 'PLAN_TO_READ']
+        && data.isFavorite is bool
+        && data.progress is int && data.progress >= 0 && data.progress <= 100000
+        && (!('totalCount' in data) || (data.totalCount is int && data.totalCount >= 0 && data.totalCount <= 100000))
+        && (!('lastPositionSec' in data) || (data.lastPositionSec is number && data.lastPositionSec >= 0 && data.lastPositionSec <= 86400))
+        && (!('lastPage' in data) || (data.lastPage is int && data.lastPage >= 0 && data.lastPage <= 10000))
+        && (!('rating' in data) || (data.rating is int && data.rating >= 0 && data.rating <= 10))
+        && (!('genres' in data) || (data.genres is list && data.genres.size() <= 12 && (data.genres.size() == 0 || (data.genres[0] is string && data.genres[0].size() <= 40))))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserCollection(data, uid) {
+      return data.keys().hasAll(['uid', 'name', 'itemKeys', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'description', 'itemKeys', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && (!('description' in data) || (data.description is string && data.description.size() <= 240))
+        && data.itemKeys is list && data.itemKeys.size() <= 50 && (data.itemKeys.size() == 0 || (data.itemKeys[0] is string && data.itemKeys[0].size() <= 64))
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, uid) {
+      return data.keys().hasAll(['uid', 'title', 'body', 'kind', 'read', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'title', 'body', 'kind', 'mediaType', 'mediaId', 'read', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 280
+        && data.kind in ['SYSTEM', 'COMMUNITY', 'WATCH_PARTY', 'MILESTONE', 'RELEASE']
+        && (!('mediaType' in data) || data.mediaType in ['ANIME', 'MANGA'])
+        && (!('mediaId' in data) || (data.mediaId is int && data.mediaId > 0))
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReleaseAlert(data, uid, mediaKey) {
+      return data.keys().hasAll(['uid', 'mediaKey', 'mediaType', 'mediaId', 'title', 'enabled', 'notifyAheadMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'mediaKey', 'mediaType', 'mediaId', 'title', 'coverImage', 'enabled', 'notifyAheadMinutes', 'lastNotifiedEpisode', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.mediaKey is string && data.mediaKey == mediaKey && isValidId(data.mediaKey)
+        && data.mediaType in ['ANIME', 'MANGA']
+        && data.mediaId is int && data.mediaId > 0
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500))
+        && data.enabled is bool
+        && data.notifyAheadMinutes in [0, 30, 60]
+        && (!('lastNotifiedEpisode' in data) || (data.lastNotifiedEpisode is int && data.lastNotifiedEpisode >= 0 && data.lastNotifiedEpisode <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'kind', 'mediaType', 'title', 'body', 'likesCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorUid', 'authorName', 'authorAvatar', 'kind', 'mediaId', 'mediaTitle', 'mediaType', 'title', 'body', 'rating', 'likesCount', 'pollOptions', 'createdAt', 'updatedAt'])
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 500))
+        && data.kind in ['REVIEW', 'DISCUSSION', 'POLL']
+        && (!('mediaId' in data) || (data.mediaId is int && data.mediaId > 0))
+        && (!('mediaTitle' in data) || (data.mediaTitle is string && data.mediaTitle.size() <= 200))
+        && data.mediaType in ['ANIME', 'MANGA', 'GENERAL']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2000
+        && (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 10))
+        && data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000
+        && (!('pollOptions' in data) || (data.pollOptions is list && data.pollOptions.size() <= 6 && (data.pollOptions.size() == 0 || (data.pollOptions[0] is string && data.pollOptions[0].size() <= 80))))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReply(data, postId) {
+      return data.keys().hasAll(['postId', 'authorUid', 'authorName', 'body', 'createdAt'])
+        && data.keys().hasOnly(['postId', 'authorUid', 'authorName', 'body', 'createdAt'])
+        && data.postId is string && data.postId == postId && isValidId(data.postId)
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFollow(data) {
+      return data.keys().hasAll(['followerUid', 'targetUid', 'createdAt'])
+        && data.keys().hasOnly(['followerUid', 'targetUid', 'createdAt'])
+        && data.followerUid is string && isValidId(data.followerUid)
+        && data.targetUid is string && isValidId(data.targetUid)
+        && data.followerUid != data.targetUid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterUid', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reporterUid', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && data.reporterUid is string && isValidId(data.reporterUid)
+        && data.targetType in ['POST', 'REPLY', 'USER', 'PARTY']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500
+        && data.status in ['OPEN', 'REVIEWED', 'DISMISSED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchParty(data) {
+      return data.keys().hasAll(['hostUid', 'hostName', 'title', 'mediaId', 'mediaTitle', 'episodeNumber', 'authorizedSourceId', 'status', 'playbackTimeSec', 'isPlaying', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['hostUid', 'hostName', 'title', 'mediaId', 'mediaTitle', 'episodeNumber', 'authorizedSourceId', 'status', 'playbackTimeSec', 'isPlaying', 'createdAt', 'updatedAt'])
+        && data.hostUid is string && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.mediaId is int && data.mediaId > 0
+        && data.mediaTitle is string && data.mediaTitle.size() >= 1 && data.mediaTitle.size() <= 200
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000
+        && data.authorizedSourceId is string && data.authorizedSourceId.size() >= 1 && data.authorizedSourceId.size() <= 80
+        && data.status in ['WAITING', 'LIVE', 'ENDED']
+        && data.playbackTimeSec is number && data.playbackTimeSec >= 0 && data.playbackTimeSec <= 86400
+        && data.isPlaying is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'target', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'action', 'target', 'createdAt'])
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCatalogTitle(data) {
+      return data.keys().hasAll(['mediaType', 'title', 'synopsis', 'coverImage', 'format', 'genres', 'studios', 'status', 'rightsDocumented', 'rightsHolder', 'episodeCount', 'chapterCount', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['mediaType', 'anilistId', 'title', 'titleRomaji', 'synopsis', 'coverImage', 'bannerImage', 'format', 'releaseYear', 'season', 'genres', 'studios', 'status', 'rightsDocumented', 'rightsHolder', 'rightsNotes', 'accessTier', 'episodeCount', 'chapterCount', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.mediaType in ['ANIME', 'MANGA']
+        && (!('anilistId' in data) || (data.anilistId is int && data.anilistId > 0))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('titleRomaji' in data) || (data.titleRomaji is string && data.titleRomaji.size() <= 200))
+        && data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 2000
+        && data.coverImage is string && data.coverImage.size() <= 500
+        && (!('bannerImage' in data) || (data.bannerImage is string && data.bannerImage.size() <= 500))
+        && data.format is string && data.format.size() >= 1 && data.format.size() <= 40
+        && (!('releaseYear' in data) || (data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2035))
+        && (!('season' in data) || (data.season is string && data.season.size() <= 20))
+        && data.genres is list && data.genres.size() <= 15 && (data.genres.size() == 0 || (data.genres[0] is string && data.genres[0].size() <= 40))
+        && data.studios is list && data.studios.size() <= 15 && (data.studios.size() == 0 || (data.studios[0] is string && data.studios[0].size() <= 80))
+        && data.status in ['DRAFT', 'PUBLISHED', 'UNPUBLISHED']
+        && data.rightsDocumented is bool
+        && data.rightsHolder is string && data.rightsHolder.size() <= 160
+        && (!('rightsNotes' in data) || (data.rightsNotes is string && data.rightsNotes.size() <= 400))
+        && (!('accessTier' in data) || isValidPlanTier(data.accessTier))
+        && (data.status != 'PUBLISHED' || (data.rightsDocumented == true && data.rightsHolder.size() >= 2))
+        && data.episodeCount is int && data.episodeCount >= 0 && data.episodeCount <= 10000
+        && data.chapterCount is int && data.chapterCount >= 0 && data.chapterCount <= 10000
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogUnit(data, titleKey) {
+      return data.keys().hasAll(['titleKey', 'unitType', 'unitNumber', 'title', 'durationOrPages', 'status', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['titleKey', 'unitType', 'unitNumber', 'title', 'synopsis', 'durationOrPages', 'assetReference', 'status', 'published', 'createdAt', 'updatedAt'])
+        && data.titleKey is string && data.titleKey == titleKey && isValidId(data.titleKey)
+        && data.unitType in ['EPISODE', 'CHAPTER']
+        && data.unitNumber is int && data.unitNumber >= 1 && data.unitNumber <= 10000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 500))
+        && data.durationOrPages is int && data.durationOrPages >= 0 && data.durationOrPages <= 5000
+        && (!('assetReference' in data) || (data.assetReference is string && data.assetReference.size() <= 500))
+        && data.status in ['DRAFT', 'PROCESSING', 'READY', 'FAILED', 'PUBLISHED']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModerationAction(data) {
+      return data.keys().hasAll(['actorUid', 'targetType', 'targetId', 'actionType', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'targetType', 'targetId', 'targetUid', 'actionType', 'reason', 'evidence', 'createdAt'])
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.targetType in ['USER', 'POST', 'REPLY', 'PARTY']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && (!('targetUid' in data) || (data.targetUid is string && data.targetUid.size() <= 128))
+        && data.actionType in ['WARNING', 'RESTRICTION', 'SUSPENSION', 'RESTORE', 'CONTENT_REMOVAL', 'REPORT_DISMISSED']
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500
+        && (!('evidence' in data) || (data.evidence is string && data.evidence.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['userUid', 'username', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userUid', 'username', 'category', 'subject', 'message', 'status', 'adminResponse', 'createdAt', 'updatedAt'])
+        && data.userUid is string && isValidId(data.userUid)
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 60
+        && data.category in ['ACCOUNT', 'APPEAL', 'MEMBERSHIP', 'CONTENT', 'TECHNICAL']
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1500
+        && data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED']
+        && (!('adminResponse' in data) || (data.adminResponse is string && data.adminResponse.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll(['maintenanceMode', 'maintenanceMessage', 'registrationsEnabled', 'communityPostingEnabled', 'watchPartiesEnabled', 'aiCompanionEnabled', 'kidsFilterStrict', 'requireAdminMfaNote', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['maintenanceMode', 'maintenanceMessage', 'registrationsEnabled', 'communityPostingEnabled', 'watchPartiesEnabled', 'aiCompanionEnabled', 'kidsFilterStrict', 'requireAdminMfaNote', 'updatedByUid', 'updatedAt'])
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300
+        && data.registrationsEnabled is bool
+        && data.communityPostingEnabled is bool
+        && data.watchPartiesEnabled is bool
+        && data.aiCompanionEnabled is bool
+        && data.kidsFilterStrict is bool
+        && data.requireAdminMfaNote is bool
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCurrency(code) {
+      return code in ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'];
+    }
+
+    function isValidPaymentProvider(p) {
+      return p in ['stripe', 'paypal', 'paystack'];
+    }
+
+    function isValidPaymentMethod(m) {
+      return m in ['VISA', 'MASTERCARD', 'APPLE_PAY', 'GOOGLE_PAY', 'PAYPAL'];
+    }
+
+    function isValidPlanConfig(data) {
+      return data.keys().hasAll(['defaultCurrency', 'localizationEnabled', 'premiumMonthlyUsd', 'premiumPlusMonthlyUsd', 'annualYearlyUsd', 'defaultTaxRatePct', 'taxLabel', 'settlementCurrency', 'settlementSchedule', 'designatedBankLabel', 'merchantEligibilityVerified', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['defaultCurrency', 'localizationEnabled', 'basicMonthlyUsd', 'basicYearlyUsd', 'premiumMonthlyUsd', 'premiumYearlyUsd', 'premiumPlusMonthlyUsd', 'ultimateMonthlyUsd', 'ultimateYearlyUsd', 'annualYearlyUsd', 'defaultTaxRatePct', 'taxLabel', 'settlementCurrency', 'settlementSchedule', 'designatedBankLabel', 'merchantEligibilityVerified', 'tiersJson', 'promosJson', 'updatedByUid', 'updatedAt'])
+        && isValidCurrency(data.defaultCurrency)
+        && data.localizationEnabled is bool
+        && (!('basicMonthlyUsd' in data) || (data.basicMonthlyUsd is number && data.basicMonthlyUsd >= 0 && data.basicMonthlyUsd <= 500))
+        && (!('basicYearlyUsd' in data) || (data.basicYearlyUsd is number && data.basicYearlyUsd >= 0 && data.basicYearlyUsd <= 5000))
+        && data.premiumMonthlyUsd is number && data.premiumMonthlyUsd >= 0 && data.premiumMonthlyUsd <= 500
+        && (!('premiumYearlyUsd' in data) || (data.premiumYearlyUsd is number && data.premiumYearlyUsd >= 0 && data.premiumYearlyUsd <= 5000))
+        && data.premiumPlusMonthlyUsd is number && data.premiumPlusMonthlyUsd >= 0 && data.premiumPlusMonthlyUsd <= 500
+        && (!('ultimateMonthlyUsd' in data) || (data.ultimateMonthlyUsd is number && data.ultimateMonthlyUsd >= 0 && data.ultimateMonthlyUsd <= 500))
+        && (!('ultimateYearlyUsd' in data) || (data.ultimateYearlyUsd is number && data.ultimateYearlyUsd >= 0 && data.ultimateYearlyUsd <= 5000))
+        && data.annualYearlyUsd is number && data.annualYearlyUsd >= 0 && data.annualYearlyUsd <= 5000
+        && data.defaultTaxRatePct is number && data.defaultTaxRatePct >= 0 && data.defaultTaxRatePct <= 40
+        && data.taxLabel is string && data.taxLabel.size() >= 2 && data.taxLabel.size() <= 60
+        && isValidCurrency(data.settlementCurrency)
+        && data.settlementSchedule in ['DAILY', 'WEEKLY', 'MONTHLY']
+        && data.designatedBankLabel is string && data.designatedBankLabel.size() <= 120
+        && data.merchantEligibilityVerified is bool
+        && (!('tiersJson' in data) || (data.tiersJson is string && data.tiersJson.size() <= 12000))
+        && (!('promosJson' in data) || (data.promosJson is string && data.promosJson.size() <= 6000))
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContentAccessConfig(data) {
+      return data.keys().hasAll(['overridesJson', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['overridesJson', 'updatedByUid', 'updatedAt'])
+        && data.overridesJson is string && data.overridesJson.size() <= 50000
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentTransaction(data, uid) {
+      return data.keys().hasAll(['uid', 'planTier', 'provider', 'paymentMethod', 'currency', 'subtotalAmount', 'taxAmount', 'totalAmount', 'processingFeeUsd', 'status', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'planTier', 'provider', 'providerSessionId', 'paymentMethod', 'currency', 'subtotalAmount', 'taxAmount', 'totalAmount', 'processingFeeUsd', 'status', 'idempotencyKey', 'invoiceNumber', 'countryCode', 'failureReason', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && (!('username' in data) || (data.username is string && data.username.size() <= 60))
+        && isValidPlanTier(data.planTier)
+        && isValidPaymentProvider(data.provider)
+        && (!('providerSessionId' in data) || (data.providerSessionId is string && data.providerSessionId.size() <= 160))
+        && isValidPaymentMethod(data.paymentMethod)
+        && isValidCurrency(data.currency)
+        && data.subtotalAmount is number && data.subtotalAmount >= 0
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.processingFeeUsd is number && data.processingFeeUsd >= 0
+        && data.status in ['PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED', 'DISPUTED']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 6 && data.idempotencyKey.size() <= 128
+        && (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 64))
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 8))
+        && (!('failureReason' in data) || (data.failureReason is string && data.failureReason.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'planTier', 'provider', 'paymentMethod', 'status', 'cancelAtPeriodEnd', 'currency', 'amount', 'billingInterval', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'planTier', 'provider', 'providerSubscriptionId', 'paymentMethod', 'status', 'cancelAtPeriodEnd', 'currency', 'amount', 'billingInterval', 'currentPeriodStart', 'currentPeriodEnd', 'lastPaymentError', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && isValidPlanTier(data.planTier)
+        && isValidPaymentProvider(data.provider)
+        && (!('providerSubscriptionId' in data) || (data.providerSubscriptionId is string && data.providerSubscriptionId.size() <= 160))
+        && isValidPaymentMethod(data.paymentMethod)
+        && data.status in ['ACTIVE', 'PAST_DUE', 'CANCELLED', 'EXPIRED', 'SUSPENDED', 'INCOMPLETE']
+        && data.cancelAtPeriodEnd is bool
+        && isValidCurrency(data.currency)
+        && data.amount is number && data.amount >= 0
+        && data.billingInterval in ['MONTH', 'YEAR']
+        && (!('currentPeriodStart' in data) || (data.currentPeriodStart is string && data.currentPeriodStart.size() <= 64))
+        && (!('currentPeriodEnd' in data) || (data.currentPeriodEnd is string && data.currentPeriodEnd.size() <= 64))
+        && (!('lastPaymentError' in data) || (data.lastPaymentError is string && data.lastPaymentError.size() <= 240))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBillingInvoice(data, uid) {
+      return data.keys().hasAll(['invoiceNumber', 'uid', 'transactionId', 'planTier', 'paymentMethod', 'currency', 'subtotalAmount', 'taxAmount', 'totalAmount', 'status', 'issuedAt'])
+        && data.keys().hasOnly(['invoiceNumber', 'uid', 'transactionId', 'planTier', 'paymentMethod', 'currency', 'subtotalAmount', 'taxAmount', 'totalAmount', 'status', 'issuedAt', 'billingName', 'billingCountry'])
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 3 && data.invoiceNumber.size() <= 64
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.transactionId is string && data.transactionId.size() >= 1 && data.transactionId.size() <= 128
+        && isValidPlanTier(data.planTier)
+        && isValidPaymentMethod(data.paymentMethod)
+        && isValidCurrency(data.currency)
+        && data.subtotalAmount is number && data.subtotalAmount >= 0
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.status in ['PAID', 'OPEN', 'VOID', 'REFUNDED']
+        && data.issuedAt is string && data.issuedAt.size() <= 64
+        && (!('billingName' in data) || (data.billingName is string && data.billingName.size() <= 120))
+        && (!('billingCountry' in data) || (data.billingCountry is string && data.billingCountry.size() <= 8));
+    }
+
+    function isValidSettlementReport(data) {
+      return data.keys().hasAll(['provider', 'settlementCurrency', 'grossAmount', 'processingFees', 'refundsAndChargebacks', 'netSettledAmount', 'transactionCount', 'status'])
+        && data.keys().hasOnly(['provider', 'settlementCurrency', 'grossAmount', 'processingFees', 'refundsAndChargebacks', 'netSettledAmount', 'transactionCount', 'status', 'settledAt'])
+        && isValidPaymentProvider(data.provider)
+        && isValidCurrency(data.settlementCurrency)
+        && data.grossAmount is number && data.grossAmount >= 0
+        && data.processingFees is number && data.processingFees >= 0
+        && data.refundsAndChargebacks is number && data.refundsAndChargebacks >= 0
+        && data.netSettledAmount is number
+        && data.transactionCount is int && data.transactionCount >= 0
+        && data.status in ['SCHEDULED', 'IN_TRANSIT', 'SETTLED']
+        && (!('settledAt' in data) || (data.settledAt is string && data.settledAt.size() <= 64));
+    }
+
+    function isValidWebhookEvent(data) {
+      return data.keys().hasAll(['provider', 'eventType', 'signatureVerified', 'idempotentDuplicate', 'status', 'detail', 'receivedAt'])
+        && data.keys().hasOnly(['provider', 'eventType', 'signatureVerified', 'idempotentDuplicate', 'status', 'detail', 'receivedAt'])
+        && isValidPaymentProvider(data.provider)
+        && data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 120
+        && data.signatureVerified is bool
+        && data.idempotentDuplicate is bool
+        && data.status in ['PROCESSED', 'REJECTED', 'IGNORED']
+        && data.detail is string && data.detail.size() <= 300
+        && data.receivedAt is string && data.receivedAt.size() <= 64;
+    }
+
+    function isValidUserQuizProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'profileJson', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'profileJson', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.profileJson is string && data.profileJson.size() >= 2 && data.profileJson.size() <= 20000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, uid, attemptId) {
+      return data.keys().hasAll(['uid', 'attemptId', 'attemptJson', 'accuracyPct', 'xpEarned', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'attemptId', 'attemptJson', 'accuracyPct', 'xpEarned', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId)
+        && data.attemptJson is string && data.attemptJson.size() >= 2 && data.attemptJson.size() <= 32000
+        && data.accuracyPct is int && data.accuracyPct >= 0 && data.accuracyPct <= 100
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 50000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizConfig(data) {
+      return data.keys().hasAll(['configJson', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['configJson', 'updatedByUid', 'updatedAt'])
+        && data.configJson is string && data.configJson.size() >= 2 && data.configJson.size() <= 12000
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Admin Registry (Admin-managed only) ---
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdminRole();
+      allow list: if isPrimaryAdmin();
+      allow write: if false;
+    }
+
+    // --- Atomic Unique Username Registry ---
+    match /usernames/{handle} {
+      allow get: if isValidUsernameHandle(handle);
+      allow list: if false;
+      allow create: if isValidUsernameHandle(handle)
+        && isVerified()
+        && incoming().keys().hasAll(['uid', 'username', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'username', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().username is string
+        && incoming().username.size() >= 3
+        && incoming().username.size() <= 24
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidUsernameHandle(handle)
+        && ((isVerified() && existing().uid == request.auth.uid) || isAdminRole());
+    }
+
+    // --- Users Public Profile ---
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isSignedIn() || existing().xp >= 0);
+      allow list: if resource.data.xp >= 0;
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserPublic(incoming(), uid)
+        && incoming().role == 'USER'
+        && incoming().planTier == 'FREE'
+        && (!('accountStatus' in incoming()) || incoming().accountStatus == 'ACTIVE')
+        && !('moderationNote' in incoming())
+        && incoming().xp == 0
+        && incoming().level == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isValidUserPublic(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminRole() ||
+          (
+            isModeratorOrHigher()
+            && incoming().role == existing().role
+            && incoming().planTier == existing().planTier
+            && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'moderationNote', 'updatedAt'])
+          ) ||
+          (
+            isOwner(uid)
+            && incoming().role == existing().role
+            && incoming().planTier == existing().planTier
+            && ((!('accountStatus' in existing()) && !('accountStatus' in incoming())) || ('accountStatus' in existing() && 'accountStatus' in incoming() && incoming().accountStatus == existing().accountStatus))
+            && ((!('moderationNote' in existing()) && !('moderationNote' in incoming())) || ('moderationNote' in existing() && 'moderationNote' in incoming() && incoming().moderationNote == existing().moderationNote))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLower', 'displayName', 'avatarUrl', 'bannerUrl', 'bio', 'xp', 'level', 'quizzesCompleted', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdminRole());
+
+      // --- Users Private PII ---
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+        allow create: if isValidId(uid) && docId == 'account'
+          && isOwner(uid)
+          && isValidUserPrivate(incoming(), uid)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && docId == 'account'
+          && (isOwner(uid) || isAdmin())
+          && isValidUserPrivate(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'showActivityPublicly', 'allowWatchPartyInvites', 'activeProfileId', 'updatedAt']);
+        allow delete: if isValidId(uid) && docId == 'account' && (isOwner(uid) || isAdmin());
+      }
+
+      // --- Sub-Profiles (Kids & PIN lock) ---
+      match /profiles/{profileId} {
+        allow get: if isValidId(uid) && isValidId(profileId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(profileId)
+          && isOwner(uid)
+          && isValidSubProfile(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(profileId)
+          && (isOwner(uid) || isAdmin())
+          && isValidSubProfile(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarUrl', 'isKids', 'pinProtected', 'pinHash', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(profileId) && (isOwner(uid) || isAdmin());
+      }
+
+      // --- Personal Library (Anime & Manga) ---
+      match /library/{mediaKey} {
+        allow get: if isValidId(uid) && isValidId(mediaKey) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(mediaKey)
+          && isOwner(uid)
+          && isValidLibraryEntry(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(mediaKey)
+          && (isOwner(uid) || isAdmin())
+          && isValidLibraryEntry(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().mediaType == existing().mediaType
+          && incoming().mediaId == existing().mediaId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isFavorite', 'progress', 'totalCount', 'lastPositionSec', 'lastPage', 'rating', 'genres', 'title', 'coverImage', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(mediaKey) && (isOwner(uid) || isAdmin());
+      }
+
+      // --- Custom Collections ---
+      match /collections/{collectionId} {
+        allow get: if isValidId(uid) && isValidId(collectionId) && (isOwner(uid) || isAdmin() || existing().isPublic == true);
+        allow list: if (isOwner(uid) && resource.data.uid == uid) || resource.data.isPublic == true;
+        allow create: if isValidId(uid) && isValidId(collectionId)
+          && isOwner(uid)
+          && isValidUserCollection(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(collectionId)
+          && (isOwner(uid) || isAdmin())
+          && isValidUserCollection(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'itemKeys', 'isPublic', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(collectionId) && (isOwner(uid) || isAdmin());
+      }
+
+      // --- Notifications ---
+      match /notifications/{notifId} {
+        allow get: if isValidId(uid) && isValidId(notifId) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(notifId)
+          && (isOwner(uid) || isAdminRole() || (isModeratorOrHigher() && incoming().kind == 'SYSTEM'))
+          && isValidNotification(incoming(), uid)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(uid) && isValidId(notifId)
+          && (isOwner(uid) || isAdminRole())
+          && isValidNotification(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isValidId(uid) && isValidId(notifId) && (isOwner(uid) || isAdminRole());
+      }
+
+      // --- Release Alerts ---
+      match /releaseAlerts/{mediaKey} {
+        allow get: if isValidId(uid) && isValidId(mediaKey) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(mediaKey)
+          && isOwner(uid)
+          && isValidReleaseAlert(incoming(), uid, mediaKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(mediaKey)
+          && (isOwner(uid) || isAdminRole())
+          && isValidReleaseAlert(incoming(), uid, mediaKey)
+          && incoming().uid == existing().uid
+          && incoming().mediaKey == existing().mediaKey
+          && incoming().mediaType == existing().mediaType
+          && incoming().mediaId == existing().mediaId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'notifyAheadMinutes', 'lastNotifiedEpisode', 'title', 'coverImage', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(mediaKey) && (isOwner(uid) || isAdminRole());
+      }
+
+      // --- Customer Subscriptions, Transactions & Invoices (Owner Read-Only; Server/Admin Written) ---
+      match /subscriptions/{subId} {
+        allow get: if isValidId(uid) && isValidId(subId) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(subId)
+          && isAdminRole()
+          && isValidSubscriptionRecord(incoming(), uid)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(subId)
+          && isAdminRole()
+          && isValidSubscriptionRecord(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(subId) && isAdminRole();
+      }
+
+      match /transactions/{txId} {
+        allow get: if isValidId(uid) && isValidId(txId) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(txId)
+          && isAdminRole()
+          && isValidPaymentTransaction(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(txId)
+          && isAdminRole()
+          && isValidPaymentTransaction(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && isValidId(txId) && isAdminRole();
+      }
+
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(uid) && isValidId(invoiceId) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(invoiceId)
+          && isAdminRole()
+          && isValidBillingInvoice(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(invoiceId)
+          && isAdminRole()
+          && isValidBillingInvoice(incoming(), uid)
+          && incoming().uid == existing().uid;
+        allow delete: if isValidId(uid) && isValidId(invoiceId) && isAdminRole();
+      }
+
+      // --- Adaptive Quiz Progression & Attempt History ---
+      match /quizProfile/{docId} {
+        allow get: if isValidId(uid) && docId == 'summary' && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && docId == 'summary'
+          && isOwner(uid)
+          && isValidUserQuizProfile(incoming(), uid)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && docId == 'summary'
+          && (isOwner(uid) || isAdminRole())
+          && isValidUserQuizProfile(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && docId == 'summary' && (isOwner(uid) || isAdminRole());
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow get: if isValidId(uid) && isValidId(attemptId) && (isOwner(uid) || isAdminRole());
+        allow list: if isOwner(uid) && resource.data.uid == uid;
+        allow create: if isValidId(uid) && isValidId(attemptId)
+          && isOwner(uid)
+          && isValidQuizAttempt(incoming(), uid, attemptId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(attemptId) && (isOwner(uid) || isAdminRole());
+      }
+    }
+
+    // --- Community Posts & Replies ---
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if resource.data.likesCount >= 0;
+      allow create: if isValidId(postId)
+        && isActiveMember()
+        && isValidCommunityPost(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId)
+        && isVerified()
+        && isValidCommunityPost(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isModeratorOrHigher() ||
+          (isActiveMember() && existing().authorUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'rating', 'updatedAt'])) ||
+          (isActiveMember() && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) && (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1))
+        );
+      allow delete: if isValidId(postId) && isVerified() && (existing().authorUid == request.auth.uid || isModeratorOrHigher());
+
+      match /replies/{replyId} {
+        allow get: if isValidId(postId) && isValidId(replyId);
+        allow list: if resource.data.postId == postId;
+        allow create: if isValidId(postId) && isValidId(replyId)
+          && isActiveMember()
+          && exists(/databases/$(database)/documents/communityPosts/$(postId))
+          && isValidReply(incoming(), postId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(postId) && isValidId(replyId) && isVerified() && (existing().authorUid == request.auth.uid || isModeratorOrHigher());
+      }
+    }
+
+    // --- Social Follows ---
+    match /follows/{followId} {
+      allow get: if isValidId(followId) && isVerified();
+      allow list: if isVerified() && (resource.data.followerUid == request.auth.uid || resource.data.targetUid == request.auth.uid);
+      allow create: if isValidId(followId)
+        && isActiveMember()
+        && isValidFollow(incoming())
+        && incoming().followerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(followId) && isVerified() && existing().followerUid == request.auth.uid;
+    }
+
+    // --- Moderation Reports ---
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified() && (existing().reporterUid == request.auth.uid || isModeratorOrHigher());
+      allow list: if isPrimaryAdmin() || (isVerified() && resource.data.reporterUid == request.auth.uid);
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'OPEN'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isModeratorOrHigher()
+        && isValidReport(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdminRole();
+    }
+
+    // --- Watch Parties ---
+    match /watchParties/{partyId} {
+      allow get: if isValidId(partyId);
+      allow list: if resource.data.status in ['WAITING', 'LIVE', 'ENDED'];
+      allow create: if isValidId(partyId)
+        && isActiveMember()
+        && isValidWatchParty(incoming())
+        && incoming().hostUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(partyId)
+        && isVerified()
+        && isValidWatchParty(incoming())
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isModeratorOrHigher() ||
+          (
+            isActiveMember()
+            && existing().status != 'ENDED'
+            && existing().hostUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'playbackTimeSec', 'isPlaying', 'episodeNumber', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(partyId) && isVerified() && (existing().hostUid == request.auth.uid || isModeratorOrHigher());
+    }
+
+    // --- Admin Audit Logs ---
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdminRole();
+      allow list: if isPrimaryAdmin() && resource.data.actorUid is string;
+      allow create: if isValidId(logId)
+        && isModeratorOrHigher()
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+
+    // --- Content Management CMS (Anime & Manga Titles + Units) ---
+    match /catalogTitles/{titleKey} {
+      allow get: if isValidId(titleKey) && (existing().status == 'PUBLISHED' || isAdminRole());
+      allow list: if resource.data.status in ['DRAFT', 'PUBLISHED', 'UNPUBLISHED'];
+      allow create: if isValidId(titleKey)
+        && isAdminRole()
+        && isValidCatalogTitle(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(titleKey)
+        && isAdminRole()
+        && isValidCatalogTitle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(titleKey) && isAdminRole();
+
+      match /units/{unitId} {
+        allow get: if isValidId(titleKey) && isValidId(unitId) && (existing().published == true || isAdminRole());
+        allow list: if resource.data.titleKey == titleKey;
+        allow create: if isValidId(titleKey) && isValidId(unitId)
+          && isAdminRole()
+          && exists(/databases/$(database)/documents/catalogTitles/$(titleKey))
+          && isValidCatalogUnit(incoming(), titleKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(titleKey) && isValidId(unitId)
+          && isAdminRole()
+          && isValidCatalogUnit(incoming(), titleKey)
+          && incoming().titleKey == existing().titleKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(titleKey) && isValidId(unitId) && isAdminRole();
+      }
+    }
+
+    // --- Moderation Actions History ---
+    match /moderationActions/{actionId} {
+      allow get: if isValidId(actionId) && isModeratorOrHigher();
+      allow list: if isPrimaryAdmin() && resource.data.actorUid is string;
+      allow create: if isValidId(actionId)
+        && isModeratorOrHigher()
+        && isValidModerationAction(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+
+    // --- Account Support & Appeals ---
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isVerified() && (existing().userUid == request.auth.uid || isAdminRole());
+      allow list: if isPrimaryAdmin() || (isVerified() && resource.data.userUid == request.auth.uid);
+      allow create: if isValidId(ticketId)
+        && isVerified()
+        && isValidSupportTicket(incoming())
+        && incoming().userUid == request.auth.uid
+        && incoming().status == 'OPEN'
+        && !('adminResponse' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId)
+        && isAdminRole()
+        && isValidSupportTicket(incoming())
+        && incoming().userUid == existing().userUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminResponse', 'updatedAt']);
+      allow delete: if isValidId(ticketId) && isAdminRole();
+    }
+
+    // --- Platform System Settings, Configurable Pricing Plans, Content Access & Quiz Config ---
+    match /systemConfig/{docId} {
+      allow get: if docId == 'platform' || docId == 'plans' || docId == 'contentAccess' || docId == 'quiz';
+      allow list: if isPrimaryAdmin();
+      allow create: if isAdminRole()
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'platform' && isValidSystemSettings(incoming())) ||
+          (docId == 'plans' && isValidPlanConfig(incoming())) ||
+          (docId == 'contentAccess' && isValidContentAccessConfig(incoming())) ||
+          (docId == 'quiz' && isValidQuizConfig(incoming()))
+        );
+      allow update: if isAdminRole()
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (docId == 'platform' && isValidSystemSettings(incoming())) ||
+          (docId == 'plans' && isValidPlanConfig(incoming())) ||
+          (docId == 'contentAccess' && isValidContentAccessConfig(incoming())) ||
+          (docId == 'quiz' && isValidQuizConfig(incoming()))
+        );
+    }
+
+    // --- Bank Settlement Reports (Admin Only) ---
+    match /settlementReports/{reportId} {
+      allow get: if isValidId(reportId) && isAdminRole();
+      allow list: if isPrimaryAdmin() && resource.data.provider is string;
+      allow create, update: if isValidId(reportId) && isAdminRole() && isValidSettlementReport(incoming());
+      allow delete: if isValidId(reportId) && isAdminRole();
+    }
+
+    // --- Signed Webhook Events Audit (Admin Only) ---
+    match /webhookEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdminRole();
+      allow list: if isPrimaryAdmin() && resource.data.provider is string;
+      allow create: if isValidId(eventId) && isAdminRole() && isValidWebhookEvent(incoming());
+    }
+  }
+}

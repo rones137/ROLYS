@@ -1,0 +1,6 @@
+{
+  "name": "ANIVORA",
+  "description": "YOUR ANIME. YOUR WORLD. A cinematic anime streaming, manga reading, AI discovery, and community entertainment ecosystem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

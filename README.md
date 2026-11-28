@@ -1,73 +1,39 @@
-# Welcome to your Lovable project
+# ANIVORA
 
-## Project info
+**Your Anime. Your World.** — cinematic anime streaming, manga reading, AI discovery, and community.
 
-**URL**: https://lovable.dev/projects/122a249d-a997-4574-b75f-70d59bf204f0
+## Local development
 
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/122a249d-a997-4574-b75f-70d59bf204f0) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```bash
+npm install
+cp .env.example .env.local   # optional: add GEMINI_API_KEY and provider secrets
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Open [http://localhost:3000](http://localhost:3000).
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Production build
 
-**Use GitHub Codespaces**
+```bash
+npm run build    # Vite frontend → dist/ + Express API → api/index.js
+npm start        # serves API + static dist on PORT (default 3000)
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Deploy on Vercel
 
-## What technologies are used for this project?
+1. Push this repo to GitHub.
+2. Import the project in [Vercel](https://vercel.com/new).
+3. Framework preset can stay **Other**. Build command: `npm run build`. Output directory: `dist`.
+4. Add environment variables from `.env.example` (at minimum `APP_URL` = your Vercel URL). Optional: `GEMINI_API_KEY`, payment keys, streaming provider keys.
+5. Deploy.
 
-This project is built with:
+`vercel.json` routes `/api/*` to the bundled Express serverless function and serves the Vite SPA from `dist/`.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+> **Watch Parties:** realtime WebSockets need a persistent Node process. They work with `npm start` on a VPS/Railway/etc. On Vercel serverless, party sockets are disabled; the rest of the app remains available.
 
-## How can I deploy this project?
+## Stack
 
-Simply open [Lovable](https://lovable.dev/projects/122a249d-a997-4574-b75f-70d59bf204f0) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- React 19 + Vite 8 + Tailwind 4 + Motion
+- Express API (AniList catalogue, entitlements, payments, AI companion)
+- Firebase Auth + Firestore
+- Vercel-ready static + serverless API bundle

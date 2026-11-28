@@ -1,129 +1,318 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-@layer base {
-  :root {
-    --background: 220 18% 6%;
-    --foreground: 210 40% 98%;
-
-    --card: 220 16% 10%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 220 16% 12%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 0 84% 58%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 91% 60%;
-    --secondary-foreground: 0 0% 100%;
-
-    --muted: 220 14% 20%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 0 84% 58%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 220 14% 18%;
-    --input: 220 14% 18%;
-    --ring: 0 84% 58%;
-
-    --radius: 0.75rem;
-
-    --sidebar-background: 220 18% 8%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 0 84% 58%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 14% 16%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 220 14% 18%;
-    --sidebar-ring: 0 84% 58%;
-
-    --gradient-primary: linear-gradient(135deg, hsl(0 84% 58%), hsl(340 82% 52%));
-    --gradient-secondary: linear-gradient(135deg, hsl(217 91% 60%), hsl(237 91% 70%));
-    --gradient-hero: linear-gradient(180deg, hsla(220 18% 6% / 0.4), hsl(220 18% 6%));
-    
-    --shadow-glow-red: 0 0 40px hsla(0 84% 58% / 0.3);
-    --shadow-glow-blue: 0 0 40px hsla(217 91% 60% / 0.3);
-    --shadow-elevated: 0 20px 60px -15px hsla(0 0% 0% / 0.5);
-    
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .light {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-
-    --primary: 0 84% 58%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 91% 60%;
-    --secondary-foreground: 0 0% 100%;
-
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-
-    --accent: 0 84% 58%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 0 84% 58%;
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 222.2 84% 4.9%;
-    --sidebar-primary: 0 84% 58%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 40% 96.1%;
-    --sidebar-accent-foreground: 222.2 84% 4.9%;
-    --sidebar-border: 214.3 31.8% 91.4%;
-    --sidebar-ring: 0 84% 58%;
-  }
+  --color-eclipse-bg: #08080D;
+  --color-eclipse-surface: #101018;
+  --color-eclipse-card: #171720;
+  --color-crimson-primary: #B11226;
+  --color-crimson-bright: #E21B3C;
+  --color-crimson-accent: #FF3655;
+  --color-text-primary: #F5F5F7;
+  --color-text-secondary: #A1A1AA;
 }
 
 @layer base {
-  * {
-    @apply border-border;
+  html {
+    background-color: #08080D;
+    color: #F5F5F7;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 10% -10%, rgba(177, 18, 38, 0.16), transparent 55%),
+      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(90, 20, 45, 0.2), transparent 50%),
+      linear-gradient(180deg, #08080D 0%, #0A0A10 100%);
+    background-attachment: fixed;
   }
 
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
+  h1, h2, h3, h4, .font-display {
+    font-family: "Outfit", system-ui, sans-serif;
+    text-wrap: balance;
   }
 
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
+/* Refined dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
 
-  body {
-    @apply bg-background text-foreground;
+::-webkit-scrollbar-track {
+  background: #08080D;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #242433;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B11226;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 5-Scene ANIVORA Cinematic Intro (8.8s Choreography, Compositor-Only Properties) */
+@keyframes anivoraCameraDolly {
+  0% {
+    opacity: 0;
+    transform: scale(1) translate3d(0, 1.5%, 0);
+  }
+  16% {
+    opacity: 0.92;
+  }
+  84% {
+    opacity: 0.85;
+    transform: scale(1.13) translate3d(0, -1%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16) translate3d(0, -1.5%, 0);
   }
 }
+
+@keyframes anivoraCoreIgnite {
+  0%, 19% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  34% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+  58% {
+    opacity: 0.85;
+    transform: scale(1.0);
+  }
+  90% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes anivoraBrushCrimson {
+  0%, 22% {
+    stroke-dashoffset: 700;
+    opacity: 0;
+    transform: rotate(-55deg) scale(0.82);
+  }
+  26% {
+    opacity: 1;
+  }
+  46% {
+    stroke-dashoffset: 0;
+    opacity: 0.96;
+    transform: rotate(0deg) scale(1);
+  }
+  68% {
+    opacity: 0.82;
+  }
+  92%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+    transform: rotate(10deg) scale(1.04);
+  }
+}
+
+@keyframes anivoraBrushWhite {
+  0%, 25% {
+    stroke-dashoffset: 660;
+    opacity: 0;
+    transform: rotate(45deg) scale(0.86);
+  }
+  30% {
+    opacity: 0.92;
+  }
+  47% {
+    stroke-dashoffset: 0;
+    opacity: 0.88;
+    transform: rotate(0deg) scale(1);
+  }
+  68% {
+    opacity: 0.55;
+  }
+  92%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.03);
+  }
+}
+
+@keyframes anivoraOfficialLogoReveal {
+  0%, 44% {
+    opacity: 0;
+    transform: scale(0.88);
+    filter: brightness(0.45) contrast(1.08);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(1.015);
+    filter: brightness(1.08) contrast(1.04);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1) contrast(1);
+  }
+  91% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1) contrast(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+    filter: brightness(0.85);
+  }
+}
+
+@keyframes anivoraBrandTextReveal {
+  0%, 64% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  74%, 91% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes anivoraCrimsonGlowTravel {
+  0%, 67% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-18deg);
+  }
+  75% {
+    opacity: 0.85;
+  }
+  87% {
+    opacity: 0;
+    transform: translate3d(125%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(125%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes anivoraFlareSweep {
+  0%, 44% {
+    opacity: 0;
+    transform: scaleX(0.08) translateZ(0);
+  }
+  49% {
+    opacity: 0.95;
+    transform: scaleX(1.12) translateZ(0);
+  }
+  60%, 100% {
+    opacity: 0;
+    transform: scaleX(1.7) translateZ(0);
+  }
+}
+
+@keyframes anivoraEpilogueFade {
+  0%, 71% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  80%, 91% {
+    opacity: 0.88;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.anivora-camera-dolly {
+  animation: anivoraCameraDolly 8.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anivora-core-ignite {
+  animation: anivoraCoreIgnite 8.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anivora-brush-crimson {
+  stroke-dasharray: 700;
+  stroke-dashoffset: 700;
+  transform-origin: 160px 160px;
+  animation: anivoraBrushCrimson 8.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anivora-brush-white {
+  stroke-dasharray: 660;
+  stroke-dashoffset: 660;
+  transform-origin: 160px 160px;
+  animation: anivoraBrushWhite 8.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anivora-official-logo-reveal {
+  animation: anivoraOfficialLogoReveal 8.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anivora-brand-text-reveal {
+  animation: anivoraBrandTextReveal 8.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anivora-crimson-glow-travel {
+  animation: anivoraCrimsonGlowTravel 8.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anivora-flare-sweep {
+  animation: anivoraFlareSweep 8.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anivora-epilogue-fade {
+  animation: anivoraEpilogueFade 8.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anivora-camera-dolly,
+  .anivora-core-ignite,
+  .anivora-brush-crimson,
+  .anivora-brush-white,
+  .anivora-official-logo-reveal,
+  .anivora-brand-text-reveal,
+  .anivora-crimson-glow-travel,
+  .anivora-flare-sweep,
+  .anivora-epilogue-fade {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .anivora-crimson-glow-travel,
+  .anivora-flare-sweep {
+    opacity: 0 !important;
+  }
+}
+
+
