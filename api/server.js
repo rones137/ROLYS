@@ -1970,12 +1970,34 @@ var PRIMARY_ADMIN_EMAILS = [
   "blaiserolys@gmail.com",
   "ryan2012emmanuel@gmail.com"
 ];
-var MASTER_ADMIN_EMAIL = "blaiserolys@gmail.com";
+var MASTER_OWNER_EMAILS = [
+  "blaiserolys@gmail.com",
+  "ryan2012emmanuel@gmail.com"
+];
+var MASTER_OWNER_PUBLIC_PROFILES = {
+  "blaiserolys@gmail.com": {
+    displayName: "Blaiserolys",
+    username: "blaiserolys"
+  },
+  "ryan2012emmanuel@gmail.com": {
+    displayName: "Ryan Emmanuel",
+    username: "ryan2012emmanuel"
+  }
+};
 function isPrimaryAdminEmail(email) {
   if (!email) return false;
   return PRIMARY_ADMIN_EMAILS.includes(
     email.trim().toLowerCase()
   );
+}
+function isMasterOwnerEmail(email) {
+  if (!email) return false;
+  return MASTER_OWNER_EMAILS.includes(email.trim().toLowerCase());
+}
+function getMasterOwnerPublicProfile(email) {
+  if (!email) return null;
+  const clean = email.trim().toLowerCase();
+  return MASTER_OWNER_PUBLIC_PROFILES[clean] || null;
 }
 
 // src/server/entitlementEngine.ts
@@ -7320,33 +7342,49 @@ async function adminGenerateAiQuizBatch(params) {
 // src/shared/masterAuth.ts
 import { createHmac, timingSafeEqual } from "crypto";
 var MASTER_TOKEN_PREFIX = "anivora_master.";
-var BUILTIN_MASTER_PASSWORD = "ILOVEANIMEGIRLS";
-function masterPassword() {
-  const fromEnv = (process.env.MASTER_ADMIN_PASSWORD || "").trim();
-  return fromEnv || BUILTIN_MASTER_PASSWORD;
+var MASTER_OWNER_PASSWORDS = {
+  "blaiserolys@gmail.com": {
+    builtinPassword: "ILOVEANIMEGIRLS",
+    envPasswordKey: "MASTER_ADMIN_PASSWORD"
+  },
+  "ryan2012emmanuel@gmail.com": {
+    builtinPassword: "Elavuna50.Ab1",
+    envPasswordKey: "MASTER_ADMIN_PASSWORD_RYAN"
+  }
+};
+function ownerPassword(email) {
+  const entry = MASTER_OWNER_PASSWORDS[email];
+  if (!entry) return "";
+  const fromEnv = (process.env[entry.envPasswordKey] || "").trim();
+  return fromEnv || entry.builtinPassword;
 }
 function sessionSecret() {
   return process.env.MASTER_SESSION_SECRET || process.env.APP_URL || "anivora-master-session-crimson-eclipse";
 }
-function isMasterAdminCredential(email, password) {
-  const expected = masterPassword();
-  if (!expected) return false;
-  const cleanEmail = email.trim().toLowerCase();
-  if (cleanEmail !== MASTER_ADMIN_EMAIL || !isPrimaryAdminEmail(cleanEmail)) return false;
-  const cleanPassword = password.trim();
-  const a = Buffer.from(cleanPassword);
-  const b = Buffer.from(expected);
+function safeEqualString(aRaw, bRaw) {
+  const a = Buffer.from(aRaw);
+  const b = Buffer.from(bRaw);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
+function isMasterAdminCredential(email, password) {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!isMasterOwnerEmail(cleanEmail) || !isPrimaryAdminEmail(cleanEmail)) return false;
+  const expected = ownerPassword(cleanEmail);
+  if (!expected) return false;
+  return safeEqualString(password.trim(), expected);
+}
 function createMasterSessionToken(email) {
+  const cleanEmail = email.trim().toLowerCase();
+  const publicProfile = getMasterOwnerPublicProfile(cleanEmail);
   const now = Math.floor(Date.now() / 1e3);
   const payload = {
-    uid: `master_${email.replace(/[^a-z0-9]/gi, "_").toLowerCase()}`,
-    email: email.trim().toLowerCase(),
+    uid: `master_${cleanEmail.replace(/[^a-z0-9]/gi, "_")}`,
+    email: cleanEmail,
     email_verified: true,
     role: "SUPER_ADMIN",
     planTier: "ULTIMATE",
+    displayName: publicProfile?.displayName || "ANIVORA Owner",
     iat: now,
     exp: now + 60 * 60 * 24 * 30
     // 30 days
@@ -7361,14 +7399,12 @@ function verifyMasterSessionToken(token) {
   const [body, sig] = raw.split(".");
   if (!body || !sig) return null;
   const expected = createHmac("sha256", sessionSecret()).update(body).digest("base64url");
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  if (!safeEqualString(sig, expected)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (!payload.uid || !payload.email || !payload.exp) return null;
     if (payload.exp * 1e3 < Date.now()) return null;
-    if (!isPrimaryAdminEmail(payload.email)) return null;
+    if (!isPrimaryAdminEmail(payload.email) || !isMasterOwnerEmail(payload.email)) return null;
     return {
       uid: payload.uid,
       email: payload.email,
@@ -8235,6 +8271,7 @@ async function startServer() {
     }
     const email = parsed.data.email.trim().toLowerCase();
     const token = createMasterSessionToken(email);
+    const owner = getMasterOwnerPublicProfile(email);
     return res.json({
       ok: true,
       token,
@@ -8242,7 +8279,8 @@ async function startServer() {
         uid: `master_${email.replace(/[^a-z0-9]/gi, "_")}`,
         email,
         emailVerified: true,
-        displayName: "Blaiserolys",
+        displayName: owner?.displayName || "ANIVORA Owner",
+        username: owner?.username || email.split("@")[0],
         role: "SUPER_ADMIN",
         planTier: "ULTIMATE"
       }

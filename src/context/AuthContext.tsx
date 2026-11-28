@@ -43,7 +43,11 @@ import {
   normalizePlanTier,
   UNLIMITED_ADMIN_LIMITS,
 } from '../shared/entitlements';
-import { isPrimaryAdminEmail, MASTER_ADMIN_EMAIL } from '../shared/admins';
+import {
+  getMasterOwnerPublicProfile,
+  isMasterOwnerEmail,
+  isPrimaryAdminEmail,
+} from '../shared/admins';
 import type { UpgradePromptContextState } from '../components/UpgradePromptModal';
 
 const MASTER_SESSION_KEY = 'anivora_master_session';
@@ -244,6 +248,8 @@ interface AuthContextValue {
   releaseAlerts: ReleaseAlertDoc[];
   isAdmin: boolean;
   isPrimaryAdmin: boolean;
+  /** Signed-in email from Firebase or master owner unlock. */
+  signedInEmail: string | null;
   isSuspended: boolean;
   isRestricted: boolean;
   systemSettings: SystemSettingsDoc;
@@ -898,11 +904,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Synthetic profile for master-session admins (Firebase password auth disabled on AI Studio).
   useEffect(() => {
     if (!masterSession) return;
+    const owner = getMasterOwnerPublicProfile(masterSession.email);
+    const username = owner?.username || masterSession.email.split('@')[0] || 'owner';
+    const displayName = masterSession.displayName || owner?.displayName || 'ANIVORA Owner';
     setUserPublic({
       uid: masterSession.uid,
-      username: 'blaiserolys',
-      usernameLower: 'blaiserolys',
-      displayName: masterSession.displayName,
+      username,
+      usernameLower: username.toLowerCase(),
+      displayName,
       avatarUrl: ANIVORA_ASSETS.avatarRonin,
       bannerUrl: ANIVORA_ASSETS.profileBannerEclipse,
       bio: 'ANIVORA platform administrator.',
@@ -917,7 +926,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {
         id: 'primary',
         uid: masterSession.uid,
-        name: masterSession.displayName,
+        name: displayName,
         avatarUrl: ANIVORA_ASSETS.avatarRonin,
         isKids: false,
         pinProtected: false,
@@ -1067,11 +1076,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok || !json?.ok || !json.token || !json.user) {
       return { ok: false, error: json?.error || 'Invalid email or password.' };
     }
+    const owner = getMasterOwnerPublicProfile(json.user.email);
     const session: MasterSessionState = {
       token: json.token,
       uid: json.user.uid,
       email: json.user.email,
-      displayName: json.user.displayName || 'Blaiserolys',
+      displayName: json.user.displayName || owner?.displayName || 'ANIVORA Owner',
       role: 'SUPER_ADMIN',
       planTier: 'ULTIMATE',
     };
@@ -1102,8 +1112,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthLoading(true);
     setAuthError(null);
     try {
-      // Owner account: password-only master unlock — never touch Firebase Auth.
-      if (cleanEmail === MASTER_ADMIN_EMAIL) {
+      // Owner accounts: password-only master unlock — never touch Firebase Auth.
+      if (isMasterOwnerEmail(cleanEmail)) {
         const master = await completeMasterLogin(cleanEmail, cleanPassword);
         if (!master.ok) {
           const msg = master.error || 'Invalid email or password.';
@@ -2102,6 +2112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         releaseAlerts,
         isAdmin,
         isPrimaryAdmin,
+        signedInEmail: firebaseUser?.email || masterSession?.email || null,
         isSuspended,
         isRestricted,
         systemSettings,

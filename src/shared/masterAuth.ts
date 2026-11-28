@@ -1,21 +1,41 @@
 import { createHmac, timingSafeEqual } from 'crypto';
-import { isPrimaryAdminEmail, MASTER_ADMIN_EMAIL } from './admins.ts';
+import {
+  getMasterOwnerPublicProfile,
+  isMasterOwnerEmail,
+  isPrimaryAdminEmail,
+  MASTER_ADMIN_EMAIL,
+  MASTER_OWNER_EMAILS,
+  type MasterOwnerEmail,
+} from './admins.ts';
 
-export { MASTER_ADMIN_EMAIL };
+export { MASTER_ADMIN_EMAIL, MASTER_OWNER_EMAILS, isMasterOwnerEmail, getMasterOwnerPublicProfile };
 
 const MASTER_TOKEN_PREFIX = 'anivora_master.';
 
 /**
- * Owner unlock password for blaiserolys@gmail.com.
- * Env MASTER_ADMIN_PASSWORD overrides this when set.
- * Firebase Email/Password is disabled on the AI Studio project, so this
- * server-side unlock is the only password path for the owner account.
+ * Server-only owner unlock passwords.
+ * Env keys override builtins when set.
+ * Never import this password map into client code.
  */
-const BUILTIN_MASTER_PASSWORD = 'ILOVEANIMEGIRLS';
+const MASTER_OWNER_PASSWORDS: Record<
+  MasterOwnerEmail,
+  { builtinPassword: string; envPasswordKey: string }
+> = {
+  'blaiserolys@gmail.com': {
+    builtinPassword: 'ILOVEANIMEGIRLS',
+    envPasswordKey: 'MASTER_ADMIN_PASSWORD',
+  },
+  'ryan2012emmanuel@gmail.com': {
+    builtinPassword: 'Elavuna50.Ab1',
+    envPasswordKey: 'MASTER_ADMIN_PASSWORD_RYAN',
+  },
+};
 
-function masterPassword(): string {
-  const fromEnv = (process.env.MASTER_ADMIN_PASSWORD || '').trim();
-  return fromEnv || BUILTIN_MASTER_PASSWORD;
+function ownerPassword(email: MasterOwnerEmail): string {
+  const entry = MASTER_OWNER_PASSWORDS[email];
+  if (!entry) return '';
+  const fromEnv = (process.env[entry.envPasswordKey] || '').trim();
+  return fromEnv || entry.builtinPassword;
 }
 
 function sessionSecret(): string {
@@ -26,26 +46,32 @@ function sessionSecret(): string {
   );
 }
 
-export function isMasterAdminCredential(email: string, password: string): boolean {
-  const expected = masterPassword();
-  if (!expected) return false;
-  const cleanEmail = email.trim().toLowerCase();
-  if (cleanEmail !== MASTER_ADMIN_EMAIL || !isPrimaryAdminEmail(cleanEmail)) return false;
-  const cleanPassword = password.trim();
-  const a = Buffer.from(cleanPassword);
-  const b = Buffer.from(expected);
+function safeEqualString(aRaw: string, bRaw: string): boolean {
+  const a = Buffer.from(aRaw);
+  const b = Buffer.from(bRaw);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
 
+export function isMasterAdminCredential(email: string, password: string): boolean {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!isMasterOwnerEmail(cleanEmail) || !isPrimaryAdminEmail(cleanEmail)) return false;
+  const expected = ownerPassword(cleanEmail as MasterOwnerEmail);
+  if (!expected) return false;
+  return safeEqualString(password.trim(), expected);
+}
+
 export function createMasterSessionToken(email: string): string {
+  const cleanEmail = email.trim().toLowerCase();
+  const publicProfile = getMasterOwnerPublicProfile(cleanEmail);
   const now = Math.floor(Date.now() / 1000);
   const payload = {
-    uid: `master_${email.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`,
-    email: email.trim().toLowerCase(),
+    uid: `master_${cleanEmail.replace(/[^a-z0-9]/gi, '_')}`,
+    email: cleanEmail,
     email_verified: true,
     role: 'SUPER_ADMIN',
     planTier: 'ULTIMATE',
+    displayName: publicProfile?.displayName || 'ANIVORA Owner',
     iat: now,
     exp: now + 60 * 60 * 24 * 30, // 30 days
   };
@@ -64,9 +90,7 @@ export function verifyMasterSessionToken(token: string): {
   const [body, sig] = raw.split('.');
   if (!body || !sig) return null;
   const expected = createHmac('sha256', sessionSecret()).update(body).digest('base64url');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  if (!safeEqualString(sig, expected)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as {
       uid?: string;
@@ -76,7 +100,7 @@ export function verifyMasterSessionToken(token: string): {
     };
     if (!payload.uid || !payload.email || !payload.exp) return null;
     if (payload.exp * 1000 < Date.now()) return null;
-    if (!isPrimaryAdminEmail(payload.email)) return null;
+    if (!isPrimaryAdminEmail(payload.email) || !isMasterOwnerEmail(payload.email)) return null;
     return {
       uid: payload.uid,
       email: payload.email,

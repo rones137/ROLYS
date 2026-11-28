@@ -29,6 +29,7 @@ export function AuthModal() {
     userPublic,
     isAdmin,
     isPrimaryAdmin,
+    signedInEmail,
     systemSettings,
     authLoading,
     authError,
@@ -411,7 +412,7 @@ export function AuthModal() {
                 </span>
               </div>
               <p className="text-sm font-medium text-[#F5F5F7] break-all">
-                {firebaseUser?.email || 'blaiserolys@gmail.com'}
+                {signedInEmail || firebaseUser?.email || 'Owner account'}
               </p>
               <p className="text-xs text-[#A1A1AA] tabular-nums">
                 {userPublic?.displayName || userPublic?.username || 'Member'} (@

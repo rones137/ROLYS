@@ -95,7 +95,11 @@ import {
   QuizQuestionFormat,
 } from './src/shared/quiz.ts';
 import type { DiscoverCategory, PlanTier } from './src/types/anivora.ts';
-import { isPrimaryAdminEmail, PRIMARY_ADMIN_EMAILS } from './src/shared/admins.ts';
+import {
+  getMasterOwnerPublicProfile,
+  isPrimaryAdminEmail,
+  PRIMARY_ADMIN_EMAILS,
+} from './src/shared/admins.ts';
 import {
   createMasterSessionToken,
   isMasterAdminCredential,
@@ -1066,6 +1070,7 @@ async function startServer() {
     }
     const email = parsed.data.email.trim().toLowerCase();
     const token = createMasterSessionToken(email);
+    const owner = getMasterOwnerPublicProfile(email);
     return res.json({
       ok: true,
       token,
@@ -1073,7 +1078,8 @@ async function startServer() {
         uid: `master_${email.replace(/[^a-z0-9]/gi, '_')}`,
         email,
         emailVerified: true,
-        displayName: 'Blaiserolys',
+        displayName: owner?.displayName || 'ANIVORA Owner',
+        username: owner?.username || email.split('@')[0],
         role: 'SUPER_ADMIN',
         planTier: 'ULTIMATE',
       },
