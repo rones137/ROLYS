@@ -30,6 +30,7 @@ const MANGA_TABS: { id: LibraryStatus | 'FAVORITES'; label: string }[] = [
 export function LibraryView({ onOpenMedia }: LibraryViewProps) {
   const {
     firebaseUser,
+    isSignedIn: authSignedIn,
     isEmailVerified,
     userPublic,
     library,
@@ -54,7 +55,7 @@ export function LibraryView({ onOpenMedia }: LibraryViewProps) {
   const maxCustomCollections = tierLimits.maxCustomCollections;
   const collectionsAtLimit = collections.length >= maxCustomCollections;
 
-  const isSignedIn = Boolean(firebaseUser || userPublic);
+  const isSignedIn = authSignedIn || Boolean(firebaseUser || userPublic);
   if (!isSignedIn || (firebaseUser && !isEmailVerified)) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-4">

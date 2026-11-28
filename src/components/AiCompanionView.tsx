@@ -281,7 +281,7 @@ export function AiCompanionView({ onSelectMedia, onQuickSave }: AiCompanionViewP
               ? 'Kids Safe filter active · Adult and mature horror/ecchi titles excluded'
               : library.length > 0
               ? `Using ${Math.min(12, library.length)} titles from your personal library as taste context`
-              : 'Sign in and track titles to personalize recommendations further'}
+              : 'Track titles in your library to personalize recommendations further'}
           </p>
           <button
             type="submit"

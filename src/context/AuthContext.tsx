@@ -42,6 +42,7 @@ import {
   getTierDefinition,
   normalizePlanTier,
   UNLIMITED_ADMIN_LIMITS,
+  type TierLimitsConfig,
 } from '../shared/entitlements';
 import {
   getMasterOwnerPublicProfile,
@@ -234,6 +235,8 @@ async function runServerAuthGuard(
 
 interface AuthContextValue {
   firebaseUser: User | null;
+  /** True for Firebase sessions and owner unlock (master) sessions. */
+  isSignedIn: boolean;
   isEmailVerified: boolean;
   hasPasswordProvider: boolean;
   authReady: boolean;
@@ -256,6 +259,7 @@ interface AuthContextValue {
   planPricing: PlanPricingConfigDoc;
   effectiveTier: PlanTier;
   entitlement: UserEntitlementSnapshot | null;
+  activeLimits: TierLimitsConfig;
   tierDefinitions: SubscriptionTierDefinition[];
   promoOffers: PromoOfferConfig[];
   contentAccessMap: Record<string, PlanTier>;
@@ -1479,14 +1483,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [masterSession]);
 
   const refreshEntitlement = useCallback(async () => {
-    const current = auth.currentUser;
-    if (!current || (!current.emailVerified && !isPrimaryAdminEmail(current.email))) {
-      setEntitlement(null);
+    const token =
+      masterSessionRef.current?.token ||
+      (auth.currentUser
+        ? await auth.currentUser
+            .getIdToken()
+            .catch(() => null)
+        : null);
+    if (!token) {
+      if (!masterSessionRef.current) setEntitlement(null);
       return;
     }
     try {
-      const token = await current.getIdToken();
-      if (!token) return;
       const res = await fetch('/api/entitlements/me', {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -1512,9 +1520,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [getIdToken, refreshEntitlement]);
 
   useEffect(() => {
+    const hasMaster = Boolean(masterSession);
     const adminBypass = Boolean(firebaseUser && isPrimaryAdminEmail(firebaseUser.email));
-    if (!authReady || !firebaseUser || (!firebaseUser.emailVerified && !adminBypass)) {
-      setEntitlement(null);
+    const firebaseOk = Boolean(
+      firebaseUser && (firebaseUser.emailVerified || adminBypass)
+    );
+    if (!authReady || (!hasMaster && !firebaseOk)) {
+      if (!hasMaster) setEntitlement(null);
       return;
     }
     let cancelled = false;
@@ -1544,7 +1556,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified, firebaseUser?.email, userPublic?.planTier, deviceId, getIdToken, refreshEntitlement]);
+  }, [
+    authReady,
+    masterSession?.uid,
+    firebaseUser?.uid,
+    firebaseUser?.emailVerified,
+    firebaseUser?.email,
+    userPublic?.planTier,
+    deviceId,
+    getIdToken,
+    refreshEntitlement,
+  ]);
 
   const effectiveTier: PlanTier = useMemo(() => {
     if (isPrimaryAdmin) return 'ULTIMATE';
@@ -1608,6 +1630,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const upsertLibraryItem: AuthContextValue['upsertLibraryItem'] = async (media, patch) => {
+    // Owner unlock sessions keep a local library (no Firestore Auth user).
+    if (masterSession && !firebaseUser) {
+      const mediaKey = `${media.type}_${media.id}`;
+      setLibrary((prev) => {
+        const existing = prev.find((item) => item.id === mediaKey);
+        if (!existing) {
+          const defaultStatus: LibraryStatus =
+            patch.status || (media.type === 'ANIME' ? 'PLAN_TO_WATCH' : 'PLAN_TO_READ');
+          return [
+            {
+              id: mediaKey,
+              uid: masterSession.uid,
+              mediaType: media.type,
+              mediaId: media.id,
+              title: media.title.slice(0, 195),
+              coverImage: (media.coverImage || '').slice(0, 490),
+              status: defaultStatus,
+              isFavorite: patch.isFavorite ?? false,
+              progress: patch.progress ?? 0,
+              totalCount: (media.type === 'ANIME' ? media.episodes : media.chapters) || 0,
+              lastPositionSec: patch.lastPositionSec ?? 0,
+              lastPage: patch.lastPage ?? 1,
+              rating: patch.rating ?? 0,
+              genres: media.genres.slice(0, 10),
+            },
+            ...prev,
+          ];
+        }
+        return prev.map((item) =>
+          item.id === mediaKey
+            ? {
+                ...item,
+                ...(patch.status !== undefined ? { status: patch.status } : {}),
+                ...(patch.isFavorite !== undefined ? { isFavorite: patch.isFavorite } : {}),
+                ...(patch.progress !== undefined ? { progress: patch.progress } : {}),
+                ...(patch.lastPositionSec !== undefined
+                  ? { lastPositionSec: patch.lastPositionSec }
+                  : {}),
+                ...(patch.lastPage !== undefined ? { lastPage: patch.lastPage } : {}),
+                ...(patch.rating !== undefined ? { rating: patch.rating } : {}),
+              }
+            : item
+        );
+      });
+      return;
+    }
+
     if (!firebaseUser || !firebaseUser.emailVerified) return;
     const uid = firebaseUser.uid;
     const mediaKey = `${media.type}_${media.id}`;
@@ -2179,6 +2248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         firebaseUser,
+        isSignedIn: Boolean(firebaseUser || masterSession),
         isEmailVerified,
         hasPasswordProvider,
         authReady,
@@ -2200,6 +2270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         planPricing,
         effectiveTier,
         entitlement,
+        activeLimits,
         tierDefinitions,
         promoOffers,
         contentAccessMap,

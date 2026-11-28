@@ -136,7 +136,7 @@ export function MembershipView({
 
   const mergedTiers = useMemo(() => {
     const baseSource = data?.tiers?.length ? data.tiers : tierDefinitions;
-    return PLAN_TIER_ORDER.map((tierId) => {
+    const mapped = PLAN_TIER_ORDER.map((tierId) => {
       const def = getTierDefinition(tierId, baseSource);
       const monthlyUsd =
         tierId === 'FREE'
@@ -160,6 +160,10 @@ export function MembershipView({
         annualUsd,
       };
     });
+    // Only one plan should carry the Recommended badge.
+    const recommendedId =
+      mapped.find((t) => t.recommended && t.id !== 'FREE')?.id || 'PREMIUM';
+    return mapped.map((t) => ({ ...t, recommended: t.id === recommendedId }));
   }, [data?.tiers, tierDefinitions, planPricing]);
 
   const formatLocalizedPrice = (usd: number) => {
@@ -193,7 +197,7 @@ export function MembershipView({
   };
 
   const handleConfirmDowngrade = async (immediate: boolean) => {
-    if (!downgradeTarget || !firebaseUser) return;
+    if (!downgradeTarget || !isSignedIn) return;
     setChangingPlan(true);
     try {
       const token = await getIdToken();
@@ -404,7 +408,7 @@ export function MembershipView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {mergedTiers.map((tier) => {
             const isCurrent = effectiveTier === tier.id;
             const isUpgrade = PLAN_TIER_RANK[tier.id] > PLAN_TIER_RANK[effectiveTier];

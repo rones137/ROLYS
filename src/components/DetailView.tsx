@@ -39,6 +39,7 @@ export function DetailView({
 }: DetailViewProps) {
   const {
     firebaseUser,
+    isSignedIn,
     library,
     collections,
     releaseAlerts,
@@ -53,6 +54,7 @@ export function DetailView({
     openAuthModal,
     openUpgradeModal,
   } = useAuth();
+  const canTrackLibrary = isSignedIn && isEmailVerified;
   const [detail, setDetail] = useState<MediaDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -270,10 +272,29 @@ export function DetailView({
                 </button>
               )}
 
+              {!canAccessTitle && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openUpgradeModal({
+                      title: `Subscribe to unlock ${detail.title}`,
+                      message: `Get ${requiredTier} or higher to watch this title with card checkout — Visa, Mastercard, Apple Pay & Google Pay.`,
+                      currentTier: effectiveTier,
+                      requiredTier,
+                      reasonCode: 'SUBSCRIBE_CTA',
+                    })
+                  }
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#E21B3C]/60 bg-[#230910] text-sm font-semibold text-[#FF3655] transition-colors"
+                >
+                  <Lock className="w-4 h-4" />
+                  Subscribe with Card
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() =>
-                  firebaseUser && isEmailVerified
+                  canTrackLibrary
                     ? void upsertLibraryItem(detail, { isFavorite: !(libraryEntry?.isFavorite ?? false) })
                     : openAuthModal(firebaseUser ? 'verify' : 'signin')
                 }
@@ -292,7 +313,7 @@ export function DetailView({
                   <button
                     type="button"
                     onClick={() =>
-                      firebaseUser && isEmailVerified
+                      canTrackLibrary
                         ? void toggleReleaseAlert(detail)
                         : openAuthModal(firebaseUser ? 'verify' : 'signin')
                     }
@@ -340,7 +361,7 @@ export function DetailView({
           <h2 className="font-display text-lg font-semibold text-[#F5F5F7]">
             Personal Library Tracking
           </h2>
-          {firebaseUser && isEmailVerified ? (
+          {canTrackLibrary ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -409,7 +430,7 @@ export function DetailView({
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-[#A1A1AA]">
-                {firebaseUser
+                {firebaseUser && !isEmailVerified
                   ? 'Verify your email address to save this title to your Watching/Reading list and sync progress.'
                   : 'Sign in or create an account to save this title to your Watching/Reading list, rate it, and sync progress.'}
               </p>
@@ -418,7 +439,7 @@ export function DetailView({
                 onClick={() => openAuthModal(firebaseUser ? 'verify' : 'signin')}
                 className="px-4 py-2 text-xs font-medium rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-[#F5F5F7] transition-colors"
               >
-                {firebaseUser ? 'Verify Email to Track' : 'Sign In / Create Account'}
+                {firebaseUser && !isEmailVerified ? 'Verify Email to Track' : 'Sign In / Create Account'}
               </button>
             </div>
           )}

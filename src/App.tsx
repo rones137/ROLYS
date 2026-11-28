@@ -41,7 +41,9 @@ import { MembershipView } from './components/MembershipView';
 import { ProfileView } from './components/ProfileView';
 import { AdminView } from './components/AdminView';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
+import { CheckoutModal } from './components/CheckoutModal';
 import { useDeviceFormFactor } from './hooks/useDeviceFormFactor';
+import { getTierDefinition, type PlanTier } from './shared/entitlements';
 import type {
   AppView,
   CommunityPostDoc,
@@ -90,6 +92,10 @@ function AnivoraShell() {
     if (params.get('view') === 'profile') return 'profile';
     return 'home';
   });
+  const [globalCheckout, setGlobalCheckout] = useState<{
+    tier: PlanTier;
+    name: string;
+  } | null>(null);
   const [checkoutBanner, setCheckoutBanner] = useState<{
     kind: 'success' | 'cancelled';
     text: string;
@@ -740,6 +746,10 @@ function AnivoraShell() {
               onToggleAlert={(m) => void handleQuickToggleAlert(m)}
               onOpenLibraryMedia={(type, id, mode) => void openMediaMode(type, id, mode)}
               onNavigate={navigate}
+              onSubscribeWithCard={(tier) => {
+                const def = getTierDefinition(tier, tierDefinitions);
+                setGlobalCheckout({ tier, name: def.name });
+              }}
             />
           )}
 
@@ -927,7 +937,20 @@ function AnivoraShell() {
           closeUpgradeModal();
           navigate('membership');
         }}
+        onSubscribeWithCard={(tier) => {
+          closeUpgradeModal();
+          const def = getTierDefinition(tier, tierDefinitions);
+          setGlobalCheckout({ tier, name: def.name });
+        }}
       />
+      {globalCheckout && (
+        <CheckoutModal
+          open
+          planTier={globalCheckout.tier}
+          planName={globalCheckout.name}
+          onClose={() => setGlobalCheckout(null)}
+        />
+      )}
     </div>
   );
 }

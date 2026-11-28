@@ -1924,7 +1924,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
                     ? `Last saved position: ${formatTime(savedResumeSec)}`
                     : firebaseUser
                     ? 'Playback position saves to Firestore every 30s'
-                    : 'Owner unlock active · Cloud resume sync needs Firebase session'
+                    : 'Owner unlock active · resume saves locally this session'
                   : 'Sign in to save resume position across devices'}
               </span>
 

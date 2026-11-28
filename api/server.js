@@ -3219,7 +3219,7 @@ async function createHostedCheckoutSession(params) {
   });
   if (chosenProviderId === "anivora") {
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    const txId = `tx-anivora-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const txId = `tx-anivora-${normalizedTier}-${quote.billingInterval}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const invoiceNumber = `INV-ANIVORA-${Date.now().toString(36).toUpperCase()}`;
     const periodEnd = /* @__PURE__ */ new Date();
     periodEnd.setMonth(periodEnd.getMonth() + (quote.billingInterval === "YEAR" ? 12 : 1));
@@ -3289,6 +3289,7 @@ async function createHostedCheckoutSession(params) {
       reason: "ANIVORA Preview Billing activation",
       actorUid: "system:anivora-preview-billing"
     });
+    persistBillingState();
     const payload2 = {
       ok: true,
       httpStatus: 200,
@@ -3524,19 +3525,43 @@ async function confirmHostedCheckoutSession(params) {
     const tx = Object.values(transactions).find(
       (t) => t.uid === params.uid && (t.id === params.sessionId || t.providerSessionId === params.sessionId)
     );
-    if (!tx) {
+    if (tx) {
+      return {
+        ok: true,
+        httpStatus: 200,
+        provider: "anivora",
+        activated: tx.status === "SUCCEEDED",
+        planTier: tx.planTier,
+        sessionId: params.sessionId
+      };
+    }
+    const parts = params.sessionId.split("-");
+    if (parts[0] !== "tx" || parts[1] !== "anivora" || parts.length < 5) {
       return {
         ok: false,
         httpStatus: 404,
         error: "Preview checkout session was not found."
       };
     }
+    const intervalToken = parts[parts.length - 3];
+    const tierToken = parts.slice(2, parts.length - 3).join("-");
+    const planTier = normalizePlanTier(tierToken || "BASIC");
+    const billingInterval = intervalToken === "YEAR" ? "YEAR" : "MONTH";
+    setAdminUserSubscriptionControl({
+      uid: params.uid,
+      action: "SET_TIER",
+      planTier,
+      periodDays: billingInterval === "YEAR" ? 365 : 31,
+      reason: "ANIVORA Preview Billing confirm (serverless replay)",
+      actorUid: "system:anivora-preview-billing"
+    });
+    persistBillingState();
     return {
       ok: true,
       httpStatus: 200,
       provider: "anivora",
-      activated: tx.status === "SUCCEEDED",
-      planTier: tx.planTier,
+      activated: true,
+      planTier,
       sessionId: params.sessionId
     };
   }

@@ -41,8 +41,10 @@ export function BillingSettingsSection({
 }) {
   const {
     firebaseUser,
+    isPrimaryAdmin,
     effectiveTier,
     entitlement,
+    activeLimits,
     tierDefinitions,
     planPricing,
     getIdToken,
@@ -242,14 +244,18 @@ export function BillingSettingsSection({
             </p>
           </div>
           <p className="text-[11px] text-[#A1A1AA]">
-            {sub
-              ? `Status: ${sub.status}${sub.cancelAtPeriodEnd ? ' (Cancels at period end)' : ''}`
-              : 'Free Membership active · Ad-supported 480p'}
+            {isPrimaryAdmin
+              ? 'Owner unlock · full Ultimate access'
+              : sub
+                ? `Status: ${sub.status}${sub.cancelAtPeriodEnd ? ' (Cancels at period end)' : ''}`
+                : effectiveTier === 'FREE'
+                  ? 'Free Membership active · Ad-supported 480p'
+                  : `${currentTierDef.name} membership active`}
           </p>
           <p className="text-[11px] text-[#A1A1AA]">
-            Max Quality: {entitlement?.limits.maxVideoQuality || currentTierDef.limits.maxVideoQuality} ·{' '}
-            {entitlement?.limits.adsEnabled ? 'Ads On' : 'Ad-Free'} · AI:{' '}
-            {entitlement?.usage.aiUsedToday ?? 0}/{entitlement?.limits.aiCompanionDailyLimit ?? currentTierDef.limits.aiCompanionDailyLimit}/day
+            Max Quality: {activeLimits.maxVideoQuality} ·{' '}
+            {activeLimits.adsEnabled ? 'Ads On' : 'Ad-Free'} · AI:{' '}
+            {entitlement?.usage.aiUsedToday ?? 0}/{activeLimits.aiCompanionDailyLimit}/day
           </p>
         </div>
 
@@ -416,12 +422,12 @@ export function BillingSettingsSection({
               Offline Downloads
             </span>
             <span className="font-mono text-[#A1A1AA] tabular-nums">
-              {entitlement?.limits.offlineDownloadsEnabled
-                ? `${entitlement?.downloads.length ?? 0} / ${entitlement?.limits.offlineDownloadLimit}`
+              {activeLimits.offlineDownloadsEnabled
+                ? `${entitlement?.downloads.length ?? 0} / ${activeLimits.offlineDownloadLimit}`
                 : 'Premium Required'}
             </span>
           </div>
-          {!entitlement?.limits.offlineDownloadsEnabled ? (
+          {!activeLimits.offlineDownloadsEnabled ? (
             <div className="bg-[#171720] border border-white/[0.06] rounded-lg p-4 text-xs text-[#A1A1AA] flex items-center justify-between gap-3">
               <span>Offline downloads unlock on Premium (25) and Ultimate (100).</span>
               <button
@@ -432,7 +438,7 @@ export function BillingSettingsSection({
                 Upgrade
               </button>
             </div>
-          ) : !entitlement?.downloads.length ? (
+          ) : !(entitlement?.downloads.length) ? (
             <p className="text-xs text-[#A1A1AA] bg-[#171720] border border-white/[0.06] rounded-lg p-4">
               No episodes or chapters saved for offline viewing yet.
             </p>

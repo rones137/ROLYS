@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, BellRing, Bookmark, Calendar, ChevronLeft, ChevronRight, Info, MessageSquare, Play } from 'lucide-react';
+import { Bell, BellRing, Bookmark, Calendar, ChevronLeft, ChevronRight, CreditCard, Info, MessageSquare, Play } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ANIVORA_ASSETS } from '../constants/assets';
+import { useAuth } from '../context/AuthContext';
+import { PLAN_TIER_RANK, type PlanTier } from '../shared/entitlements';
 import { MediaCard } from './MediaCard';
 import type {
   AiringScheduleItem,
@@ -28,6 +30,7 @@ interface HomeViewProps {
   onToggleAlert: (media: MediaSummary) => void;
   onOpenLibraryMedia: (type: MediaType, id: number, mode: 'detail' | 'watch' | 'reader') => void;
   onNavigate: (view: AppView, category?: string) => void;
+  onSubscribeWithCard?: (tier: PlanTier) => void;
 }
 
 function MediaRail({
@@ -105,7 +108,11 @@ export function HomeView({
   onToggleAlert,
   onOpenLibraryMedia,
   onNavigate,
+  onSubscribeWithCard,
 }: HomeViewProps) {
+  const { effectiveTier, isPrimaryAdmin } = useAuth();
+  const showSubscribeStrip =
+    !isPrimaryAdmin && PLAN_TIER_RANK[effectiveTier] < PLAN_TIER_RANK.PREMIUM;
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroImgError, setHeroImgError] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -349,6 +356,39 @@ export function HomeView({
       )}
 
       <div className="space-y-14">
+        {showSubscribeStrip && (
+          <section className="mx-4 md:mx-8 rounded-2xl border border-[#E21B3C]/35 bg-gradient-to-r from-[#230910] via-[#101018] to-[#101018] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#FF3655]">
+                Membership
+              </p>
+              <p className="font-display text-lg font-bold text-[#F5F5F7] mt-0.5">
+                Subscribe with card — unlock HD, downloads &amp; Watch Parties
+              </p>
+              <p className="text-xs text-[#A1A1AA] mt-1">
+                Visa · Mastercard · Apple Pay · Google Pay · from $4.99/mo
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSubscribeWithCard?.('PREMIUM')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-white"
+              >
+                <CreditCard className="w-4 h-4" />
+                Subscribe Premium
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('membership')}
+                className="px-4 py-2.5 rounded-xl border border-white/15 text-xs font-medium text-[#F5F5F7] hover:border-white/30"
+              >
+                See plans
+              </button>
+            </div>
+          </section>
+        )}
+
         {catalogue && (
           <MediaRail
             title="Trending Now"
