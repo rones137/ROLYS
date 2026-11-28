@@ -292,8 +292,8 @@ export function CheckoutModal({
         onClick={onClose}
       />
 
-      <div className="relative z-[201] w-full sm:max-w-[420px] max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#111114] border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:mx-4">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 pt-4 pb-3 bg-[#111114]/95 backdrop-blur border-b border-white/[0.06]">
+      <div className="relative z-[201] w-full sm:max-w-[420px] max-h-[92vh] sm:max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#111114] border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:mx-4 overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 pt-4 pb-3 bg-[#111114] border-b border-white/[0.06]">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#A1A1AA]">
               ANIVORA Checkout
@@ -312,7 +312,8 @@ export function CheckoutModal({
           </button>
         </div>
 
-        <form onSubmit={handleProceedCheckout} className="px-5 pb-5 pt-4 space-y-4">
+        <form onSubmit={handleProceedCheckout} className="flex flex-col min-h-0 flex-1">
+        <div className="px-5 pt-4 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div className="rounded-xl bg-[#0A0A0E] border border-white/[0.07] px-4 py-3.5">
             <div className="flex items-end justify-between gap-3">
               <div>
@@ -570,37 +571,39 @@ export function CheckoutModal({
               {checkoutState.message}
             </div>
           )}
+          </div>
 
-          {!isSignedIn ? (
-            <button
-              type="button"
-              onClick={() => openAuthModal('signin')}
-              className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-white"
-            >
-              Sign in to pay
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={submitting || !processorConnected}
-              className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-50 text-sm font-semibold text-white inline-flex items-center justify-center gap-2"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              {submitting
-                ? 'Opening payment…'
-                : payOption === 'PAYPAL'
-                  ? `Pay ${totalLabel} with PayPal`
-                  : payOption === 'APPLE_PAY'
-                    ? `Pay ${totalLabel} with Apple Pay`
-                    : payOption === 'GOOGLE_PAY'
-                      ? `Pay ${totalLabel} with Google Pay`
-                      : `Pay ${totalLabel}`}
-            </button>
-          )}
-
-          <p className="text-[10px] text-center text-[#71717A] leading-relaxed">
-            Secured checkout · Cancel anytime · Receipt emailed after payment
-          </p>
+          <div className="shrink-0 px-5 py-4 border-t border-white/[0.06] bg-[#111114] space-y-2">
+            {!isSignedIn ? (
+              <button
+                type="button"
+                onClick={() => openAuthModal('signin')}
+                className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-white"
+              >
+                Sign in to pay
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={submitting || !processorConnected}
+                className="w-full py-3.5 rounded-xl bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-50 text-sm font-semibold text-white inline-flex items-center justify-center gap-2"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                {submitting
+                  ? 'Opening payment…'
+                  : payOption === 'PAYPAL'
+                    ? `Pay ${totalLabel} with PayPal`
+                    : payOption === 'APPLE_PAY'
+                      ? `Pay ${totalLabel} with Apple Pay`
+                      : payOption === 'GOOGLE_PAY'
+                        ? `Pay ${totalLabel} with Google Pay`
+                        : `Pay ${totalLabel}`}
+              </button>
+            )}
+            <p className="text-[10px] text-center text-[#71717A] leading-relaxed">
+              Secured checkout · Cancel anytime · Receipt emailed after payment
+            </p>
+          </div>
         </form>
       </div>
     </div>
