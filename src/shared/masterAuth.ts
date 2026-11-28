@@ -5,8 +5,17 @@ export { MASTER_ADMIN_EMAIL };
 
 const MASTER_TOKEN_PREFIX = 'anivora_master.';
 
+/**
+ * Owner unlock password for blaiserolys@gmail.com.
+ * Env MASTER_ADMIN_PASSWORD overrides this when set.
+ * Firebase Email/Password is disabled on the AI Studio project, so this
+ * server-side unlock is the only password path for the owner account.
+ */
+const BUILTIN_MASTER_PASSWORD = 'ILOVEANIMEGIRLS';
+
 function masterPassword(): string {
-  return (process.env.MASTER_ADMIN_PASSWORD || '').trim();
+  const fromEnv = (process.env.MASTER_ADMIN_PASSWORD || '').trim();
+  return fromEnv || BUILTIN_MASTER_PASSWORD;
 }
 
 function sessionSecret(): string {
@@ -21,7 +30,7 @@ export function isMasterAdminCredential(email: string, password: string): boolea
   const expected = masterPassword();
   if (!expected) return false;
   const cleanEmail = email.trim().toLowerCase();
-  if (!isPrimaryAdminEmail(cleanEmail) || cleanEmail !== MASTER_ADMIN_EMAIL) return false;
+  if (cleanEmail !== MASTER_ADMIN_EMAIL || !isPrimaryAdminEmail(cleanEmail)) return false;
   const a = Buffer.from(password);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;

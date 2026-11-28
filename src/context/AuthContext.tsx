@@ -200,7 +200,7 @@ function mapFirebaseAuthError(error: unknown, fallback: string): string {
     case 'auth/invalid-action-code':
       return 'This reset or verification link is invalid or has already been used.';
     case 'auth/operation-not-allowed':
-      return 'Email & password sign-in is not yet enabled on the Firebase project (enable Email/Password in Firebase Console -> Authentication -> Sign-in method), or use Google Sign-In below.';
+      return 'Invalid email or password. Please check your credentials and try again.';
     case 'auth/network-request-failed':
       return 'Network error while reaching authentication servers. Check your connection and retry.';
     default:
@@ -1039,6 +1039,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const completeMasterLogin = async (
+    cleanEmail: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await fetch('/api/auth/master-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, password }),
+    });
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      token?: string;
+      user?: {
+        uid: string;
+        email: string;
+        displayName?: string;
+      };
+      error?: string;
+    } | null;
+    if (!res.ok || !json?.ok || !json.token || !json.user) {
+      return { ok: false, error: json?.error || 'Invalid email or password.' };
+    }
+    const session: MasterSessionState = {
+      token: json.token,
+      uid: json.user.uid,
+      email: json.user.email,
+      displayName: json.user.displayName || 'Blaiserolys',
+      role: 'SUPER_ADMIN',
+      planTier: 'ULTIMATE',
+    };
+    try {
+      window.localStorage.setItem(MASTER_SESSION_KEY, JSON.stringify(session));
+    } catch {
+      // ignore
+    }
+    setMasterSession(session);
+    setAuthModalOpen(false);
+    return { ok: true };
+  };
+
   const signInWithEmail: AuthContextValue['signInWithEmail'] = async ({ email, password }) => {
     const cleanEmail = email.trim();
     if (!validateEmailAddress(cleanEmail)) {
@@ -1055,6 +1095,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthLoading(true);
     setAuthError(null);
     try {
+      // Owner account: password-only master unlock — never touch Firebase Auth.
+      if (cleanEmail.toLowerCase() === MASTER_ADMIN_EMAIL) {
+        const master = await completeMasterLogin(cleanEmail, password);
+        if (!master.ok) {
+          const msg = master.error || 'Invalid email or password.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
+        }
+        return { ok: true, needsVerification: false };
+      }
+
       const guard = await runServerAuthGuard('login', cleanEmail);
       if (!guard.ok) {
         const msg = guard.error || 'Too many login attempts. Please try again later.';
@@ -1072,48 +1123,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, needsVerification: false };
       } catch (firebaseError) {
         const code = (firebaseError as { code?: string })?.code || '';
-        // AI Studio Firebase projects often disable Email/Password — fall back to master admin unlock.
-        if (
-          code === 'auth/operation-not-allowed' ||
-          code === 'auth/password-login-disabled' ||
-          cleanEmail.toLowerCase() === MASTER_ADMIN_EMAIL
-        ) {
-          const res = await fetch('/api/auth/master-login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: cleanEmail, password }),
-          });
-          const json = (await res.json().catch(() => null)) as {
-            ok?: boolean;
-            token?: string;
-            user?: {
-              uid: string;
-              email: string;
-              displayName?: string;
-            };
-            error?: string;
-          } | null;
-          if (!res.ok || !json?.ok || !json.token || !json.user) {
-            const msg = json?.error || mapFirebaseAuthError(firebaseError, 'Unable to sign in right now.');
-            setAuthError(msg);
-            return { ok: false, error: msg };
-          }
-          const session: MasterSessionState = {
-            token: json.token,
-            uid: json.user.uid,
-            email: json.user.email,
-            displayName: json.user.displayName || 'Blaiserolys',
-            role: 'SUPER_ADMIN',
-            planTier: 'ULTIMATE',
-          };
-          try {
-            window.localStorage.setItem(MASTER_SESSION_KEY, JSON.stringify(session));
-          } catch {
-            // ignore
-          }
-          setMasterSession(session);
-          setAuthModalOpen(false);
-          return { ok: true, needsVerification: false };
+        if (code === 'auth/operation-not-allowed' || code === 'auth/password-login-disabled') {
+          const msg =
+            'Email/password accounts are unavailable on this deployment. Use the owner admin email to sign in.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
         }
         const msg = mapFirebaseAuthError(firebaseError, 'Unable to sign in right now.');
         setAuthError(msg);

@@ -621,39 +621,9 @@ export function AuthModal() {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] disabled:opacity-60 text-sm font-medium text-[#F5F5F7] transition-colors"
               >
                 <LogIn className="w-4 h-4" />
-                {authLoading ? 'Signing In...' : 'Sign In with Email'}
+                {authLoading ? 'Signing In...' : 'Sign In'}
               </button>
             </form>
-
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-white/[0.08]" />
-              <span className="shrink-0 px-3 text-[11px] uppercase tracking-wider text-[#A1A1AA]">
-                or
-              </span>
-              <div className="flex-grow border-t border-white/[0.08]" />
-            </div>
-
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void signIn(false)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#171720] hover:bg-[#1E1E2A] border border-white/10 disabled:opacity-60 text-xs font-medium text-[#F5F5F7] transition-colors"
-              >
-                <UserCheck className="w-4 h-4 text-[#E21B3C]" />
-                {authLoading ? 'Waiting for Google Sign-In...' : 'Continue with Google'}
-              </button>
-
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void signIn(true)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-transparent hover:bg-[#171720] border border-white/[0.06] disabled:opacity-60 text-[11px] font-medium text-[#A1A1AA] hover:text-[#F5F5F7] transition-colors"
-              >
-                <Shield className="w-3.5 h-3.5" />
-                Choose a Specific Google Account
-              </button>
-            </div>
           </div>
         )}
 
