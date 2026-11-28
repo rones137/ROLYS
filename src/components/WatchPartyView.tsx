@@ -309,22 +309,27 @@ export function WatchPartyView({ seedMedia }: WatchPartyViewProps) {
     );
   }
 
-  if (!firebaseUser || !isEmailVerified) {
+  const isSignedIn = Boolean(firebaseUser || userPublic);
+  if (!isSignedIn || (firebaseUser && !isEmailVerified)) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-4">
         <Users className="w-9 h-9 text-[#E21B3C] mx-auto" />
         <h1 className="font-display text-2xl font-bold text-[#F5F5F7]">Watch Parties</h1>
         <p className="text-sm text-[#A1A1AA] max-w-md mx-auto">
-          {firebaseUser
+          {firebaseUser && !isEmailVerified
             ? 'Verify your email address to host or join synchronized watch parties.'
             : 'Sign in or register to host or join synchronized watch parties with live playback sync, chat, and reactions on authorized streams.'}
         </p>
         <button
           type="button"
-          onClick={() => openAuthModal(firebaseUser ? 'verify' : 'signin')}
+          onClick={() =>
+            openAuthModal(firebaseUser && !isEmailVerified ? 'verify' : 'signin')
+          }
           className="px-5 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-sm font-medium text-[#F5F5F7]"
         >
-          {firebaseUser ? 'Verify Email to Continue' : 'Sign In / Register'}
+          {firebaseUser && !isEmailVerified
+            ? 'Verify Email to Continue'
+            : 'Sign In / Register'}
         </button>
       </div>
     );

@@ -922,6 +922,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       level: 99,
       quizzesCompleted: 0,
     });
+    setUserPrivate({
+      uid: masterSession.uid,
+      email: masterSession.email,
+      showActivityPublicly: false,
+      allowWatchPartyInvites: true,
+      activeProfileId: 'primary',
+    });
     setProfiles([
       {
         id: 'primary',
@@ -1728,6 +1735,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updatePublicProfile: AuthContextValue['updatePublicProfile'] = async (patch) => {
+    const cleanDisplay =
+      patch.displayName !== undefined ? patch.displayName.trim().slice(0, 40) : undefined;
+    if (cleanDisplay !== undefined && cleanDisplay.length < 2) {
+      throw new Error('Display name must be at least 2 characters.');
+    }
+
+    const cleanAvatar =
+      patch.avatarUrl !== undefined
+        ? patch.avatarUrl.startsWith('data:image/')
+          ? patch.avatarUrl.slice(0, 44900)
+          : patch.avatarUrl.trim().slice(0, 490)
+        : undefined;
+
+    // Owner unlock sessions keep a local synthetic profile (no Firebase Auth user).
+    if (masterSession && !firebaseUser) {
+      let nextUsername: string | undefined;
+      let nextUsernameLower: string | undefined;
+      if (patch.username !== undefined) {
+        const candidate = patch.username.trim();
+        const fmtErr = validateUsernameFormat(candidate);
+        if (fmtErr) throw new Error(fmtErr);
+        nextUsername = candidate.slice(0, 38);
+        nextUsernameLower = candidate.toLowerCase();
+      }
+      setUserPublic((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(nextUsername !== undefined
+                ? { username: nextUsername, usernameLower: nextUsernameLower! }
+                : {}),
+              ...(cleanDisplay !== undefined ? { displayName: cleanDisplay } : {}),
+              ...(patch.bio !== undefined ? { bio: patch.bio.trim().slice(0, 290) } : {}),
+              ...(cleanAvatar !== undefined ? { avatarUrl: cleanAvatar } : {}),
+              ...(patch.bannerUrl !== undefined
+                ? { bannerUrl: patch.bannerUrl.trim().slice(0, 490) }
+                : {}),
+            }
+          : prev
+      );
+      if (cleanDisplay) {
+        setProfiles((prev) =>
+          prev.map((p) => (p.id === 'primary' ? { ...p, name: cleanDisplay } : p))
+        );
+      }
+      if (cleanAvatar) {
+        setProfiles((prev) =>
+          prev.map((p) => (p.id === activeProfileId ? { ...p, avatarUrl: cleanAvatar } : p))
+        );
+      }
+      return;
+    }
+
     if (!firebaseUser || !firebaseUser.emailVerified) return;
     const uid = firebaseUser.uid;
 
@@ -1768,19 +1828,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       nextUsernameLower = lower;
     }
 
-    const cleanDisplay =
-      patch.displayName !== undefined ? patch.displayName.trim().slice(0, 40) : undefined;
-    if (cleanDisplay !== undefined && cleanDisplay.length < 2) {
-      throw new Error('Display name must be at least 2 characters.');
-    }
-
-    const cleanAvatar =
-      patch.avatarUrl !== undefined
-        ? patch.avatarUrl.startsWith('data:image/')
-          ? patch.avatarUrl.slice(0, 44900)
-          : patch.avatarUrl.trim().slice(0, 490)
-        : undefined;
-
     try {
       await updateDoc(doc(db, 'users', uid), {
         ...(nextUsername !== undefined ? { username: nextUsername, usernameLower: nextUsernameLower } : {}),
@@ -1796,6 +1843,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updatePrivacySettings: AuthContextValue['updatePrivacySettings'] = async (patch) => {
+    if (masterSession && !firebaseUser) {
+      setUserPrivate((prev) =>
+        prev
+          ? { ...prev, ...patch }
+          : {
+              uid: masterSession.uid,
+              email: masterSession.email,
+              showActivityPublicly: patch.showActivityPublicly ?? false,
+              allowWatchPartyInvites: patch.allowWatchPartyInvites ?? true,
+              activeProfileId: 'primary',
+            }
+      );
+      return;
+    }
     if (!firebaseUser || !firebaseUser.emailVerified) return;
     const uid = firebaseUser.uid;
     try {
@@ -1809,7 +1870,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createSubProfile: AuthContextValue['createSubProfile'] = async (input) => {
-    if (!firebaseUser || !firebaseUser.emailVerified) return;
     if (profiles.length >= activeLimits.maxSubProfiles) {
       const msg = `Your ${effectiveTier} plan allows up to ${activeLimits.maxSubProfiles} household sub-profile(s). Upgrade to unlock more profiles.`;
       openUpgradeModal({
@@ -1823,6 +1883,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const cleanName = input.name.trim().slice(0, 30);
     if (!cleanName) return;
+
+    if (masterSession && !firebaseUser) {
+      const profileId = `prof-${Date.now()}`;
+      const hasPin = Boolean(input.pin && input.pin.trim().length >= 4);
+      setProfiles((prev) => [
+        ...prev,
+        {
+          id: profileId,
+          uid: masterSession.uid,
+          name: cleanName,
+          avatarUrl:
+            input.avatarUrl ||
+            (input.isKids ? ANIVORA_ASSETS.avatarMage : ANIVORA_ASSETS.avatarRonin),
+          isKids: input.isKids,
+          pinProtected: hasPin,
+        },
+      ]);
+      return;
+    }
+
+    if (!firebaseUser || !firebaseUser.emailVerified) return;
     const uid = firebaseUser.uid;
     const profileId = `prof-${Date.now()}`;
     const hasPin = Boolean(input.pin && input.pin.trim().length >= 4);

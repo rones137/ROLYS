@@ -31,6 +31,7 @@ export function LibraryView({ onOpenMedia }: LibraryViewProps) {
   const {
     firebaseUser,
     isEmailVerified,
+    userPublic,
     library,
     collections,
     effectiveTier,
@@ -53,21 +54,26 @@ export function LibraryView({ onOpenMedia }: LibraryViewProps) {
   const maxCustomCollections = tierLimits.maxCustomCollections;
   const collectionsAtLimit = collections.length >= maxCustomCollections;
 
-  if (!firebaseUser || !isEmailVerified) {
+  const isSignedIn = Boolean(firebaseUser || userPublic);
+  if (!isSignedIn || (firebaseUser && !isEmailVerified)) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-4">
         <h1 className="font-display text-2xl font-bold text-[#F5F5F7]">Personal Library</h1>
         <p className="text-sm text-[#A1A1AA] max-w-md mx-auto">
-          {firebaseUser
+          {firebaseUser && !isEmailVerified
             ? 'Verify your email address to unlock your synced watchlists, reading progress, and collections.'
             : 'Sign in or create an account to sync your anime watchlists, manga reading progress, custom collections, and watch history across devices.'}
         </p>
         <button
           type="button"
-          onClick={() => openAuthModal(firebaseUser ? 'verify' : 'signin')}
+          onClick={() =>
+            openAuthModal(firebaseUser && !isEmailVerified ? 'verify' : 'signin')
+          }
           className="px-5 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-sm font-medium text-[#F5F5F7]"
         >
-          {firebaseUser ? 'Complete Email Verification' : 'Sign In / Register'}
+          {firebaseUser && !isEmailVerified
+            ? 'Complete Email Verification'
+            : 'Sign In / Register'}
         </button>
       </div>
     );

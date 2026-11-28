@@ -60,12 +60,12 @@ export function BillingSettingsSection({
   const [busyDownloadId, setBusyDownloadId] = useState<string | null>(null);
 
   const loadBillingSummary = async () => {
-    if (!firebaseUser) return;
+    const token = await getIdToken();
+    if (!token) return;
     setLoading(true);
     try {
-      const token = await getIdToken();
       const res = await fetch('/api/payments/customer/summary', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         setSummary((await res.json()) as CustomerBillingSummary);
@@ -78,7 +78,7 @@ export function BillingSettingsSection({
 
   useEffect(() => {
     void loadBillingSummary();
-  }, [firebaseUser?.uid]);
+  }, [firebaseUser?.uid, getIdToken]);
 
   const handleOpenPortal = async () => {
     const token = await getIdToken();

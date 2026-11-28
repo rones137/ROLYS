@@ -126,10 +126,12 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
     activeProfile,
     library,
     isAdmin,
+    isPrimaryAdmin,
     isSuspended,
     isRestricted,
     effectiveTier,
     entitlement,
+    signedInEmail,
     openAuthModal,
     signIn,
     signOut,
@@ -145,6 +147,8 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
     exportAccountData,
     deleteUserAccountData,
   } = useAuth();
+  const isSignedIn = Boolean(firebaseUser || userPublic);
+  const isOwnerUnlock = Boolean(userPublic && !firebaseUser && isPrimaryAdmin);
 
   const [displayName, setDisplayName] = useState(
     userPublic?.displayName || userPublic?.username || ''
@@ -227,7 +231,7 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
   );
   const favoriteItems = useMemo(() => library.filter((item) => item.isFavorite), [library]);
 
-  if (!firebaseUser) {
+  if (!isSignedIn) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-4">
         <h1 className="font-display text-2xl font-bold text-[#F5F5F7]">Account &amp; Profiles</h1>
@@ -254,7 +258,7 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
     );
   }
 
-  if (!isEmailVerified) {
+  if (firebaseUser && !isEmailVerified) {
     return (
       <div className="bg-[#101018] border border-[#E21B3C]/40 rounded-xl p-8 md:p-10 max-w-xl mx-auto text-center space-y-4">
         <MailCheck className="w-10 h-10 text-[#FF3655] mx-auto" />
@@ -499,26 +503,37 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Mail className="w-3 h-3 text-[#E21B3C]" />
-                  {userPrivate?.email || firebaseUser.email}
+                  {userPrivate?.email || signedInEmail || 'Owner account'}
                   <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="w-3 h-3 text-[#E21B3C]" />
                   Joined{' '}
-                  {formatAccountDate(userPublic.createdAt, firebaseUser.metadata?.creationTime)}
+                  {formatAccountDate(
+                    userPublic.createdAt,
+                    firebaseUser?.metadata?.creationTime
+                  )}
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void signIn(true)}
-              className="px-3.5 py-2 text-xs font-medium rounded-lg bg-[#171720] hover:bg-[#1E1E2A] border border-white/10 text-[#F5F5F7] transition-colors whitespace-nowrap"
-            >
-              Switch Account
-            </button>
+            {isOwnerUnlock && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171720] border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
+                <Shield className="w-3.5 h-3.5" />
+                Owner Unlock · ULTIMATE
+              </span>
+            )}
+            {firebaseUser && (
+              <button
+                type="button"
+                onClick={() => void signIn(true)}
+                className="px-3.5 py-2 text-xs font-medium rounded-lg bg-[#171720] hover:bg-[#1E1E2A] border border-white/10 text-[#F5F5F7] transition-colors whitespace-nowrap"
+              >
+                Switch Account
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void signOut()}
@@ -897,7 +912,13 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
           </span>
         </div>
 
-        {hasPasswordProvider ? (
+        {isOwnerUnlock ? (
+          <p className="text-xs text-[#A1A1AA] bg-[#171720] border border-emerald-500/20 rounded-lg px-4 py-3">
+            Signed in with owner unlock for{' '}
+            <span className="text-[#F5F5F7] font-medium">{signedInEmail}</span>. Full SUPER_ADMIN /
+            ULTIMATE access is active for this session until you sign out.
+          </p>
+        ) : hasPasswordProvider ? (
           <form onSubmit={handleChangePassword} className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="relative">
               <input
@@ -947,7 +968,9 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
           </form>
         ) : (
           <p className="text-xs text-[#A1A1AA] bg-[#171720] border border-white/[0.06] rounded-lg px-4 py-3">
-            Your account authenticates through Google Sign-In ({firebaseUser.email}). Session persistence is active across reloads until you click Sign Out.
+            Your account authenticates through Google Sign-In (
+            {signedInEmail || firebaseUser?.email || 'member'}). Session persistence is active across
+            reloads until you click Sign Out.
           </p>
         )}
       </section>
@@ -992,7 +1015,9 @@ export function ProfileView({ onOpenMedia }: ProfileViewProps) {
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/[0.06]">
           <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
             <UserCheck className="w-4 h-4 text-[#E21B3C]" />
-            <span>Authenticated as {userPrivate?.email || firebaseUser.email}</span>
+            <span>
+              Authenticated as {userPrivate?.email || signedInEmail || 'Owner account'}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
