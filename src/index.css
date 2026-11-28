@@ -21,15 +21,23 @@
     color: #F5F5F7;
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
     min-height: 100vh;
+    min-height: 100dvh;
     background-image:
       radial-gradient(ellipse 80% 50% at 10% -10%, rgba(177, 18, 38, 0.16), transparent 55%),
       radial-gradient(ellipse 60% 40% at 100% 0%, rgba(90, 20, 45, 0.2), transparent 50%),
       linear-gradient(180deg, #08080D 0%, #0A0A10 100%);
     background-attachment: fixed;
+    padding:
+      env(safe-area-inset-top, 0px)
+      env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -39,6 +47,21 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Avoid iOS zoom-on-focus for form fields */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  /* Visible keyboard / remote focus for all interactive controls */
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid #E21B3C;
+    outline-offset: 3px;
   }
 }
 
@@ -312,6 +335,118 @@
   .anivora-crimson-glow-travel,
   .anivora-flare-sweep {
     opacity: 0 !important;
+  }
+}
+
+/* —— Cross-device shell helpers —— */
+.safe-px {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.app-shell[data-form-factor="mobile"] main,
+.app-shell[data-form-factor="tablet"] main {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-shell[data-form-factor="mobile"] .desktop-footer,
+.app-shell[data-form-factor="tv"] .desktop-footer {
+  display: none;
+}
+
+/* Mobile / tablet bottom tab bar */
+.mobile-tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.15rem;
+  padding:
+    0.45rem 0.35rem
+    calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  background: rgba(12, 12, 18, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+}
+
+.mobile-tab-bar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 48px;
+  border-radius: 0.65rem;
+  color: #A1A1AA;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.mobile-tab-bar button[aria-current="page"] {
+  color: #F5F5F7;
+  background: rgba(177, 18, 38, 0.28);
+}
+
+/* TV / 10-foot UI */
+.app-shell[data-form-factor="tv"] {
+  font-size: 18px;
+}
+
+.app-shell[data-form-factor="tv"] {
+  /* Overscan-safe frame for living-room displays */
+  padding:
+    max(2.5vh, env(safe-area-inset-top, 0px))
+    max(3vw, env(safe-area-inset-right, 0px))
+    max(2.5vh, env(safe-area-inset-bottom, 0px))
+    max(3vw, env(safe-area-inset-left, 0px));
+}
+
+.app-shell[data-form-factor="tv"] aside {
+  width: 18rem;
+}
+
+.app-shell[data-form-factor="tv"] aside button,
+.app-shell[data-form-factor="tv"] .tv-focusable {
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+  border-radius: 0.85rem;
+}
+
+.app-shell[data-form-factor="tv"] :where(a, button, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid #FF3655;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgba(226, 27, 60, 0.28);
+}
+
+.app-shell[data-form-factor="tv"] .media-card-surface:focus-within,
+.app-shell[data-form-factor="tv"] .media-card-surface:focus-visible {
+  transform: translateY(-6px) scale(1.03);
+  border-color: rgba(255, 54, 85, 0.65);
+}
+
+.app-shell[data-form-factor="tv"] .player-controls-hud {
+  padding-bottom: 1.75rem;
+}
+
+.app-shell[data-form-factor="tv"] .player-controls-hud button {
+  min-width: 3rem;
+  min-height: 3rem;
+}
+
+/* Prefer horizontal snap carousels on coarse pointers */
+@media (pointer: coarse) {
+  .snap-x {
+    scroll-padding-inline: 1rem;
+    -webkit-overflow-scrolling: touch;
   }
 }
 

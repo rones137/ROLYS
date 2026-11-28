@@ -287,7 +287,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onOpenLibraryMedia('ANIME', activeHero.id, 'watch')}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0 shadow-[0_12px_40px_-12px_rgba(226,27,60,0.65)]"
+                  className="tv-focusable touch-target inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-sm font-semibold text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0 shadow-[0_12px_40px_-12px_rgba(226,27,60,0.65)]"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   Watch Now
@@ -295,7 +295,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onSelectMedia(activeHero)}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/8 hover:bg-white/12 border border-white/15 backdrop-blur-md text-sm font-medium text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0"
+                  className="tv-focusable touch-target inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/8 hover:bg-white/12 border border-white/15 backdrop-blur-md text-sm font-medium text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Info className="w-4 h-4" />
                   Details
@@ -303,7 +303,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onQuickSave(activeHero)}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/12 backdrop-blur-md text-sm font-medium text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0"
+                  className="tv-focusable touch-target inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/12 backdrop-blur-md text-sm font-medium text-[#F5F5F7] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Bookmark className="w-4 h-4" />
                   {libraryMap.has(`ANIME_${activeHero.id}`) ? 'In Library' : 'My List'}

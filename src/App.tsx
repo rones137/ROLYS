@@ -41,6 +41,7 @@ import { MembershipView } from './components/MembershipView';
 import { ProfileView } from './components/ProfileView';
 import { AdminView } from './components/AdminView';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
+import { useDeviceFormFactor } from './hooks/useDeviceFormFactor';
 import type {
   AppView,
   CommunityPostDoc,
@@ -53,6 +54,9 @@ import type {
 } from './types/anivora';
 
 function AnivoraShell() {
+  const formFactor = useDeviceFormFactor();
+  const isPhoneShell = formFactor === 'mobile' || formFactor === 'tablet';
+  const isTvShell = formFactor === 'tv';
   const {
     firebaseUser,
     isEmailVerified,
@@ -303,19 +307,36 @@ function AnivoraShell() {
     { id: 'membership', label: 'Membership', icon: <Crown className="w-4 h-4" /> },
   ];
 
+  const bottomTabs: { id: AppView | 'more'; label: string; icon: React.ReactNode }[] = [
+    { id: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
+    { id: 'discover', label: 'Discover', icon: <Compass className="w-5 h-5" /> },
+    { id: 'library', label: 'Library', icon: <Bookmark className="w-5 h-5" /> },
+    { id: 'profile', label: 'Profile', icon: <User className="w-5 h-5" /> },
+    { id: 'more', label: 'More', icon: <Menu className="w-5 h-5" /> },
+  ];
+
+  const immersivePlayer = view === 'watch' || view === 'reader';
+
   return (
-    <div className="min-h-screen bg-[#08080D] text-[#F5F5F7] flex relative">
+    <div
+      className="app-shell min-h-screen min-h-[100dvh] bg-[#08080D] text-[#F5F5F7] flex relative"
+      data-form-factor={formFactor}
+    >
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top_left,rgba(177,18,38,0.14),transparent_42%),radial-gradient(ellipse_at_bottom_right,rgba(80,20,40,0.18),transparent_48%)]"
       />
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[#0C0C12]/92 backdrop-blur-xl border-r border-white/[0.07] z-30">
+      {/* Desktop / TV Sidebar */}
+      <aside
+        className={`${
+          isTvShell ? 'flex' : 'hidden lg:flex'
+        } flex-col w-60 fixed inset-y-0 bg-[#0C0C12]/92 backdrop-blur-xl border-r border-white/[0.07] z-30`}
+      >
         <div className="h-16 px-5 flex items-center border-b border-white/[0.07]">
           <AnivoraLogo onClick={() => navigate('home')} />
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto" aria-label="Primary">
           {navItems.map((item) => {
             const active = view === item.id;
             return (
@@ -323,7 +344,8 @@ function AnivoraShell() {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                aria-current={active ? 'page' : undefined}
+                className={`tv-focusable w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap touch-target ${
                   active
                     ? 'bg-[#B11226] text-[#F5F5F7] shadow-[0_10px_28px_-12px_rgba(226,27,60,0.7)]'
                     : 'text-[#A1A1AA] hover:text-[#F5F5F7] hover:bg-white/[0.04]'
@@ -339,7 +361,8 @@ function AnivoraShell() {
             <button
               type="button"
               onClick={() => navigate('admin')}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              aria-current={view === 'admin' ? 'page' : undefined}
+              className={`tv-focusable w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap touch-target ${
                 view === 'admin'
                   ? 'bg-[#B11226] text-[#F5F5F7]'
                   : 'text-[#A1A1AA] hover:text-[#F5F5F7] hover:bg-[#171720]'
@@ -358,31 +381,32 @@ function AnivoraShell() {
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileMenuOpen && (
+      {mobileMenuOpen && !isTvShell && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
             className="fixed inset-0 bg-black/75"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-64 max-w-[80vw] bg-[#101018] border-r border-white/10 h-full flex flex-col p-4 space-y-4">
+          <aside className="relative w-72 max-w-[85vw] bg-[#101018] border-r border-white/10 h-full flex flex-col p-4 space-y-4 pt-[max(1rem,env(safe-area-inset-top))]">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <AnivoraLogo onClick={() => navigate('home')} />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation"
-                className="p-1.5 text-[#A1A1AA]"
+                className="touch-target p-2 text-[#A1A1AA]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto">
+            <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Mobile">
               {navItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
+                  aria-current={view === item.id ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium touch-target ${
                     view === item.id
                       ? 'bg-[#B11226] text-[#F5F5F7]'
                       : 'text-[#A1A1AA] hover:text-[#F5F5F7]'
@@ -396,7 +420,7 @@ function AnivoraShell() {
                 <button
                   type="button"
                   onClick={() => navigate('admin')}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#A1A1AA] hover:text-[#F5F5F7]"
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-[#A1A1AA] hover:text-[#F5F5F7] touch-target"
                 >
                   <Shield className="w-4 h-4" />
                   <span>Control Centre</span>
@@ -408,30 +432,39 @@ function AnivoraShell() {
       )}
 
       {/* Main Column */}
-      <div className="relative z-10 flex-1 lg:pl-60 flex flex-col min-w-0">
+      <div
+        className={`relative z-10 flex-1 flex flex-col min-w-0 ${
+          isTvShell || formFactor === 'desktop' ? 'lg:pl-60' : ''
+        } ${isTvShell ? 'pl-60' : ''}`}
+      >
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 h-16 bg-[#08080D]/75 backdrop-blur-xl border-b border-white/[0.07] px-4 md:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 min-h-16 h-auto py-2 bg-[#08080D]/75 backdrop-blur-xl border-b border-white/[0.07] px-4 md:px-8 flex items-center justify-between gap-3 safe-px">
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="lg:hidden p-2 rounded-lg bg-[#101018] border border-white/10 text-[#F5F5F7]"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="lg:hidden">
+            {!isTvShell && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                className="lg:hidden touch-target p-2 rounded-lg bg-[#101018] border border-white/10 text-[#F5F5F7]"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+            <div className={isTvShell ? 'hidden' : 'lg:hidden'}>
               <AnivoraLogo compact onClick={() => navigate('home')} />
             </div>
 
             <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                type="text"
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                inputMode="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search anime, manga, genres..."
-                className="w-full pl-9 pr-3 py-2 text-xs md:text-sm bg-[#101018] border border-white/10 rounded-lg text-[#F5F5F7] placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#E21B3C]"
+                placeholder={isPhoneShell ? 'Search…' : 'Search anime, manga, genres...'}
+                className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#101018] border border-white/10 rounded-lg text-[#F5F5F7] placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#E21B3C]"
               />
             </form>
           </div>
@@ -731,7 +764,7 @@ function AnivoraShell() {
         </main>
 
         {/* Quiet Footer */}
-        <footer className="border-t border-white/[0.06] px-4 md:px-8 py-6 text-xs text-[#A1A1AA] flex flex-wrap items-center justify-between gap-4">
+        <footer className="desktop-footer border-t border-white/[0.06] px-4 md:px-8 py-6 text-xs text-[#A1A1AA] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <img
               src={ANIVORA_ASSETS.officialLogo}
@@ -755,6 +788,42 @@ function AnivoraShell() {
           </div>
         </footer>
       </div>
+
+      {/* Phone / tablet bottom navigation */}
+      {isPhoneShell && !immersivePlayer && (
+        <nav className="mobile-tab-bar lg:hidden" aria-label="Mobile tabs">
+          {bottomTabs.map((tab) => {
+            let active = false;
+            if (tab.id === 'more') {
+              active = mobileMenuOpen;
+            } else if (tab.id === 'discover') {
+              active = view === 'discover' || view === 'detail';
+            } else if (tab.id === 'library') {
+              // watch/reader hide this bar (immersivePlayer), so only library is active here
+              active = view === 'library';
+            } else {
+              active = view === tab.id;
+            }
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  if (tab.id === 'more') {
+                    setMobileMenuOpen(true);
+                    return;
+                  }
+                  navigate(tab.id);
+                }}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {showOpening && (
         <OpeningSequence

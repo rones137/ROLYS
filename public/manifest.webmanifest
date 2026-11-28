@@ -1,0 +1,19 @@
+{
+  "name": "ANIVORA",
+  "short_name": "ANIVORA",
+  "description": "YOUR ANIME. YOUR WORLD. Cinematic anime streaming, manga, AI discovery, and community.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08080D",
+  "theme_color": "#B11226",
+  "categories": ["entertainment", "video"],
+  "icons": [
+    {
+      "src": "/assets/aistudio/IMG_1248_8b4d7ce5.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

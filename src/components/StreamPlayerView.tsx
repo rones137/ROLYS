@@ -783,21 +783,36 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
       }
       if (!source?.authorized) return;
 
-      switch (e.key.toLowerCase()) {
+      const key = e.key.toLowerCase();
+      switch (key) {
         case ' ':
         case 'k':
+        case 'enter':
+        case 'mediaplaypause':
+        case 'mediaplay':
+        case 'mediapause':
           e.preventDefault();
           void togglePlay();
           break;
         case 'j':
         case 'arrowleft':
+        case 'mediarewind':
           e.preventDefault();
           skipRelative(-10);
           break;
         case 'l':
         case 'arrowright':
+        case 'mediafastforward':
           e.preventDefault();
           skipRelative(10);
+          break;
+        case 'mediastop':
+          e.preventDefault();
+          if (videoRef.current) {
+            videoRef.current.pause();
+            videoRef.current.currentTime = 0;
+            setIsPlaying(false);
+          }
           break;
         case 'arrowup': {
           e.preventDefault();
@@ -1497,7 +1512,7 @@ export function StreamPlayerView({ media, onBack, onStartWatchParty }: StreamPla
 
             {/* Auto-Hiding Bottom Controls HUD */}
             <div
-              className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-8 pb-3 px-4 space-y-2.5 transition-opacity duration-200 ${
+              className={`player-controls-hud absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] px-4 space-y-2.5 transition-opacity duration-200 ${
                 controlsVisible || !isPlaying || isDraggingTimeline ? 'opacity-100' : 'opacity-0 pointer-events-none'
               }`}
             >

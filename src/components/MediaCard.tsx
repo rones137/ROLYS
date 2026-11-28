@@ -33,11 +33,11 @@ export function MediaCard({
 
   return (
     <article className="group flex flex-col w-full min-w-0">
-      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#171720] border border-white/[0.07] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.9)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:border-white/20">
+      <div className="media-card-surface relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#171720] border border-white/[0.07] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.9)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:border-white/20">
         <button
           type="button"
           onClick={() => onSelect(media)}
-          className="block w-full h-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E21B3C]"
+          className="block w-full h-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E21B3C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080D]"
         >
           {media.coverImage && !imgError ? (
             <img
