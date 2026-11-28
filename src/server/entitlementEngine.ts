@@ -15,8 +15,10 @@ import {
   resolveContentAccessTier,
   SubscriptionLifecycleStatus,
   SubscriptionTierDefinition,
+  UNLIMITED_ADMIN_LIMITS,
   UserEntitlementSnapshot,
 } from '../shared/entitlements.ts';
+import { isPrimaryAdminEmail } from '../shared/admins.ts';
 import type {
   BillingInvoiceDoc,
   PaymentTransactionDoc,
@@ -585,6 +587,7 @@ async function fetchUserFirestoreTierIfTokenProvided(params: {
 
 export async function resolveEffectiveEntitlement(params: {
   uid?: string | null;
+  email?: string | null;
   idToken?: string;
   ipFallback?: string;
   firebaseConfig?: { projectId: string; firestoreDatabaseId: string; apiKey?: string };
@@ -699,7 +702,18 @@ export async function resolveEffectiveEntitlement(params: {
     subscriptionStatus = 'ACTIVE';
   }
 
-  const tierDef = getTierDefinition(effectiveTier, state.tierDefinitions);
+  // Primary admins always receive unrestricted ULTIMATE entitlements.
+  const primaryAdmin = isPrimaryAdminEmail(params.email);
+  if (primaryAdmin && !isSuspended) {
+    effectiveTier = 'ULTIMATE';
+    rawPlanTier = 'ULTIMATE';
+    subscriptionStatus = 'ACTIVE';
+    isExpired = false;
+  }
+
+  const tierDef = primaryAdmin
+    ? { ...getTierDefinition('ULTIMATE', state.tierDefinitions), limits: { ...UNLIMITED_ADMIN_LIMITS } }
+    : getTierDefinition(effectiveTier, state.tierDefinitions);
   const leases = pruneStreamLeases(uid);
   const devices = state.devicesByUid[uid] || [];
   const downloads = state.downloadsByUid[uid] || [];

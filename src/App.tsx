@@ -514,7 +514,7 @@ function AnivoraShell() {
               )}
             </div>
 
-            {firebaseUser ? (
+            {firebaseUser || userPublic ? (
               <button
                 type="button"
                 onClick={() => navigate('profile')}
@@ -531,6 +531,11 @@ function AnivoraShell() {
                     userPublic?.username ||
                     (isEmailVerified ? 'Profile' : 'Verify Email')}
                 </span>
+                {isAdmin && (
+                  <span className="hidden lg:inline text-[10px] font-mono uppercase tracking-wide text-[#FF3655]">
+                    {userPublic?.planTier || 'ULTIMATE'}
+                  </span>
+                )}
               </button>
             ) : (
               <button

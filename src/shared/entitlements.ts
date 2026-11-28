@@ -279,13 +279,13 @@ export const DEFAULT_TIER_DEFINITIONS: SubscriptionTierDefinition[] = [
     limits: {
       catalogueAccessTier: 'ULTIMATE',
       maxVideoQuality: '4K',
-      maxSimultaneousStreams: 6,
-      maxRegisteredDevices: 8,
+      maxSimultaneousStreams: 99,
+      maxRegisteredDevices: 99,
       offlineDownloadsEnabled: true,
-      offlineDownloadLimit: 100,
+      offlineDownloadLimit: 9999,
       watchlistLimit: -1,
-      maxSubProfiles: 6,
-      maxCustomCollections: 50,
+      maxSubProfiles: 20,
+      maxCustomCollections: 999,
       adsEnabled: false,
       fullWatchHistory: true,
       earlyAccess: true,
@@ -293,11 +293,33 @@ export const DEFAULT_TIER_DEFINITIONS: SubscriptionTierDefinition[] = [
       advancedProfileCustomization: true,
       ultimateProfileCustomization: true,
       watchPartyHosting: true,
-      aiCompanionDailyLimit: 500,
+      aiCompanionDailyLimit: 999999,
       supportPriority: 'DEDICATED',
     },
   },
 ];
+
+/** Hard-capped VIP limits applied to primary admins (never throttled). */
+export const UNLIMITED_ADMIN_LIMITS: TierLimitsConfig = {
+  catalogueAccessTier: 'ULTIMATE',
+  maxVideoQuality: '4K',
+  maxSimultaneousStreams: 99,
+  maxRegisteredDevices: 99,
+  offlineDownloadsEnabled: true,
+  offlineDownloadLimit: 9999,
+  watchlistLimit: -1,
+  maxSubProfiles: 20,
+  maxCustomCollections: 999,
+  adsEnabled: false,
+  fullWatchHistory: true,
+  earlyAccess: true,
+  exclusiveReleases: true,
+  advancedProfileCustomization: true,
+  ultimateProfileCustomization: true,
+  watchPartyHosting: true,
+  aiCompanionDailyLimit: 999999,
+  supportPriority: 'DEDICATED',
+};
 
 export const DEFAULT_PROMO_OFFERS: PromoOfferConfig[] = [
   {

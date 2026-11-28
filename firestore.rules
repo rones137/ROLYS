@@ -36,8 +36,16 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == uid;
     }
 
+    function isPrimaryAdminEmail() {
+      return request.auth != null &&
+        request.auth.token.email in [
+          'blaiserolys@gmail.com',
+          'ryan2012emmanuel@gmail.com'
+        ];
+    }
+
     function isPrimaryAdmin() {
-      return isVerified() && request.auth.token.email == 'ryan2012emmanuel@gmail.com';
+      return isPrimaryAdminEmail();
     }
 
     function isAdmin() {

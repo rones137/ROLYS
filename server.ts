@@ -1,4 +1,6 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
+dotenv.config(); // fallback to .env
 import express, { NextFunction, Request, Response } from 'express';
 import http from 'http';
 import path from 'path';
@@ -93,6 +95,12 @@ import {
   QuizQuestionFormat,
 } from './src/shared/quiz.ts';
 import type { DiscoverCategory, PlanTier } from './src/types/anivora.ts';
+import { isPrimaryAdminEmail, PRIMARY_ADMIN_EMAILS } from './src/shared/admins.ts';
+import {
+  createMasterSessionToken,
+  isMasterAdminCredential,
+  verifyMasterSessionToken,
+} from './src/shared/masterAuth.ts';
 
 const __filename = (() => {
   try {
@@ -108,8 +116,8 @@ if (!getAdminApps().length && firebaseConfig?.projectId) {
 }
 const adminAuth = getAdminAuth();
 
-const ADMIN_EMAILS = new Set([
-  'ryan2012emmanuel@gmail.com',
+const ADMIN_EMAILS = new Set<string>([
+  ...PRIMARY_ADMIN_EMAILS,
   ...(process.env.ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
@@ -122,17 +130,32 @@ interface AuthRequest extends Request {
   rawBody?: Buffer;
 }
 
+async function attachBearerAuth(req: AuthRequest, token: string): Promise<boolean> {
+  const master = verifyMasterSessionToken(token);
+  if (master) {
+    req.user = {
+      uid: master.uid,
+      email: master.email,
+      email_verified: master.email_verified,
+    } as DecodedIdToken;
+    req.idToken = token;
+    return true;
+  }
+  try {
+    req.user = await adminAuth.verifyIdToken(token);
+    req.idToken = token;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function optionalAuth(req: AuthRequest, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     if (token) {
-      try {
-        req.user = await adminAuth.verifyIdToken(token);
-        req.idToken = token;
-      } catch {
-        // Invalid optional token treated as guest
-      }
+      await attachBearerAuth(req, token);
     }
   }
   next();
@@ -144,21 +167,19 @@ async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) 
     return res.status(401).json({ error: 'Authentication required.' });
   }
   const token = authHeader.slice(7).trim();
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    req.user = decoded;
-    req.idToken = token;
-    next();
-  } catch {
+  const ok = await attachBearerAuth(req, token);
+  if (!ok) {
     return res.status(401).json({ error: 'Invalid or expired authentication token.' });
   }
+  next();
 }
 
 async function requireAdmin(req: AuthRequest, res: Response, next: NextFunction) {
   await requireAuth(req, res, () => {
     const email = (req.user?.email || '').toLowerCase();
     const emailVerified = Boolean(req.user?.email_verified);
-    if (!emailVerified || !ADMIN_EMAILS.has(email)) {
+    const primary = isPrimaryAdminEmail(email);
+    if (!ADMIN_EMAILS.has(email) || (!emailVerified && !primary)) {
       return res.status(403).json({ error: 'Forbidden: Administrator privileges required.' });
     }
     next();
@@ -566,6 +587,7 @@ async function startServer() {
 
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user?.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       ipFallback: req.ip,
       firebaseConfig,
@@ -737,6 +759,7 @@ async function startServer() {
 
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user?.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       ipFallback: req.ip,
       firebaseConfig,
@@ -808,6 +831,7 @@ async function startServer() {
 
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user?.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       ipFallback: req.ip,
       firebaseConfig,
@@ -863,6 +887,7 @@ async function startServer() {
   app.get('/api/entitlements/me', requireAuth, async (req: AuthRequest, res) => {
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -881,6 +906,7 @@ async function startServer() {
     }
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -918,6 +944,7 @@ async function startServer() {
     }
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -947,6 +974,7 @@ async function startServer() {
   app.get('/api/downloads', requireAuth, async (req: AuthRequest, res) => {
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -973,6 +1001,7 @@ async function startServer() {
 
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -1022,7 +1051,36 @@ async function startServer() {
     res.json({ ok: true, downloads });
   });
 
-  app.get('/api/subscriptions/plans', async (_req, res) => {
+  
+  app.post('/api/auth/master-login', rateLimit(10, 60_000), (req, res) => {
+    const schema = z.object({
+      email: z.string().email().max(120),
+      password: z.string().min(8).max(128),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Valid email and password required.' });
+    }
+    if (!isMasterAdminCredential(parsed.data.email, parsed.data.password)) {
+      return res.status(401).json({ error: 'Invalid master admin credentials.' });
+    }
+    const email = parsed.data.email.trim().toLowerCase();
+    const token = createMasterSessionToken(email);
+    return res.json({
+      ok: true,
+      token,
+      user: {
+        uid: `master_${email.replace(/[^a-z0-9]/gi, '_')}`,
+        email,
+        emailVerified: true,
+        displayName: 'Blaiserolys',
+        role: 'SUPER_ADMIN',
+        planTier: 'ULTIMATE',
+      },
+    });
+  });
+
+app.get('/api/subscriptions/plans', async (_req, res) => {
     const pricingConfig = await ensureFreshPricingFromFirestore(firebaseConfig);
     const providers = evaluatePaymentProviders();
     const anyConnected = providers.some((p) => p.connected);
@@ -1128,6 +1186,7 @@ async function startServer() {
     const billing = getCustomerBillingSummary(req.user!.uid);
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -1155,6 +1214,7 @@ async function startServer() {
     });
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -1177,6 +1237,7 @@ async function startServer() {
     }
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });
@@ -1190,6 +1251,7 @@ async function startServer() {
     }
     const entitlement = await resolveEffectiveEntitlement({
       uid: req.user!.uid,
+      email: req.user?.email,
       idToken: req.idToken,
       firebaseConfig,
     });

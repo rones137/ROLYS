@@ -41,8 +41,21 @@ import {
   DEFAULT_TIER_DEFINITIONS,
   getTierDefinition,
   normalizePlanTier,
+  UNLIMITED_ADMIN_LIMITS,
 } from '../shared/entitlements';
+import { isPrimaryAdminEmail, MASTER_ADMIN_EMAIL } from '../shared/admins';
 import type { UpgradePromptContextState } from '../components/UpgradePromptModal';
+
+const MASTER_SESSION_KEY = 'anivora_master_session';
+
+interface MasterSessionState {
+  token: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'SUPER_ADMIN';
+  planTier: 'ULTIMATE';
+}
 import type {
   AiringScheduleItem,
   LibraryEntryDoc,
@@ -401,11 +414,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
   const [pendingActionCode, setPendingActionCode] = useState<PendingActionCode | null>(null);
+  const [masterSession, setMasterSession] = useState<MasterSessionState | null>(() => {
+    try {
+      const raw = window.localStorage.getItem(MASTER_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as MasterSessionState;
+      if (!parsed?.token || !isPrimaryAdminEmail(parsed.email)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  });
   const reconcilingRef = useRef<boolean>(false);
   const authEpochRef = useRef<number>(0);
   const currentUidRef = useRef<string | null>(null);
 
-  const isEmailVerified = Boolean(firebaseUser?.emailVerified);
+  const isEmailVerified = Boolean(
+    masterSession ||
+      (firebaseUser &&
+        (firebaseUser.emailVerified || isPrimaryAdminEmail(firebaseUser.email)))
+  );
   const hasPasswordProvider = Boolean(
     firebaseUser?.providerData?.some((p) => p.providerId === 'password')
   );
@@ -490,7 +518,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const bootstrapVerifiedUser = useCallback(async (user: User, epoch: number) => {
-    if (!user.emailVerified) return;
+    // Primary admins may bootstrap without waiting on email verification.
+    if (!user.emailVerified && !isPrimaryAdminEmail(user.email)) return;
 
     let pendingReg: { username?: string; displayName?: string } | null = null;
     try {
@@ -501,8 +530,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const pubRef = doc(db, 'users', user.uid);
-    const isPrimaryAdminEmail =
-      user.email === 'ryan2012emmanuel@gmail.com' && Boolean(user.emailVerified);
+    const primaryAdmin = isPrimaryAdminEmail(user.email);
 
     try {
       const pubSnap = await getDoc(pubRef);
@@ -543,6 +571,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (authEpochRef.current !== epoch) return;
 
+        // Firestore create rules require role=USER + planTier=FREE; promote admins immediately after.
         await setDoc(pubRef, {
           uid: user.uid,
           username: displayUsername,
@@ -550,7 +579,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           displayName: cleanDisplayName.length >= 2 ? cleanDisplayName : displayUsername,
           avatarUrl: ANIVORA_ASSETS.avatarRonin,
           bannerUrl: ANIVORA_ASSETS.profileBannerEclipse,
-          bio: 'Exploring stories across ANIVORA.',
+          bio: primaryAdmin ? 'ANIVORA platform administrator.' : 'Exploring stories across ANIVORA.',
           role: 'USER',
           planTier: 'FREE',
           xp: 0,
@@ -567,17 +596,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (authEpochRef.current !== epoch) return;
-        if (isPrimaryAdminEmail) {
+        if (primaryAdmin) {
           await updateDoc(pubRef, {
             role: 'SUPER_ADMIN',
+            planTier: 'ULTIMATE',
             updatedAt: serverTimestamp(),
           });
         }
       } else {
         const existingData = pubSnap.data() as UserPublicDoc;
-        if (isPrimaryAdminEmail && existingData.role !== 'SUPER_ADMIN') {
+        if (
+          primaryAdmin &&
+          (existingData.role !== 'SUPER_ADMIN' || existingData.planTier !== 'ULTIMATE')
+        ) {
           await updateDoc(pubRef, {
             role: 'SUPER_ADMIN',
+            planTier: 'ULTIMATE',
             updatedAt: serverTimestamp(),
           });
         }
@@ -674,8 +708,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFirebaseUser(user);
       setAuthError(null);
 
+      const allowUnverifiedAdmin = Boolean(user && isPrimaryAdminEmail(user.email));
+
       // Always clear user-scoped state on logout OR direct account switch (User A -> User B)
-      if (!user || uidChanged || !user.emailVerified) {
+      if (!user || uidChanged || (!user.emailVerified && !allowUnverifiedAdmin)) {
         setUserPublic(null);
         setUserPrivate(null);
         setProfiles([]);
@@ -692,8 +728,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Hold off Firestore bootstrap and private listeners until email verification is complete
-      if (!user.emailVerified) {
+      // Hold off Firestore bootstrap until email verification is complete (primary admins exempt)
+      if (!user.emailVerified && !allowUnverifiedAdmin) {
         setAuthReady(true);
         return;
       }
@@ -713,9 +749,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [bootstrapVerifiedUser]);
 
-  // Real-time listeners strictly gated on authenticated & email-verified user
+  // Real-time listeners gated on authenticated & verified user (primary admins exempt)
   useEffect(() => {
-    if (!authReady || !firebaseUser || !firebaseUser.emailVerified) return;
+    if (
+      !authReady ||
+      !firebaseUser ||
+      (!firebaseUser.emailVerified && !isPrimaryAdminEmail(firebaseUser.email))
+    ) {
+      return;
+    }
     const uid = firebaseUser.uid;
     let active = true;
 
@@ -833,16 +875,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const kidsMode = Boolean(activeProfile?.isKids) || systemSettings.kidsFilterStrict;
 
   const isPrimaryAdmin = useMemo(() => {
-    return Boolean(
-      firebaseUser &&
-        firebaseUser.email === 'ryan2012emmanuel@gmail.com' &&
-        firebaseUser.emailVerified
-    );
-  }, [firebaseUser]);
+    if (masterSession && isPrimaryAdminEmail(masterSession.email)) return true;
+    return Boolean(firebaseUser && isPrimaryAdminEmail(firebaseUser.email));
+  }, [firebaseUser, masterSession]);
 
   const isAdmin = useMemo(() => {
-    if (!firebaseUser || !firebaseUser.emailVerified) return false;
     if (isPrimaryAdmin) return true;
+    if (!firebaseUser) return false;
+    if (!firebaseUser.emailVerified) return false;
     if (!userPublic || userPublic.uid !== firebaseUser.uid) return false;
     return (
       userPublic.role === 'ADMIN' ||
@@ -850,6 +890,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userPublic.role === 'MODERATOR'
     );
   }, [firebaseUser, isPrimaryAdmin, userPublic]);
+
+  // Synthetic profile for master-session admins (Firebase password auth disabled on AI Studio).
+  useEffect(() => {
+    if (!masterSession) return;
+    setUserPublic({
+      uid: masterSession.uid,
+      username: 'blaiserolys',
+      usernameLower: 'blaiserolys',
+      displayName: masterSession.displayName,
+      avatarUrl: ANIVORA_ASSETS.avatarRonin,
+      bannerUrl: ANIVORA_ASSETS.profileBannerEclipse,
+      bio: 'ANIVORA platform administrator.',
+      role: 'SUPER_ADMIN',
+      planTier: 'ULTIMATE',
+      accountStatus: 'ACTIVE',
+      xp: 99999,
+      level: 99,
+      quizzesCompleted: 0,
+    });
+    setProfiles([
+      {
+        id: 'primary',
+        uid: masterSession.uid,
+        name: masterSession.displayName,
+        avatarUrl: ANIVORA_ASSETS.avatarRonin,
+        isKids: false,
+        pinProtected: false,
+      },
+    ]);
+    setActiveProfileId('primary');
+    setAuthReady(true);
+  }, [masterSession]);
 
   const matchedUserPublic =
     firebaseUser && userPublic && userPublic.uid === firebaseUser.uid ? userPublic : null;
@@ -990,13 +1062,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: msg };
       }
 
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      if (!cred.user.emailVerified) {
-        setAuthModalMode('verify');
-        return { ok: true, needsVerification: true };
+      try {
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        if (!cred.user.emailVerified && !isPrimaryAdminEmail(cred.user.email)) {
+          setAuthModalMode('verify');
+          return { ok: true, needsVerification: true };
+        }
+        setAuthModalOpen(false);
+        return { ok: true, needsVerification: false };
+      } catch (firebaseError) {
+        const code = (firebaseError as { code?: string })?.code || '';
+        // AI Studio Firebase projects often disable Email/Password — fall back to master admin unlock.
+        if (
+          code === 'auth/operation-not-allowed' ||
+          code === 'auth/password-login-disabled' ||
+          cleanEmail.toLowerCase() === MASTER_ADMIN_EMAIL
+        ) {
+          const res = await fetch('/api/auth/master-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: cleanEmail, password }),
+          });
+          const json = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            token?: string;
+            user?: {
+              uid: string;
+              email: string;
+              displayName?: string;
+            };
+            error?: string;
+          } | null;
+          if (!res.ok || !json?.ok || !json.token || !json.user) {
+            const msg = json?.error || mapFirebaseAuthError(firebaseError, 'Unable to sign in right now.');
+            setAuthError(msg);
+            return { ok: false, error: msg };
+          }
+          const session: MasterSessionState = {
+            token: json.token,
+            uid: json.user.uid,
+            email: json.user.email,
+            displayName: json.user.displayName || 'Blaiserolys',
+            role: 'SUPER_ADMIN',
+            planTier: 'ULTIMATE',
+          };
+          try {
+            window.localStorage.setItem(MASTER_SESSION_KEY, JSON.stringify(session));
+          } catch {
+            // ignore
+          }
+          setMasterSession(session);
+          setAuthModalOpen(false);
+          return { ok: true, needsVerification: false };
+        }
+        const msg = mapFirebaseAuthError(firebaseError, 'Unable to sign in right now.');
+        setAuthError(msg);
+        return { ok: false, error: msg };
       }
-      setAuthModalOpen(false);
-      return { ok: true, needsVerification: false };
     } catch (error) {
       const msg = mapFirebaseAuthError(error, 'Unable to sign in right now.');
       setAuthError(msg);
@@ -1295,10 +1417,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = async () => {
     setAuthError(null);
+    try {
+      window.localStorage.removeItem(MASTER_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    setMasterSession(null);
+    setUserPublic(null);
+    setProfiles([]);
+    setEntitlement(null);
     await firebaseSignOut(auth);
   };
 
   const getIdToken = useCallback(async (forceRefresh = false): Promise<string | null> => {
+    if (masterSession?.token) return masterSession.token;
     const current = auth.currentUser;
     if (!current) return null;
     try {
@@ -1306,11 +1438,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return null;
     }
-  }, []);
+  }, [masterSession]);
 
   const refreshEntitlement = useCallback(async () => {
     const current = auth.currentUser;
-    if (!current || !current.emailVerified) {
+    if (!current || (!current.emailVerified && !isPrimaryAdminEmail(current.email))) {
       setEntitlement(null);
       return;
     }
@@ -1342,7 +1474,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [getIdToken, refreshEntitlement]);
 
   useEffect(() => {
-    if (!authReady || !firebaseUser || !firebaseUser.emailVerified) {
+    const adminBypass = Boolean(firebaseUser && isPrimaryAdminEmail(firebaseUser.email));
+    if (!authReady || !firebaseUser || (!firebaseUser.emailVerified && !adminBypass)) {
       setEntitlement(null);
       return;
     }
@@ -1373,17 +1506,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified, userPublic?.planTier, deviceId, getIdToken, refreshEntitlement]);
+  }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified, firebaseUser?.email, userPublic?.planTier, deviceId, getIdToken, refreshEntitlement]);
 
   const effectiveTier: PlanTier = useMemo(() => {
+    if (isPrimaryAdmin) return 'ULTIMATE';
     if (entitlement) return normalizePlanTier(entitlement.effectiveTier);
     return normalizePlanTier(userPublic?.planTier);
-  }, [entitlement, userPublic?.planTier]);
+  }, [isPrimaryAdmin, entitlement, userPublic?.planTier]);
 
   const activeLimits = useMemo(() => {
+    if (isPrimaryAdmin) return UNLIMITED_ADMIN_LIMITS;
     if (entitlement?.limits) return entitlement.limits;
     return getTierDefinition(effectiveTier, tierDefinitions).limits;
-  }, [entitlement, effectiveTier, tierDefinitions]);
+  }, [isPrimaryAdmin, entitlement, effectiveTier, tierDefinitions]);
 
   const openUpgradeModal = useCallback((ctx: UpgradePromptContextState) => {
     setUpgradePrompt(ctx);

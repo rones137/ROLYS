@@ -19,11 +19,12 @@ export function MediaCard({
   inLibrary = false,
   progressLabel,
 }: MediaCardProps) {
-  const { effectiveTier, contentAccessMap } = useAuth();
+  const { effectiveTier, contentAccessMap, isPrimaryAdmin, isAdmin } = useAuth();
   const [imgError, setImgError] = useState(false);
 
   const requiredTier = resolveContentAccessTier(media, contentAccessMap);
-  const locked = !canTierAccess(effectiveTier, requiredTier);
+  const locked =
+    !(isPrimaryAdmin || isAdmin) && !canTierAccess(effectiveTier, requiredTier);
 
   const metaParts: string[] = [];
   if (media.seasonYear) metaParts.push(String(media.seasonYear));

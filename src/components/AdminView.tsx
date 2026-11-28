@@ -212,7 +212,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
   }, []);
 
   const loadServerStatus = useCallback(async () => {
-    if (!authReady || !firebaseUser || !isAdmin) return;
+    if (!authReady || !isAdmin) return;
     const reqEpoch = ++statusEpochRef.current;
     setStatusLoading(true);
     setError(null);
@@ -284,13 +284,25 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
   }, [authReady, firebaseUser, isAdmin, isPrimaryAdmin, getIdToken]);
 
   useEffect(() => {
-    if (!authReady || !firebaseUser || !isAdmin) {
+    if (!authReady || !isAdmin) {
       resetAllAdminState();
       return;
     }
 
     let active = true;
     void loadServerStatus();
+
+    // Master email/password sessions authenticate via API tokens, not Firebase Auth,
+    // so Firestore client listeners are skipped; Control Centre still loads via /api/admin/*.
+    if (!firebaseUser) {
+      const timer = window.setInterval(() => {
+        if (active) void loadServerStatus();
+      }, 15000);
+      return () => {
+        active = false;
+        window.clearInterval(timer);
+      };
+    }
 
     const unsubUsers = onSnapshot(
       query(collection(db, 'users'), where('xp', '>=', 0), limit(250)),
@@ -497,7 +509,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
   }, [users]);
 
   const recordAudit = async (action: string, target: string) => {
-    if (!firebaseUser) return;
+    if (!firebaseUser) return; // Requires Firebase Auth for Firestore writes
     const logId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     try {
       await setDoc(doc(db, 'auditLogs', logId), {
@@ -512,7 +524,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
     }
   };
 
-  if (firebaseUser && !authReady) {
+  if (isAdmin && !authReady) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-3 max-w-xl mx-auto">
         <RefreshCw className="w-8 h-8 text-[#E21B3C] mx-auto animate-spin" />
@@ -526,7 +538,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
     );
   }
 
-  if (!firebaseUser || !isAdmin) {
+  if (!isAdmin) {
     return (
       <div className="bg-[#101018] border border-white/10 rounded-xl p-10 text-center space-y-4 max-w-xl mx-auto">
         <ShieldAlert className="w-9 h-9 text-[#E21B3C] mx-auto" />
@@ -534,9 +546,9 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
           ANIVORA Control Centre Restricted
         </h1>
         <p className="text-sm text-[#A1A1AA]">
-          {firebaseUser
-            ? `Signed in as ${firebaseUser.email || 'user'}. Server-verified Administrator or Moderator privileges are required to open this workspace.`
-            : 'Sign in with a verified Administrator Google account to open the ANIVORA Control Centre.'}
+          {firebaseUser || userPublic
+            ? `Signed in as ${firebaseUser?.email || userPublic?.username || 'user'}. Server-verified Administrator or Moderator privileges are required to open this workspace.`
+            : 'Sign in with the administrator email/password (or a verified admin Google account) to open the ANIVORA Control Centre.'}
         </p>
         <div className="pt-1 flex justify-center">
           <button
@@ -545,7 +557,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#B11226] hover:bg-[#E21B3C] text-xs font-medium text-[#F5F5F7] transition-colors whitespace-nowrap"
           >
             <LogIn className="w-4 h-4" />
-            {firebaseUser ? 'Switch Account' : 'Sign In as Administrator'}
+            {firebaseUser || userPublic ? 'Switch Account' : 'Sign In as Administrator'}
           </button>
         </div>
       </div>
@@ -742,7 +754,7 @@ export function AdminView({ onExitAdmin }: { onExitAdmin?: () => void }) {
             <div className="space-y-1">
               <p className="text-xs font-medium text-[#FF3655] flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5" />
-                ANIVORA CONTROL CENTRE · {firebaseUser.email}
+                ANIVORA CONTROL CENTRE · {firebaseUser?.email || userPublic?.username || 'admin'}
               </p>
               <h1 className="font-display text-xl md:text-2xl font-bold text-[#F5F5F7]">
                 {activeMeta.label}
