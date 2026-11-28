@@ -189,7 +189,14 @@ export function WatchPartyView({ seedMedia }: WatchPartyViewProps) {
 
   const handleCreateParty = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser || !userPublic) return;
+    if (!userPublic) return;
+    const hostUid = firebaseUser?.uid || userPublic.uid;
+    if (!firebaseUser) {
+      setPartyNotice(
+        'Owner unlock can join live parties. Hosting new Firestore rooms still needs a Firebase-linked session.'
+      );
+      return;
+    }
     if (!canHostParty) {
       openUpgradeModal({
         title: 'Watch Party Hosting Requires Premium',
@@ -203,7 +210,7 @@ export function WatchPartyView({ seedMedia }: WatchPartyViewProps) {
     }
     const partyId = `wp-${Date.now()}`;
     const docData = {
-      hostUid: firebaseUser.uid,
+      hostUid,
       hostName: userPublic.username,
       title: roomTitle.trim().slice(0, 115),
       mediaId: seedMedia?.id || 1,
