@@ -1,0 +1,17 @@
+# Built places
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Allow the one-click playable place
+!EggsAfterDark.rbxlx
+
+!EggsAfterDark-PLAY.zip
