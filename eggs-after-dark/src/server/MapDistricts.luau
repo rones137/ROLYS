@@ -1,0 +1,540 @@
+-- Emerald Gardens, Harbor, Crystal Caverns, Event Arena.
+
+local MapUtil = require(script.Parent.MapUtil)
+
+local MapDistricts = {}
+
+local WOOD = Color3.fromRGB(110, 75, 45)
+local GRASS = Color3.fromRGB(55, 140, 75)
+local SAND = Color3.fromRGB(230, 210, 150)
+local ROCK = Color3.fromRGB(90, 90, 100)
+local CYAN = Color3.fromRGB(80, 220, 255)
+local PURPLE = Color3.fromRGB(160, 90, 255)
+local GOLD = Color3.fromRGB(255, 200, 70)
+local ORANGE = Color3.fromRGB(255, 140, 50)
+
+function MapDistricts.BuildEmeraldGardens(world: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "EmeraldGardens"
+	folder.Parent = world
+
+	local cx, cz = -300, -220
+
+	MapUtil.Part({
+		Name = "GardenFloor",
+		Parent = folder,
+		Size = Vector3.new(180, 1.5, 180),
+		CFrame = CFrame.new(cx, 0.5, cz),
+		Color = GRASS,
+		Material = Enum.Material.Grass,
+		CanCollide = true,
+	})
+
+	-- Curved path
+	for i = 1, 20 do
+		local t = (i - 1) / 19
+		local a = t * math.pi * 1.2 - 0.4
+		local r = 20 + t * 50
+		MapUtil.Part({
+			Name = "Path",
+			Parent = folder,
+			Size = Vector3.new(8, 0.4, 10),
+			CFrame = CFrame.new(cx + math.cos(a) * r, 1.1, cz + math.sin(a) * r) * CFrame.Angles(0, -a, 0),
+			Color = WOOD,
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+	end
+
+	-- Trees of varying size (walkable gaps)
+	for i = 1, 40 do
+		local a = (i / 40) * math.pi * 2
+		local r = 30 + (i % 7) * 12
+		if i % 5 ~= 0 then
+			MapUtil.Tree(folder, CFrame.new(cx + math.cos(a) * r, 1, cz + math.sin(a) * r), 8 + (i % 6) * 2)
+		end
+	end
+
+	-- Bushes / flowers / rocks
+	for i = 1, 16 do
+		local a = (i / 16) * math.pi * 2 + 0.2
+		MapUtil.Part({
+			Name = "Bush",
+			Parent = folder,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(5, 4, 5),
+			CFrame = CFrame.new(cx + math.cos(a) * 55, 2.5, cz + math.sin(a) * 55),
+			Color = Color3.fromRGB(40, 120, 60),
+			Material = Enum.Material.Grass,
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "Rock",
+			Parent = folder,
+			Size = Vector3.new(4 + i % 3, 3, 4),
+			CFrame = CFrame.new(cx + math.cos(a + 0.5) * 70, 2, cz + math.sin(a + 0.5) * 70),
+			Color = ROCK,
+			Material = Enum.Material.Rock,
+			CanCollide = true,
+		})
+	end
+
+	-- Pond + bridge
+	MapUtil.Part({
+		Name = "Pond",
+		Parent = folder,
+		Size = Vector3.new(28, 1, 20),
+		CFrame = CFrame.new(cx + 20, 0.8, cz + 10),
+		Color = Color3.fromRGB(40, 130, 180),
+		Material = Enum.Material.Glass,
+		Transparency = 0.35,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "Bridge",
+		Parent = folder,
+		Size = Vector3.new(6, 0.6, 24),
+		CFrame = CFrame.new(cx + 20, 1.5, cz + 10),
+		Color = WOOD,
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	})
+
+	-- Picnic
+	MapUtil.Part({
+		Name = "PicnicTable",
+		Parent = folder,
+		Size = Vector3.new(8, 2, 4),
+		CFrame = CFrame.new(cx - 40, 2, cz + 30),
+		Color = WOOD,
+		CanCollide = true,
+	})
+
+	-- Giant tree + secret room
+	local giant = MapUtil.Part({
+		Name = "GiantTrunk",
+		Parent = folder,
+		Size = Vector3.new(16, 40, 16),
+		CFrame = CFrame.new(cx - 50, 21, cz - 40),
+		Color = Color3.fromRGB(90, 55, 30),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "GiantCanopy",
+		Parent = folder,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(40, 40, 40),
+		CFrame = CFrame.new(cx - 50, 48, cz - 40),
+		Color = Color3.fromRGB(40, 130, 70),
+		Material = Enum.Material.Grass,
+		CanCollide = false,
+	})
+	-- Hollow secret
+	MapUtil.Part({
+		Name = "SecretRoom",
+		Parent = folder,
+		Size = Vector3.new(10, 8, 10),
+		CFrame = CFrame.new(cx - 50, 5, cz - 40),
+		Color = Color3.fromRGB(60, 40, 25),
+		CanCollide = false,
+		Transparency = 0.5,
+	})
+	local secretEgg = MapUtil.EggShape(folder, CFrame.new(cx - 50, 4, cz - 40), 1.5, GOLD, Color3.fromRGB(255, 240, 180))
+	secretEgg.Name = "HiddenEgg_GiantTree"
+	MapUtil.Label(giant, "ANCIENT NEST TREE", Color3.fromRGB(180, 255, 180), 22, 36)
+
+	-- Small cave
+	MapUtil.Part({
+		Name = "CaveMouth",
+		Parent = folder,
+		Size = Vector3.new(12, 8, 10),
+		CFrame = CFrame.new(cx + 60, 4, cz - 50),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "CaveInterior",
+		Parent = folder,
+		Size = Vector3.new(16, 8, 20),
+		CFrame = CFrame.new(cx + 60, 4, cz - 65),
+		Color = Color3.fromRGB(50, 50, 55),
+		CanCollide = true,
+	})
+	MapUtil.EggShape(folder, CFrame.new(cx + 60, 3, cz - 70), 1.2, PURPLE).Name = "HiddenEgg_Cave"
+
+	-- Fireflies anchor
+	local ff = MapUtil.Part({
+		Name = "FireflyAnchor",
+		Parent = folder,
+		Size = Vector3.new(1, 1, 1),
+		CFrame = CFrame.new(cx, 6, cz),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	local att = Instance.new("Attachment")
+	att.Parent = ff
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "Fireflies"
+	pe.Enabled = false
+	pe.Rate = 12
+	pe.Lifetime = NumberRange.new(2, 4)
+	pe.Speed = NumberRange.new(0.4, 1.2)
+	pe.Size = NumberSequence.new(0.15, 0)
+	pe.Color = ColorSequence.new(GOLD)
+	pe.LightEmission = 1
+	pe.Parent = att
+
+	MapUtil.SignPost(folder, CFrame.new(cx + 80, 1, cz + 80), "EMERALD GARDENS", Color3.fromRGB(80, 220, 120))
+	return folder
+end
+
+function MapDistricts.BuildHarbor(world: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "Harbor"
+	folder.Parent = world
+
+	local cx, cz = 300, 230
+
+	MapUtil.Part({
+		Name = "Beach",
+		Parent = folder,
+		Size = Vector3.new(160, 1.2, 80),
+		CFrame = CFrame.new(cx, 0.4, cz),
+		Color = SAND,
+		Material = Enum.Material.Sand,
+		CanCollide = true,
+	})
+
+	-- Docks
+	for i = 1, 3 do
+		MapUtil.Part({
+			Name = "Dock",
+			Parent = folder,
+			Size = Vector3.new(12, 1.2, 50),
+			CFrame = CFrame.new(cx - 40 + i * 30, 1.2, cz + 50),
+			Color = WOOD,
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+		-- Boat
+		MapUtil.Part({
+			Name = "Boat",
+			Parent = folder,
+			Size = Vector3.new(8, 3, 16),
+			CFrame = CFrame.new(cx - 40 + i * 30, 1.5, cz + 80),
+			Color = Color3.fromRGB(140, 80, 50),
+			CanCollide = false,
+		})
+	end
+
+	-- Lighthouse
+	local lh = MapUtil.Part({
+		Name = "Lighthouse",
+		Parent = folder,
+		Size = Vector3.new(12, 50, 12),
+		CFrame = CFrame.new(cx + 50, 26, cz + 20),
+		Color = Color3.fromRGB(230, 230, 240),
+		Material = Enum.Material.Concrete,
+		CanCollide = true,
+	})
+	local lamp = MapUtil.Part({
+		Name = "LighthouseLamp",
+		Parent = folder,
+		Size = Vector3.new(10, 6, 10),
+		CFrame = CFrame.new(cx + 50, 54, cz + 20),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	lamp:SetAttribute("NightLight", true)
+	MapUtil.Light(lamp, GOLD, 4, 60)
+	MapUtil.Label(lh, "LIGHTHOUSE", GOLD, 28, 40)
+
+	-- Hidden vault under lighthouse
+	MapUtil.Part({
+		Name = "LighthouseVault",
+		Parent = folder,
+		Size = Vector3.new(8, 6, 8),
+		CFrame = CFrame.new(cx + 50, -2, cz + 20),
+		Color = Color3.fromRGB(40, 40, 50),
+		CanCollide = true,
+	})
+	MapUtil.EggShape(folder, CFrame.new(cx + 50, -1, cz + 20), 1.4, CYAN).Name = "HiddenEgg_Lighthouse"
+
+	-- Crates / barrels / fishing platform
+	for i = 1, 8 do
+		MapUtil.Part({
+			Name = "Crate",
+			Parent = folder,
+			Size = Vector3.new(3, 3, 3),
+			CFrame = CFrame.new(cx - 20 + i * 5, 2.2, cz + 10),
+			Color = WOOD,
+			CanCollide = true,
+		})
+	end
+	for i = 1, 5 do
+		MapUtil.Part({
+			Name = "Barrel",
+			Parent = folder,
+			Size = Vector3.new(2.5, 3.5, 2.5),
+			CFrame = CFrame.new(cx + 10 + i * 4, 2.5, cz + 25),
+			Color = Color3.fromRGB(100, 60, 40),
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "FishingPlatform",
+		Parent = folder,
+		Size = Vector3.new(20, 1, 20),
+		CFrame = CFrame.new(cx - 50, 1.5, cz + 70),
+		Color = WOOD,
+		CanCollide = true,
+	})
+
+	-- Coastal hut
+	MapUtil.Part({
+		Name = "HarborHut",
+		Parent = folder,
+		Size = Vector3.new(18, 10, 14),
+		CFrame = CFrame.new(cx - 40, 6, cz),
+		Color = Color3.fromRGB(160, 120, 80),
+		CanCollide = true,
+	})
+
+	-- Path toward city
+	MapUtil.Part({
+		Name = "HarborRoad",
+		Parent = folder,
+		Size = Vector3.new(14, 0.5, 120),
+		CFrame = CFrame.new(cx - 80, 0.9, cz - 40) * CFrame.Angles(0, math.rad(40), 0),
+		Color = Color3.fromRGB(70, 70, 80),
+		Material = Enum.Material.Asphalt,
+		CanCollide = true,
+	})
+
+	MapUtil.SignPost(folder, CFrame.new(cx - 70, 1, cz - 40), "HARBOR DISTRICT", CYAN)
+	return folder
+end
+
+function MapDistricts.BuildCrystalCaverns(world: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "CrystalCaverns"
+	folder.Parent = world
+
+	local cx, cz = 270, -250
+
+	-- Entrance
+	MapUtil.Part({
+		Name = "CaveEntrance",
+		Parent = folder,
+		Size = Vector3.new(20, 14, 16),
+		CFrame = CFrame.new(cx, 7, cz),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "EntranceGlow",
+		Parent = folder,
+		Size = Vector3.new(12, 10, 2),
+		CFrame = CFrame.new(cx, 6, cz + 8),
+		Color = PURPLE,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.4,
+	})
+	MapUtil.Label(folder:FindFirstChild("EntranceGlow") :: BasePart, "CRYSTAL CAVERNS", PURPLE, 8, 40)
+
+	-- Chambers connected linearly (not a confusing maze)
+	local chambers = {
+		{ 0, -20 },
+		{ 15, -45 },
+		{ -10, -70 },
+		{ 20, -95 },
+	}
+	for i, ch in chambers do
+		MapUtil.Part({
+			Name = "Chamber" .. i,
+			Parent = folder,
+			Size = Vector3.new(28, 12, 24),
+			CFrame = CFrame.new(cx + ch[1], 0, cz + ch[2]),
+			Color = Color3.fromRGB(45, 40, 70),
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+		})
+		-- Floor walkable
+		MapUtil.Part({
+			Name = "ChamberFloor" .. i,
+			Parent = folder,
+			Size = Vector3.new(24, 1, 20),
+			CFrame = CFrame.new(cx + ch[1], -5, cz + ch[2]),
+			Color = Color3.fromRGB(60, 55, 80),
+			CanCollide = true,
+		})
+		-- Crystals
+		for c = 1, 4 do
+			local crystal = MapUtil.Part({
+				Name = "Crystal",
+				Parent = folder,
+				Size = Vector3.new(2, 6 + c, 2),
+				CFrame = CFrame.new(cx + ch[1] + (c - 2.5) * 5, -1, cz + ch[2] + 6)
+					* CFrame.Angles(0, 0, math.rad(15)),
+				Color = if c % 2 == 0 then PURPLE else CYAN,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+			MapUtil.Light(crystal, crystal.Color, 1.2, 14)
+		end
+	end
+
+	-- Underground lake
+	MapUtil.Part({
+		Name = "CrystalLake",
+		Parent = folder,
+		Size = Vector3.new(30, 1, 24),
+		CFrame = CFrame.new(cx + 20, -4.5, cz - 95),
+		Color = CYAN,
+		Material = Enum.Material.Glass,
+		Transparency = 0.35,
+		CanCollide = false,
+	})
+	MapUtil.Light(folder:FindFirstChild("CrystalLake") :: BasePart, CYAN, 2, 30)
+
+	-- Dead end
+	MapUtil.Part({
+		Name = "DeadEnd",
+		Parent = folder,
+		Size = Vector3.new(12, 10, 12),
+		CFrame = CFrame.new(cx - 30, 0, cz - 50),
+		Color = Color3.fromRGB(35, 30, 45),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "Treasure",
+		Parent = folder,
+		Size = Vector3.new(3, 2, 3),
+		CFrame = CFrame.new(cx + 20, -3, cz - 100),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.EggShape(folder, CFrame.new(cx + 20, -2, cz - 100), 1.3, PURPLE).Name = "HiddenEgg_Cavern"
+
+	MapUtil.SignPost(folder, CFrame.new(cx - 30, 1, cz + 30), "CRYSTAL CAVERNS", PURPLE)
+	return folder
+end
+
+function MapDistricts.BuildEventArena(world: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "EventArena"
+	folder.Parent = world
+
+	local cx, cz = -225, 220
+
+	-- Arena floor
+	local segs = 24
+	for i = 1, segs do
+		local a0 = ((i - 1) / segs) * math.pi * 2
+		local a1 = (i / segs) * math.pi * 2
+		local mid = (a0 + a1) / 2
+		local r = 30
+		local chord = 2 * r * math.sin((a1 - a0) / 2) + 2
+		MapUtil.Part({
+			Name = "ArenaFloor",
+			Parent = folder,
+			Size = Vector3.new(chord, 1.2, 60),
+			CFrame = CFrame.new(cx + math.cos(mid) * r, 0.6, cz + math.sin(mid) * r) * CFrame.Angles(0, -mid, 0),
+			Color = Color3.fromRGB(50, 40, 55),
+			Material = Enum.Material.Basalt,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "CenterPlatform",
+		Parent = folder,
+		Size = Vector3.new(24, 1.5, 24),
+		CFrame = CFrame.new(cx, 1.2, cz),
+		Color = Color3.fromRGB(70, 50, 40),
+		Material = Enum.Material.Marble,
+		CanCollide = true,
+	})
+
+	-- Seating rings
+	for ring = 1, 3 do
+		local rad = 55 + ring * 8
+		for i = 1, 20 do
+			local a = (i / 20) * math.pi * 2
+			MapUtil.Part({
+				Name = "Seat",
+				Parent = folder,
+				Size = Vector3.new(8, 2 + ring, 4),
+				CFrame = CFrame.new(cx + math.cos(a) * rad, 1 + ring, cz + math.sin(a) * rad)
+					* CFrame.Angles(0, -a, 0),
+				Color = Color3.fromRGB(60, 40, 80),
+				CanCollide = true,
+			})
+		end
+	end
+
+	-- Gates
+	for i = 1, 4 do
+		local a = (i - 1) * math.pi / 2
+		MapUtil.Part({
+			Name = "Gate",
+			Parent = folder,
+			Size = Vector3.new(14, 10, 2),
+			CFrame = CFrame.new(cx + math.cos(a) * 58, 5, cz + math.sin(a) * 58) * CFrame.Angles(0, -a, 0),
+			Color = ORANGE,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.3,
+		})
+	end
+
+	-- Scoreboard
+	local board = MapUtil.Part({
+		Name = "Scoreboard",
+		Parent = folder,
+		Size = Vector3.new(24, 10, 1.5),
+		CFrame = CFrame.new(cx, 18, cz - 70),
+		Color = Color3.fromRGB(30, 25, 45),
+		CanCollide = true,
+	})
+	MapUtil.Label(board, "EVENT ARENA", ORANGE, 6, 48)
+
+	-- Flags
+	for i = 1, 8 do
+		local a = (i / 8) * math.pi * 2
+		MapUtil.Part({
+			Name = "FlagPole",
+			Parent = folder,
+			Size = Vector3.new(0.5, 14, 0.5),
+			CFrame = CFrame.new(cx + math.cos(a) * 50, 8, cz + math.sin(a) * 50),
+			Color = Color3.fromRGB(80, 80, 90),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "Flag",
+			Parent = folder,
+			Size = Vector3.new(5, 3, 0.3),
+			CFrame = CFrame.new(cx + math.cos(a) * 50 + 2.5, 13, cz + math.sin(a) * 50),
+			Color = if i % 2 == 0 then ORANGE else PURPLE,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+
+	MapUtil.SignPost(folder, CFrame.new(cx + 70, 1, cz), "EVENT ARENA", ORANGE)
+	return folder
+end
+
+function MapDistricts.BuildAll(world: Folder)
+	MapDistricts.BuildEmeraldGardens(world)
+	MapDistricts.BuildHarbor(world)
+	MapDistricts.BuildCrystalCaverns(world)
+	MapDistricts.BuildEventArena(world)
+end
+
+return MapDistricts

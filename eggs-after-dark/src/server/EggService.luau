@@ -28,11 +28,11 @@ local function eggSlotsCFrames(plot: Folder, maxSlots: number): { CFrame }
 	end
 	local origin = pad.CFrame
 	local slots = {}
-	local cols = 3
+	local cols = 4
 	for i = 0, maxSlots - 1 do
 		local row = math.floor(i / cols)
 		local col = i % cols
-		local offset = Vector3.new((col - 1) * 4.2, 2.6, (row - 0.4) * 4.2)
+		local offset = Vector3.new((col - 1.5) * 5, 2.6, (row - 1) * 5)
 		table.insert(slots, origin * CFrame.new(offset))
 	end
 	return slots

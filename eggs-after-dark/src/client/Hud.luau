@@ -304,6 +304,40 @@ function Hud.Start()
 	makeNavButton(nav, "Quests", 4, "Quests")
 	makeNavButton(nav, "More", 5, "More")
 
+	-- Giant unmissable SHOP button (right side)
+	local shopBtn = Instance.new("TextButton")
+	shopBtn.Name = "GiantShopButton"
+	shopBtn.AnchorPoint = Vector2.new(1, 0.5)
+	shopBtn.Position = UDim2.new(1, -16, 0.45, 0)
+	shopBtn.Size = UDim2.new(0, 140, 0, 140)
+	shopBtn.BackgroundColor3 = Color3.fromRGB(20, 140, 180)
+	shopBtn.Font = Enum.Font.GothamBlack
+	shopBtn.TextScaled = true
+	shopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	shopBtn.Text = "SHOP\nBUY EGGS"
+	shopBtn.ZIndex = 50
+	shopBtn.Parent = gui
+	Instance.new("UICorner", shopBtn).CornerRadius = UDim.new(0, 20)
+	local shopStroke = Instance.new("UIStroke")
+	shopStroke.Color = Color3.fromRGB(120, 240, 255)
+	shopStroke.Thickness = 4
+	shopStroke.Parent = shopBtn
+	task.spawn(function()
+		while shopBtn.Parent do
+			TweenService:Create(shopBtn, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				Size = UDim2.new(0, 150, 0, 150),
+			}):Play()
+			task.wait(0.7)
+			TweenService:Create(shopBtn, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				Size = UDim2.new(0, 140, 0, 140),
+			}):Play()
+			task.wait(0.7)
+		end
+	end)
+	shopBtn.MouseButton1Click:Connect(function()
+		Hud.TogglePanel("Shop")
+	end)
+
 	-- Lockdown quick button
 	local lockBtn = Instance.new("TextButton")
 	lockBtn.AnchorPoint = Vector2.new(1, 1)

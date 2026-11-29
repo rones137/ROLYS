@@ -13,22 +13,27 @@ function InteractController.Start(hud)
 			hud.CloseAllPanels()
 			hud.TogglePanel(panelName)
 			if panelName == "Shop" then
-				hud.Toast("Tap an egg to buy — you have starting cash", "success")
+				hud.Toast("Tap an egg rarity to buy — starting cash is ready", "success")
+			elseif panelName == "Upgrades" then
+				hud.Toast("Upgrade your nest defenses & capacity", "info")
 			end
 		elseif panelName == "BlackMarket" then
+			hud.CloseAllPanels()
 			hud.TogglePanel("Shop")
-			hud.Toast("Black Market shares the egg catalog for now — night bonus mutations!", "info")
+			hud.Toast("Black Market open — night mutations are hotter!", "info")
 		elseif panelName == "Collection" then
+			hud.CloseAllPanels()
 			hud.TogglePanel("Bag")
 		elseif panelName == "Rebirth" then
+			hud.CloseAllPanels()
 			hud.TogglePanel("More")
-			hud.Toast("Open MORE → Confirm Rebirth when ready", "info")
+			hud.Toast("MORE → Confirm Rebirth when ready", "info")
 		end
 	end)
 
 	Remotes.Event("GuidePulse").OnClientEvent:Connect(function()
-		hud.Toast("Tap SHOP at the bottom → buy a Common Egg", "success")
-		task.delay(0.4, function()
+		hud.Toast("Tap the big SHOP button on the right → buy a Common Egg!", "success")
+		task.delay(0.35, function()
 			hud.CloseAllPanels()
 			hud.TogglePanel("Shop")
 		end)

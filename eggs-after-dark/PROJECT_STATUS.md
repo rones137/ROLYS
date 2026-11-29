@@ -1,74 +1,51 @@
 # Eggs After Dark — Project Status
 
-## Architecture assessment
-Rojo Shared/Server/Client preserved. CombatLight removed. Persistence via DataService (DataStore + Studio memory fallback). Server validates money, steal, hatch, upgrades, rebirth, quests, daily.
+## Architecture
+Rojo Shared/Server/Client. Persistence via DataService. Server validates economy, steal, hatch, upgrades, rebirth, quests.
 
-## Completed
-### Phase 1 — Foundation
-- DataService autosave / load merge / never wipe cloud on failed load
-- PlayerService cash/XP/level/achievements/titles
-- Egg slot tracking (free slot index)
-- Death while carrying returns egg
-- Sell/buy distance checks
-- Economy caps + day-only growth
+## Egg City — The Neon Nest (v2.0.0)
+Runtime server map via modular builders under `src/server/`:
+- `MapUtil` — construction helpers
+- `MapIsland` — island, ocean, cliffs, ring roads
+- `MapPlaza` — 150-stud plaza, floating egg fountain, boards
+- `MapBuildings` — Egg Emporium, Mutation Lab, Collection Museum, Night Market + pads
+- `MapPlots` — 8 plots at exact coords with houses, pedestals, incubators
+- `MapDistricts` — Emerald Gardens, Harbor, Crystal Caverns, Event Arena
+- `MapExtras` — Sky Nest (+ launch pad), Sewers (3 entrances), secrets
+- `WorldBuilder` — orchestrates once; root `Workspace.EggsAfterDarkWorld`
 
-### Phase 2 — World
-- Night Market: plaza, statue, arches, shop, black market, museum, rebirth shrine, event arena
-- 8 detailed nests with fences, signs, spawns, security mounts
-- Future lighting + bloom + atmosphere + fireflies
+### Coordinates
+| Location | Position |
+|---|---|
+| Plaza | 0, 0, 0 |
+| Egg Emporium | 0, 0, -115 |
+| Mutation Lab | 115, 0, 0 |
+| Museum | -115, 0, 0 |
+| Night Market | 0, 0, 115 |
+| Plots 1–8 | ring ~235 (see MapPlots) |
+| Forest | -300, -220 |
+| Harbor | 300, 230 |
+| Caverns | 270, -250 |
+| Sky Nest | 0, 70, -330 |
+| Arena | -225, 220 |
 
-### Phase 3 — Core
-- EggModelFactory (shaped eggs, patterns, mutations)
-- Mutations catalog (Normal→Prismatic)
-- 30+ Creatures catalog
-- HatchService with FX + discoveries + announcements
-- Passive income from eggs + creatures
+### Systems connected
+- PlotService → `Plots` / NestPad / PlotSpawn / OwnerSign
+- EggService → NestPad slot grid (4×3, 12 base slots)
+- ShopPad / prompts → OpenPanel Shop
+- MuseumPad → Collection, BlackMarketPad → night shop, Lab/Upgrade → Upgrades
+- CycleService → ApplyPhaseLighting (neon, fireflies, BM open)
+- EventService → GoldenEggSpot plaza
+- HUD giant SHOP button + bottom nav (no distance gate on buy/sell)
 
-### Phase 4 — Night
-- Steal/carry/deposit/streaks
-- Frying Pan combat (replaces proximity bust)
-- Visible steal beacon
-- Defenses: Wooden Lock, Laser Grid, Guard Chicken, Capacity, Income
-- Lockdown button
-- Night events (Blood Moon, Fog, Golden Hour, Egg Rain, etc.)
+## How to view
+1. Rojo serve `eggs-after-dark` + Studio plugin Connect → **Play** (map generates on server start)
+2. Or open latest `EggsAfterDark.rbxlx` / `PLAY.zip` and Play
+3. Edit mode shows empty baseplate — map is runtime-generated
 
-### Phase 5 — Progression
-- Collection index + milestones
-- Daily/weekly quests
-- Daily login streak
-- Rebirth (Go Underground)
-- Achievements
-
-### Phase 6 — Social
-- Announcements / titles
-- OrderedDataStore leaderboards (Cash, Stolen, Level, Rebirths, Discoveries)
-
-### Phase 7 — Polish
-- Mobile nav HUD (toggle panels, not permanent shop)
-- Hatch/phase/combat FX
-- SoundController hooks (no invented asset IDs)
-- Tutorial steps + skip
-
-### Phase 8 — Future stubs
-- MonetizationConfig disabled
-- docs/FUTURE_TRADING.md
-- docs/BRANDING.md
-
-## Bugs fixed
-- Slot overlap after steal
-- Egg wipe on leave without save
-- Death re-attach stolen egg
-- Friend proximity bust
-- HUD sell from anywhere
-- Permanent mobile shop blocker
-
-## Testing
-- `rojo build` / sourcemap on agent
-- Studio Play / 2-player heists: **owner must verify locally**
-- DataStore in Studio needs Enable Studio Access to API Services
-
-## Launch
-1. Sync/pull branch `cursor/eggs-after-dark-neon-heist-d728`
-2. `cd eggs-after-dark && rokit install && rojo serve`
-3. Studio Rojo Connect → Play  
-   Or open rebuilt `EggsAfterDark.rbxlx`
+## Incomplete / next
+- Dedicated Black Market inventory (shares shop catalog)
+- Plot tier visual upgrades driven by upgrade levels
+- Sound asset IDs still empty
+- Trading / monetization stubs
+- Full Studio visual QA pass on target device

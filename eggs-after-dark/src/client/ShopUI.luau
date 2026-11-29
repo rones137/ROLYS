@@ -11,25 +11,27 @@ function ShopUI.Start(hud)
 	panel.Name = "ShopPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.52)
-	panel.Size = UDim2.new(0, 320, 0, 420)
+	panel.Size = UDim2.new(0, 360, 0, 480)
 	panel.BackgroundColor3 = Color3.fromRGB(14, 12, 30)
 	panel.BorderSizePixel = 0
 	panel.Visible = false
+	panel.ZIndex = 60
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(40, 200, 255)
+	stroke.Thickness = 3
 	stroke.Parent = panel
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -20, 0, 36)
+	title.Size = UDim2.new(1, -20, 0, 40)
 	title.Position = UDim2.new(0, 10, 0, 8)
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(120, 220, 255)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = "EGG SHOP"
+	title.Text = "EGG EMPORIUM — BUY"
 	title.Parent = panel
 
 	local close = Instance.new("TextButton")

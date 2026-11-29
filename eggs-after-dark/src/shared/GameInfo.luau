@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "1.1.0",
+	Version = "2.0.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -13,14 +13,14 @@ local GameInfo = {
 
 	-- Economy
 	StartingCash = 150,
-	MaxEggsPerPlot = 6,
+	MaxEggsPerPlot = 12,
 	EggGrowInterval = 1,
 	GrowOnlyDuringDay = true,
 	MaxGrowMultiplier = 2.5, -- cap: BaseValue * this (mutation applied after)
 	PassiveIncomeInterval = 2,
-	SellPadMaxDistance = 18,
-	ShopPadMaxDistance = 22,
-	NestDepositDistance = 10,
+	SellPadMaxDistance = 9999, -- HUD sell always allowed
+	ShopPadMaxDistance = 9999, -- HUD shop always allowed
+	NestDepositDistance = 14,
 
 	-- Steal / combat
 	StealHoldSeconds = 1.2,
@@ -31,9 +31,9 @@ local GameInfo = {
 	FryingPanRange = 8,
 	EscapeStreakBonusCash = 25,
 
-	-- Plots
+	-- Plots (positions defined in MapPlots — ring ~235 from plaza)
 	PlotCount = 8,
-	PlotRadius = 52,
+	PlotRadius = 235,
 
 	-- Data
 	AutosaveSeconds = 60,

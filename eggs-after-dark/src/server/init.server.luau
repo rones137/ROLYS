@@ -190,7 +190,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "Rebirth")
 	elseif prompt.Name == "OpenBlackMarketPrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
+	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
 	end
 end)
 
-print(string.format("[%s] server online — v%s (Night Market)", GameInfo.Name, GameInfo.Version))
+print(string.format("[%s] server online — v%s (Egg City — The Neon Nest)", GameInfo.Name, GameInfo.Version))
