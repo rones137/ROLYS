@@ -368,7 +368,7 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.Label(locked, "LOCKED — REBIRTH TO UNLOCK", GameInfo.Theme.Magenta, 5, 32)
 	MapUtil.EggShape(emporium, empCF * CFrame.new(-22, 5, -8), 1.4, GameInfo.Theme.Magenta)
 
-	-- Delivery arm (animated on purchase)
+	-- Delivery arm (animated on purchase) — store home as Vector3 attrs (CFrame attrs unsupported)
 	local arm = MapUtil.Part({
 		Name = "DeliveryArm",
 		Parent = emporium,
@@ -378,7 +378,28 @@ function MapBuildings.Build(world: Folder)
 		Material = Enum.Material.Metal,
 		CanCollide = false,
 	})
-	arm:SetAttribute("HomeCF", arm.CFrame)
+	arm:SetAttribute("HomePos", arm.Position)
+	arm:SetAttribute("HomeLook", arm.CFrame.LookVector)
+
+	-- Continuous conveyor belt motion (cosmetic eggs slide)
+	task.spawn(function()
+		local t = 0
+		while emporium.Parent do
+			t += 0.05
+			for _, child in emporium:GetChildren() do
+				if child.Name == "EggShape" or (child:IsA("Model") and child.Name == "EggShape") then
+					-- skip; animated purchase eggs are temporary
+				end
+			end
+			-- pulse conveyor segments
+			for _, child in emporium:GetChildren() do
+				if child.Name == "Conveyor" and child:IsA("BasePart") then
+					child.Color = Color3.fromRGB(60, 60, 70):Lerp(Color3.fromRGB(80, 100, 120), (math.sin(t * 3 + child.Position.X) + 1) / 2)
+				end
+			end
+			task.wait(0.08)
+		end
+	end)
 
 	-- Flash lights for purchase
 	for i = 1, 4 do

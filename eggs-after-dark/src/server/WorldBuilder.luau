@@ -111,6 +111,57 @@ function WorldBuilder.Build()
 	local interactiveFolder = world:FindFirstChild("InteractiveObjects")
 	MapBlackMarket.Build(world, interactiveFolder)
 
+	-- Southern Gate landmark (spawn approach)
+	local decorations = world:FindFirstChild("Decorations") or world
+	local gateFolder = Instance.new("Folder")
+	gateFolder.Name = "SouthernGate"
+	gateFolder.Parent = world
+	local MapUtil = require(script.Parent.MapUtil)
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "GateTower",
+			Parent = gateFolder,
+			Size = Vector3.new(8, 28, 8),
+			CFrame = CFrame.new(side * 22, 15, 175),
+			Color = Color3.fromRGB(50, 55, 80),
+			Material = Enum.Material.Brick,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "GateArch",
+		Parent = gateFolder,
+		Size = Vector3.new(48, 4, 6),
+		CFrame = CFrame.new(0, 26, 175),
+		Color = Color3.fromRGB(80, 220, 255),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(gateFolder:FindFirstChild("GateArch") :: BasePart, "SOUTHERN GATE — WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 4, 44)
+	MapUtil.Part({
+		Name = "GateRoad",
+		Parent = gateFolder,
+		Size = Vector3.new(24, 0.6, 40),
+		CFrame = CFrame.new(0, 0.9, 155),
+		Color = Color3.fromRGB(55, 55, 65),
+		Material = Enum.Material.Asphalt,
+		CanCollide = true,
+	})
+
+	-- Plaza announcement board (event text)
+	local plaza = world:FindFirstChild("CentralPlaza")
+	if plaza then
+		local announce = MapUtil.Part({
+			Name = "AnnouncementBoard",
+			Parent = plaza,
+			Size = Vector3.new(22, 9, 1),
+			CFrame = CFrame.new(50, 8, 50),
+			Color = Color3.fromRGB(25, 30, 50),
+			CanCollide = true,
+		})
+		MapUtil.Label(announce, "CITY BULLETIN — Explore. Collect. Survive the night.", Color3.fromRGB(120, 220, 255), 5, 40)
+	end
+
 	print("[EggsAfterDark] Phase 6: Lighting...")
 	setupLighting()
 

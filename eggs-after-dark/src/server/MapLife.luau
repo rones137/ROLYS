@@ -394,12 +394,26 @@ function MapLife.ApplyNight(world: Folder, isNight: boolean)
 		end
 	end
 
-	-- Forest darker
+	-- Forest darker + glowing leaves
 	local gardens = world:FindFirstChild("EmeraldGardens")
 	if gardens then
 		for _, p in gardens:GetDescendants() do
 			if p:IsA("PointLight") then
 				p.Brightness = if isNight then 0.3 else 1.2
+			end
+			if p:IsA("BasePart") and p.Name == "Canopy" then
+				if isNight then
+					p.Material = Enum.Material.Neon
+					p.Color = Color3.fromRGB(40, 100, 70)
+					p.Transparency = 0.25
+				else
+					p.Material = Enum.Material.Grass
+					p.Color = Color3.fromRGB(50, 150, 80)
+					p.Transparency = 0
+				end
+			end
+			if p:IsA("BasePart") and p.Name == "HideBush" then
+				p.Transparency = if isNight then 0.35 else 0.15
 			end
 		end
 	end

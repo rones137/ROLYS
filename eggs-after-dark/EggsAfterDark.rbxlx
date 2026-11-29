@@ -546,7 +546,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.2.0",
+	Version = "2.2.1",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -2902,16 +2902,18 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 		end
 	end
 
-	-- Arm reach
+	-- Arm reach (home stored as Position + LookVector attributes)
 	local arm = emporium:FindFirstChild("DeliveryArm")
 	if arm and arm:IsA("BasePart") then
-		local home = arm:GetAttribute("HomeCF")
+		local homePos = arm:GetAttribute("HomePos")
+		local homeLook = arm:GetAttribute("HomeLook")
+		local homeCF = if typeof(homePos) == "Vector3"
+			then CFrame.lookAt(homePos, homePos + (if typeof(homeLook) == "Vector3" then homeLook else Vector3.new(0, 0, -1)))
+			else arm.CFrame
 		TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = mid * CFrame.new(0, 2, 0) }):Play()
 		task.delay(0.9, function()
-			if arm.Parent and typeof(home) == "CFrame" then
-				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = home }):Play()
-			elseif arm.Parent then
-				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = CFrame.new(-10, 6, -107) }):Play()
+			if arm.Parent then
+				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = homeCF }):Play()
 			end
 		end)
 	end
@@ -2932,6 +2934,10 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "purchase",
 		text = player.DisplayName .. " bought a " .. rarityId .. " egg at the Emporium!",
+	})
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = "Emporium delivered your " .. rarityId .. " to your nest!",
 	})
 end
 
@@ -3267,7 +3273,7 @@ local function startDragonDanger()
 					if (hrp.Position - Vector3.new(0, 80, -330)).Magnitude < 55 then
 						hum.WalkSpeed = 9
 						if math.random() < 0.12 then
-							hum:TakeDamage(8)
+							hum.Health = math.max(1, hum.Health - 8)
 							Remotes.Event("Notify"):FireClient(player, {
 								kind = "error",
 								text = "The dragon stirs — get out or claim the egg!",
@@ -3299,6 +3305,19 @@ function EventService.StartNightEvent()
 		kind = "event",
 		text = activeEvent.DisplayName .. " — " .. activeEvent.Description,
 	})
+	-- Update physical plaza bulletin
+	do
+		local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+		local board = world and world:FindFirstChild("AnnouncementBoard", true)
+		if board and board:IsA("BasePart") then
+			local bb = board:FindFirstChild("Label")
+			local label = bb and bb:FindFirstChildOfClass("TextLabel")
+			if label then
+				label.Text = "EVENT: " .. activeEvent.DisplayName .. " — " .. activeEvent.Description
+				label.TextColor3 = activeEvent.Tint or Color3.fromRGB(255, 200, 120)
+			end
+		end
+	end
 	if WorldBuilder and activeEvent.Tint then
 		WorldBuilder.ApplyEventTint(activeEvent.Tint, activeEvent.FogDensity)
 		if activeEvent.Beam and WorldBuilder.ApplyEventBeam then
@@ -4483,7 +4502,7 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.Label(locked, "LOCKED — REBIRTH TO UNLOCK", GameInfo.Theme.Magenta, 5, 32)
 	MapUtil.EggShape(emporium, empCF * CFrame.new(-22, 5, -8), 1.4, GameInfo.Theme.Magenta)
 
-	-- Delivery arm (animated on purchase)
+	-- Delivery arm (animated on purchase) — store home as Vector3 attrs (CFrame attrs unsupported)
 	local arm = MapUtil.Part({
 		Name = "DeliveryArm",
 		Parent = emporium,
@@ -4493,7 +4512,28 @@ function MapBuildings.Build(world: Folder)
 		Material = Enum.Material.Metal,
 		CanCollide = false,
 	})
-	arm:SetAttribute("HomeCF", arm.CFrame)
+	arm:SetAttribute("HomePos", arm.Position)
+	arm:SetAttribute("HomeLook", arm.CFrame.LookVector)
+
+	-- Continuous conveyor belt motion (cosmetic eggs slide)
+	task.spawn(function()
+		local t = 0
+		while emporium.Parent do
+			t += 0.05
+			for _, child in emporium:GetChildren() do
+				if child.Name == "EggShape" or (child:IsA("Model") and child.Name == "EggShape") then
+					-- skip; animated purchase eggs are temporary
+				end
+			end
+			-- pulse conveyor segments
+			for _, child in emporium:GetChildren() do
+				if child.Name == "Conveyor" and child:IsA("BasePart") then
+					child.Color = Color3.fromRGB(60, 60, 70):Lerp(Color3.fromRGB(80, 100, 120), (math.sin(t * 3 + child.Position.X) + 1) / 2)
+				end
+			end
+			task.wait(0.08)
+		end
+	end)
 
 	-- Flash lights for purchase
 	for i = 1, 4 do
@@ -4947,19 +4987,21 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		end
 	end
 
-	-- Bushes / flowers / rocks
+	-- Hide bushes + rocks + elevation mounds
 	for i = 1, 16 do
 		local a = (i / 16) * math.pi * 2 + 0.2
-		MapUtil.Part({
-			Name = "Bush",
+		local bush = MapUtil.Part({
+			Name = "HideBush",
 			Parent = folder,
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(5, 4, 5),
-			CFrame = CFrame.new(cx + math.cos(a) * 55, 2.5, cz + math.sin(a) * 55),
+			Size = Vector3.new(7, 5, 7),
+			CFrame = CFrame.new(cx + math.cos(a) * 55, 2.8, cz + math.sin(a) * 55),
 			Color = Color3.fromRGB(40, 120, 60),
 			Material = Enum.Material.Grass,
 			CanCollide = false,
+			Transparency = 0.15,
 		})
+		bush:SetAttribute("HideSpot", true)
 		MapUtil.Part({
 			Name = "Rock",
 			Parent = folder,
@@ -4969,6 +5011,17 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 			Material = Enum.Material.Rock,
 			CanCollide = true,
 		})
+		if i % 3 == 0 then
+			MapUtil.Part({
+				Name = "HillMound",
+				Parent = folder,
+				Size = Vector3.new(18, 4, 18),
+				CFrame = CFrame.new(cx + math.cos(a) * 75, 1.5, cz + math.sin(a) * 75),
+				Color = Color3.fromRGB(60, 140, 75),
+				Material = Enum.Material.Grass,
+				CanCollide = true,
+			})
+		end
 	end
 
 	-- Pond + bridge
@@ -6752,12 +6805,26 @@ function MapLife.ApplyNight(world: Folder, isNight: boolean)
 		end
 	end
 
-	-- Forest darker
+	-- Forest darker + glowing leaves
 	local gardens = world:FindFirstChild("EmeraldGardens")
 	if gardens then
 		for _, p in gardens:GetDescendants() do
 			if p:IsA("PointLight") then
 				p.Brightness = if isNight then 0.3 else 1.2
+			end
+			if p:IsA("BasePart") and p.Name == "Canopy" then
+				if isNight then
+					p.Material = Enum.Material.Neon
+					p.Color = Color3.fromRGB(40, 100, 70)
+					p.Transparency = 0.25
+				else
+					p.Material = Enum.Material.Grass
+					p.Color = Color3.fromRGB(50, 150, 80)
+					p.Transparency = 0
+				end
+			end
+			if p:IsA("BasePart") and p.Name == "HideBush" then
+				p.Transparency = if isNight then 0.35 else 0.15
 			end
 		end
 	end
@@ -9708,6 +9775,57 @@ function WorldBuilder.Build()
 	MapLife.Build(world)
 	local interactiveFolder = world:FindFirstChild("InteractiveObjects")
 	MapBlackMarket.Build(world, interactiveFolder)
+
+	-- Southern Gate landmark (spawn approach)
+	local decorations = world:FindFirstChild("Decorations") or world
+	local gateFolder = Instance.new("Folder")
+	gateFolder.Name = "SouthernGate"
+	gateFolder.Parent = world
+	local MapUtil = require(script.Parent.MapUtil)
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "GateTower",
+			Parent = gateFolder,
+			Size = Vector3.new(8, 28, 8),
+			CFrame = CFrame.new(side * 22, 15, 175),
+			Color = Color3.fromRGB(50, 55, 80),
+			Material = Enum.Material.Brick,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "GateArch",
+		Parent = gateFolder,
+		Size = Vector3.new(48, 4, 6),
+		CFrame = CFrame.new(0, 26, 175),
+		Color = Color3.fromRGB(80, 220, 255),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(gateFolder:FindFirstChild("GateArch") :: BasePart, "SOUTHERN GATE — WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 4, 44)
+	MapUtil.Part({
+		Name = "GateRoad",
+		Parent = gateFolder,
+		Size = Vector3.new(24, 0.6, 40),
+		CFrame = CFrame.new(0, 0.9, 155),
+		Color = Color3.fromRGB(55, 55, 65),
+		Material = Enum.Material.Asphalt,
+		CanCollide = true,
+	})
+
+	-- Plaza announcement board (event text)
+	local plaza = world:FindFirstChild("CentralPlaza")
+	if plaza then
+		local announce = MapUtil.Part({
+			Name = "AnnouncementBoard",
+			Parent = plaza,
+			Size = Vector3.new(22, 9, 1),
+			CFrame = CFrame.new(50, 8, 50),
+			Color = Color3.fromRGB(25, 30, 50),
+			CanCollide = true,
+		})
+		MapUtil.Label(announce, "CITY BULLETIN — Explore. Collect. Survive the night.", Color3.fromRGB(120, 220, 255), 5, 40)
+	end
 
 	print("[EggsAfterDark] Phase 6: Lighting...")
 	setupLighting()

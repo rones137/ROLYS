@@ -55,19 +55,21 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		end
 	end
 
-	-- Bushes / flowers / rocks
+	-- Hide bushes + rocks + elevation mounds
 	for i = 1, 16 do
 		local a = (i / 16) * math.pi * 2 + 0.2
-		MapUtil.Part({
-			Name = "Bush",
+		local bush = MapUtil.Part({
+			Name = "HideBush",
 			Parent = folder,
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(5, 4, 5),
-			CFrame = CFrame.new(cx + math.cos(a) * 55, 2.5, cz + math.sin(a) * 55),
+			Size = Vector3.new(7, 5, 7),
+			CFrame = CFrame.new(cx + math.cos(a) * 55, 2.8, cz + math.sin(a) * 55),
 			Color = Color3.fromRGB(40, 120, 60),
 			Material = Enum.Material.Grass,
 			CanCollide = false,
+			Transparency = 0.15,
 		})
+		bush:SetAttribute("HideSpot", true)
 		MapUtil.Part({
 			Name = "Rock",
 			Parent = folder,
@@ -77,6 +79,17 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 			Material = Enum.Material.Rock,
 			CanCollide = true,
 		})
+		if i % 3 == 0 then
+			MapUtil.Part({
+				Name = "HillMound",
+				Parent = folder,
+				Size = Vector3.new(18, 4, 18),
+				CFrame = CFrame.new(cx + math.cos(a) * 75, 1.5, cz + math.sin(a) * 75),
+				Color = Color3.fromRGB(60, 140, 75),
+				Material = Enum.Material.Grass,
+				CanCollide = true,
+			})
+		end
 	end
 
 	-- Pond + bridge

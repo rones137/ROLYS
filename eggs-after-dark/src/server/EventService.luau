@@ -323,7 +323,7 @@ local function startDragonDanger()
 					if (hrp.Position - Vector3.new(0, 80, -330)).Magnitude < 55 then
 						hum.WalkSpeed = 9
 						if math.random() < 0.12 then
-							hum:TakeDamage(8)
+							hum.Health = math.max(1, hum.Health - 8)
 							Remotes.Event("Notify"):FireClient(player, {
 								kind = "error",
 								text = "The dragon stirs — get out or claim the egg!",
@@ -355,6 +355,19 @@ function EventService.StartNightEvent()
 		kind = "event",
 		text = activeEvent.DisplayName .. " — " .. activeEvent.Description,
 	})
+	-- Update physical plaza bulletin
+	do
+		local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+		local board = world and world:FindFirstChild("AnnouncementBoard", true)
+		if board and board:IsA("BasePart") then
+			local bb = board:FindFirstChild("Label")
+			local label = bb and bb:FindFirstChildOfClass("TextLabel")
+			if label then
+				label.Text = "EVENT: " .. activeEvent.DisplayName .. " — " .. activeEvent.Description
+				label.TextColor3 = activeEvent.Tint or Color3.fromRGB(255, 200, 120)
+			end
+		end
+	end
 	if WorldBuilder and activeEvent.Tint then
 		WorldBuilder.ApplyEventTint(activeEvent.Tint, activeEvent.FogDensity)
 		if activeEvent.Beam and WorldBuilder.ApplyEventBeam then

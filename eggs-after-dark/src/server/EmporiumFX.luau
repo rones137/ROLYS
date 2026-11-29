@@ -44,16 +44,18 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 		end
 	end
 
-	-- Arm reach
+	-- Arm reach (home stored as Position + LookVector attributes)
 	local arm = emporium:FindFirstChild("DeliveryArm")
 	if arm and arm:IsA("BasePart") then
-		local home = arm:GetAttribute("HomeCF")
+		local homePos = arm:GetAttribute("HomePos")
+		local homeLook = arm:GetAttribute("HomeLook")
+		local homeCF = if typeof(homePos) == "Vector3"
+			then CFrame.lookAt(homePos, homePos + (if typeof(homeLook) == "Vector3" then homeLook else Vector3.new(0, 0, -1)))
+			else arm.CFrame
 		TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = mid * CFrame.new(0, 2, 0) }):Play()
 		task.delay(0.9, function()
-			if arm.Parent and typeof(home) == "CFrame" then
-				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = home }):Play()
-			elseif arm.Parent then
-				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = CFrame.new(-10, 6, -107) }):Play()
+			if arm.Parent then
+				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = homeCF }):Play()
 			end
 		end)
 	end
@@ -74,6 +76,10 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "purchase",
 		text = player.DisplayName .. " bought a " .. rarityId .. " egg at the Emporium!",
+	})
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = "Emporium delivered your " .. rarityId .. " to your nest!",
 	})
 end
 
