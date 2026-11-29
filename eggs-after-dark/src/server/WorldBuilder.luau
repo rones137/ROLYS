@@ -147,6 +147,19 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Asphalt,
 		CanCollide = true,
 	})
+	-- City arrival spawn (before plot assign / visitors)
+	local citySpawn = Instance.new("SpawnLocation")
+	citySpawn.Name = "CitySpawn"
+	citySpawn.Anchored = true
+	citySpawn.Duration = 0
+	citySpawn.Neutral = true
+	citySpawn.Enabled = true
+	citySpawn.Size = Vector3.new(10, 1, 10)
+	citySpawn.CFrame = CFrame.new(0, 2.5, 145)
+	citySpawn.Color = Color3.fromRGB(80, 200, 255)
+	citySpawn.Transparency = 0.4
+	citySpawn.Parent = gateFolder
+	MapUtil.Label(citySpawn, "ARRIVAL", Color3.fromRGB(120, 220, 255), 2, 28)
 
 	-- Plaza announcement board (event text)
 	local plaza = world:FindFirstChild("CentralPlaza")

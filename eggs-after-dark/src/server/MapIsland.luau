@@ -191,22 +191,35 @@ function MapIsland.Build(world: Folder)
 		end
 	end
 
-	-- Outer connector road ~ radius 300
-	local outerR = 300
-	for i = 1, 40 do
-		local a0 = ((i - 1) / 40) * math.pi * 2
-		local a1 = (i / 40) * math.pi * 2
+	-- Outer connector road ~ radius 340, 24 studs wide (prompt)
+	local outerR = 340
+	for i = 1, 48 do
+		local a0 = ((i - 1) / 48) * math.pi * 2
+		local a1 = (i / 48) * math.pi * 2
 		local mid = (a0 + a1) / 2
 		local chord = 2 * outerR * math.sin((a1 - a0) / 2) + 1
 		MapUtil.Part({
 			Name = "OuterRoad",
 			Parent = roads,
-			Size = Vector3.new(chord, 0.55, 16),
+			Size = Vector3.new(chord, 0.55, 24),
 			CFrame = CFrame.new(math.cos(mid) * outerR, 0.85, math.sin(mid) * outerR) * CFrame.Angles(0, -mid, 0),
 			Color = Color3.fromRGB(70, 70, 78),
 			Material = Enum.Material.Asphalt,
 			CanCollide = true,
 		})
+		MapUtil.Part({
+			Name = "OuterNeon",
+			Parent = roads,
+			Size = Vector3.new(chord * 0.85, 0.12, 0.5),
+			CFrame = CFrame.new(math.cos(mid) * outerR, 1.15, math.sin(mid) * outerR) * CFrame.Angles(0, -mid, 0),
+			Color = Color3.fromRGB(180, 80, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.35,
+		})
+		if i % 4 == 0 then
+			MapUtil.StreetLamp(roads, CFrame.new(math.cos(mid) * (outerR + 14), 1, math.sin(mid) * (outerR + 14)), true)
+		end
 	end
 
 	-- Cardinal avenues from plaza to ring
