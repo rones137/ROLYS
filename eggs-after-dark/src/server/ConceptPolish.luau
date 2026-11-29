@@ -409,71 +409,8 @@ function ConceptPolish.Arena(world: Folder)
 	Architect.EggMesh(folder, CFrame.new(cx, 30, cz + 72), 1.8, GameInfo.Theme.Gold, Color3.fromRGB(255, 240, 180))
 end
 
-function ConceptPolish.SkyNest(world: Folder)
-	local folder = world:FindFirstChild("SkyNest")
-	if not folder then
-		return
-	end
-	local cx, cy, cz = 0, 200, -500
-
-	-- Mini palace silhouette on island
-	MapUtil.Part({
-		Name = "PalaceBody",
-		Parent = folder,
-		Size = Vector3.new(40, 22, 32),
-		CFrame = CFrame.new(cx, cy + 22, cz - 10),
-		Color = Color3.fromRGB(240, 235, 250),
-		Material = Enum.Material.Marble,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "PalaceDome",
-		Parent = folder,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(28, 18, 28),
-		CFrame = CFrame.new(cx, cy + 38, cz - 10),
-		Color = Color3.fromRGB(200, 140, 255),
-		Material = Enum.Material.Neon,
-		Transparency = 0.25,
-		CanCollide = false,
-	})
-	MapUtil.Light(folder:FindFirstChild("PalaceDome") :: BasePart, Color3.fromRGB(180, 120, 255), 3, 60)
-	for _, side in { -1, 1 } do
-		MapUtil.Part({
-			Name = "PalaceTower",
-			Parent = folder,
-			Size = Vector3.new(10, 30, 10),
-			CFrame = CFrame.new(cx + side * 22, cy + 26, cz - 10),
-			Color = Color3.fromRGB(230, 225, 245),
-			CanCollide = true,
-		})
-	end
-	-- Under-glow beam
-	MapUtil.Part({
-		Name = "SkyBeam",
-		Parent = folder,
-		Size = Vector3.new(20, 160, 20),
-		CFrame = CFrame.new(cx, cy - 70, cz),
-		Color = Color3.fromRGB(160, 100, 255),
-		Material = Enum.Material.ForceField,
-		Transparency = 0.7,
-		CanCollide = false,
-	})
-	-- Clouds
-	for i = 1, 8 do
-		local a = (i / 8) * math.pi * 2
-		MapUtil.Part({
-			Name = "Cloud",
-			Parent = folder,
-			Size = Vector3.new(30, 8, 20),
-			CFrame = CFrame.new(cx + math.cos(a) * 55, cy - 5 + (i % 3) * 4, cz + math.sin(a) * 40),
-			Color = Color3.fromRGB(255, 255, 255),
-			Material = Enum.Material.SmoothPlastic,
-			Transparency = 0.35,
-			CanCollide = false,
-		})
-	end
-	Architect.EggMesh(folder, CFrame.new(cx, cy + 14, cz + 8), 3.2, GameInfo.Theme.Gold, Color3.fromRGB(255, 240, 200))
+function ConceptPolish.SkyNest(_world: Folder)
+	-- Sky Nest silhouette is owned by HeroLandmarks.SkyPalace (cloud castle + walk bridge).
 end
 
 function ConceptPolish.BlackMarket(world: Folder)

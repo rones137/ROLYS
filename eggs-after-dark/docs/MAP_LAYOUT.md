@@ -1,4 +1,4 @@
-# Egg City — Master Layout (v13 / game v3.1.2)
+# Egg City — Master Layout (v14 / game v3.1.3)
 
 Official coordinates from the concept map. Source of truth: `src/shared/MasterLayout.luau`.
 
@@ -66,18 +66,20 @@ Reference art: `docs/map-reference/` (including isometric board `09-isometric-fi
 | Event Arena | -450 | 350 | Stadium + neon |
 | Sky Nest | 0 | -500 | Y≈200; launch pad at Z=-320 |
 
-## Hero landmarks (v3.1.2)
+## Hero landmarks (v3.1.3)
 
 Built by `HeroLandmarks.luau` after `ConceptPolish`:
 
-- Moat + 4 cardinal bridges around plaza (~r 118)
+- Moat + **4 arched stone bridges** with wooden rails (~r 118)
 - Fortress South Gate (twin towers, warm orange arch glow)
 - Circular Night Market canopy + stairs
 - Emporium grand stairs, colonnade, gold neon sign
 - Sell kiosk yellow roof + floating `$`
 - Lab chem tubes, Museum grand dome
 - Black Market cat neon sign
-- Path trees, island ocean/cliff rim, sky light-bridge
+- Path trees, island ocean/cliff rim
+- **Sky Nest cloud palace** — fluffy cloud island, purple-roof castle, gold courtyard egg, underglow, hanging banners
+- **Walkable sky light-bridge** from launch pad `(0,-320)` up to the cloud palace `(0,-500)` Y≈210
 
 ## Lighting
 
