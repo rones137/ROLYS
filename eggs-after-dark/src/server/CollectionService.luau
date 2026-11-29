@@ -1,6 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
 local Creatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Creatures"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
@@ -9,7 +10,7 @@ local CollectionService = {}
 local PlayerService
 local DataService
 
-local MILESTONES = { 5, 10, 25 }
+local MILESTONES = { 5, 10, 25, 40, 60 }
 
 local function updateMuseumProgressWall(player: Player)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
@@ -52,6 +53,7 @@ function CollectionService.CheckMilestones(player)
 		return
 	end
 	profile.CollectionRewards = profile.CollectionRewards or {}
+	profile.IndexClaimed = profile.IndexClaimed or {}
 	local count = 0
 	for _ in profile.Discovered or {} do
 		count += 1
@@ -64,9 +66,33 @@ function CollectionService.CheckMilestones(player)
 			PlayerService.AddCash(player, reward)
 			Remotes.Event("Notify"):FireClient(player, {
 				kind = "success",
-				text = "Collection milestone " .. m .. "! +$" .. reward,
+				text = "Collection milestone " .. m .. "! +" .. GameInfo.FormatCash(reward),
 			})
 			DataService.MarkDirty(player)
+		end
+	end
+	-- Per-rank index bonuses (scale with egg BaseValue)
+	local discovered = profile.Discovered or {}
+	for _, rarity in GameInfo.Rarities do
+		local pool = Creatures.ByRarity(rarity.Id)
+		if #pool > 0 then
+			local known = 0
+			for _, c in pool do
+				if discovered[c.Id] then
+					known += 1
+				end
+			end
+			local key = "tier_" .. rarity.Id
+			if known >= #pool and not profile.IndexClaimed[key] then
+				profile.IndexClaimed[key] = true
+				local bonus = rarity.IndexBonus or math.floor(rarity.BaseValue * 0.05)
+				PlayerService.AddCash(player, bonus)
+				Remotes.Event("Notify"):FireClient(player, {
+					kind = "success",
+					text = rarity.DisplayName .. " index complete! +" .. GameInfo.FormatCash(bonus),
+				})
+				DataService.MarkDirty(player)
+			end
 		end
 	end
 	task.defer(updateMuseumProgressWall, player)

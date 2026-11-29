@@ -56,7 +56,7 @@ function ShopUI.Start(hud)
 	hint.TextScaled = true
 	hint.TextColor3 = Color3.fromRGB(180, 190, 220)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.Text = "Tap a rarity below — buys instantly"
+	hint.Text = "Shop: Common→Arcane · Mysteries for rarer ranks"
 	hint.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
@@ -71,20 +71,22 @@ function ShopUI.Start(hud)
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = list
 
-	for i, rarity in GameInfo.Rarities do
+	local order = 0
+	local function addBuyRow(id: string, title: string, subtitle: string, color: Color3, height: number?)
+		order += 1
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 48)
-		btn.BackgroundColor3 = Color3.fromRGB(28, 24, 50)
+		btn.Size = UDim2.new(1, 0, 0, height or 56)
+		btn.BackgroundColor3 = Color3.fromRGB(28, 26, 40)
 		btn.Font = Enum.Font.GothamBold
 		btn.TextScaled = true
-		btn.TextColor3 = rarity.Color
-		btn.Text = string.format("%s  $%d", rarity.DisplayName, rarity.Price)
-		btn.LayoutOrder = i
+		btn.TextColor3 = color
+		btn.Text = title .. "\n" .. subtitle
+		btn.LayoutOrder = order
 		btn.Parent = list
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 		btn.MouseButton1Click:Connect(function()
 			local ok, result = pcall(function()
-				return Remotes.Function("BuyEgg"):InvokeServer(rarity.Id)
+				return Remotes.Function("BuyEgg"):InvokeServer(id)
 			end)
 			if ok and typeof(result) == "table" then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
@@ -92,6 +94,37 @@ function ShopUI.Start(hud)
 				hud.Toast("Buy failed", "error")
 			end
 		end)
+	end
+
+	for _, rarity in GameInfo.ShopRarities() do
+		addBuyRow(
+			rarity.Id,
+			string.format("%s  %s", rarity.DisplayName, GameInfo.FormatCash(rarity.Price)),
+			rarity.Look or ("Earns " .. tostring(rarity.PassiveIncome) .. "/s"),
+			rarity.Color,
+			58
+		)
+	end
+
+	local divider = Instance.new("TextLabel")
+	divider.Size = UDim2.new(1, 0, 0, 28)
+	divider.BackgroundTransparency = 1
+	divider.Font = Enum.Font.GothamBlack
+	divider.TextScaled = true
+	divider.TextColor3 = Color3.fromRGB(200, 180, 120)
+	divider.Text = "— MYSTERY EGGS —"
+	divider.LayoutOrder = order + 1
+	divider.Parent = list
+	order += 1
+
+	for _, pack in GameInfo.MysteryEggs do
+		addBuyRow(
+			pack.Id,
+			string.format("%s  %s", pack.DisplayName, GameInfo.FormatCash(pack.Price)),
+			(pack.Description or "") .. " · " .. GameInfo.MysteryOddsText(pack.Id),
+			Color3.fromRGB(210, 170, 255),
+			72
+		)
 	end
 
 	local sell = Instance.new("TextButton")
@@ -180,12 +213,11 @@ function ShopUI.Start(hud)
 	Instance.new("UIListLayout", bmList).Padding = UDim.new(0, 6)
 
 	local deals = {
-		{ Id = "RiskyEpic", Text = "Risky Epic Egg  $180", Color = Color3.fromRGB(180, 90, 255) },
-		{ Id = "StolenLegendary", Text = "Hot Legendary  $420", Color = Color3.fromRGB(255, 190, 60) },
-		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
-		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
+		{ Id = "ShadyEgg", Text = "Shady Egg  $400", Color = Color3.fromRGB(160, 120, 255) },
+		{ Id = "LuckyPotion", Text = "Lucky Potion  $1,500", Color = Color3.fromRGB(120, 255, 180) },
+		{ Id = "SpeedTonic", Text = "Speed Tonic  $600", Color = Color3.fromRGB(80, 200, 255) },
+		{ Id = "RiskyInfernal", Text = "Hot Infernal  $9,000", Color = Color3.fromRGB(255, 100, 60) },
 		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
-		{ Id = "IllegalMutation", Text = "Illegal Mutation Shot  $200", Color = Color3.fromRGB(255, 80, 100) },
 	}
 	for i, deal in deals do
 		local btn = Instance.new("TextButton")

@@ -215,6 +215,56 @@ function EggService.RestoreFromProfile(player: Player)
 	EggService.SyncStealPrompts()
 end
 
+local function playerLuck(player: Player): number
+	local luck = 0
+	local event = EventService and EventService.GetActiveNightEvent()
+	if CycleService.IsNight() and event and event.MutationLuck then
+		luck += event.MutationLuck
+	end
+	local profile = PlayerService.GetProfile(player)
+	if profile and (profile.LuckUntil or 0) > workspace:GetServerTimeNow() then
+		luck += 1
+	end
+	return luck
+end
+
+local function placeBoughtEgg(player: Player, rarityId: string, luck: number): (boolean, string?)
+	local rarity = GameInfo.GetRarity(rarityId)
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "Claim a nest first"
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	local maxSlots = PlotService.GetMaxSlots(player)
+	if folder and #folder:GetChildren() >= maxSlots then
+		return false, "Nest is full"
+	end
+	local mutationId = Mutations.Roll(nil, luck)
+	local mutation = Mutations.Get(mutationId)
+	local value = math.floor(rarity.BaseValue * mutation.Multiplier)
+	local egg = EggService.CreateEggOnPlot(plot, rarity.Id, mutationId, value)
+	if not egg then
+		return false, "Could not place egg"
+	end
+	if mutationId == "Golden" then
+		PlayerService.BumpStat(player, "GoldenMutation", 1)
+	end
+	syncProfileEggs(player)
+	EggService.SyncStealPrompts()
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id, mutation = mutationId })
+	local label = (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName
+	Remotes.Event("Notify"):FireClient(player, { kind = "success", text = "Got " .. label .. "!" })
+	local okFx, EmporiumFX = pcall(function()
+		return require(script.Parent:WaitForChild("EmporiumFX"))
+	end)
+	if okFx and EmporiumFX then
+		task.spawn(function()
+			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
+		end)
+	end
+	return true, "Purchased " .. label .. "!"
+end
+
 function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 	local rarity = nil
 	for _, r in GameInfo.Rarities do
@@ -226,60 +276,40 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 	if not rarity then
 		return false, "Unknown egg type"
 	end
-
-	local plot = PlotService.GetPlot(player)
-	if not plot then
+	if not rarity.ShopDirect or not rarity.Price or rarity.Price <= 0 then
+		return false, "Not sold in the shop — try a Mystery Egg"
+	end
+	if not PlotService.GetPlot(player) then
 		return false, "Claim a nest first"
 	end
-
-	-- HUD shop is always available (distance check made the game unplayable)
-
-	local folder = plot:FindFirstChild("Eggs")
-	local maxSlots = PlotService.GetMaxSlots(player)
-	if folder and #folder:GetChildren() >= maxSlots then
-		return false, "Nest is full"
-	end
-
 	if not PlayerService.SpendCash(player, rarity.Price) then
-		return false, "Need $" .. rarity.Price
+		return false, "Need " .. GameInfo.FormatCash(rarity.Price)
 	end
-
-	local luck = 0
-	local event = EventService and EventService.GetActiveNightEvent()
-	if CycleService.IsNight() and event and event.MutationLuck then
-		luck = event.MutationLuck
-	end
-	local mutationId = Mutations.Roll(nil, luck)
-	local mutation = Mutations.Get(mutationId)
-	local value = math.floor(rarity.BaseValue * mutation.Multiplier)
-
-	local egg = EggService.CreateEggOnPlot(plot, rarity.Id, mutationId, value)
-	if not egg then
+	local ok, msg = placeBoughtEgg(player, rarity.Id, playerLuck(player))
+	if not ok then
 		PlayerService.AddCash(player, rarity.Price)
-		return false, "Could not place egg"
 	end
+	return ok, msg
+end
 
-	if mutationId == "Golden" then
-		PlayerService.BumpStat(player, "GoldenMutation", 1)
+function EggService.BuyMystery(player: Player, mysteryId: string): (boolean, string?)
+	local pack = GameInfo.GetMystery(mysteryId)
+	if not pack then
+		return false, "Unknown mystery egg"
 	end
-
-	syncProfileEggs(player)
-	EggService.SyncStealPrompts()
-	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id, mutation = mutationId })
-	Remotes.Event("Notify"):FireClient(player, {
-		kind = "success",
-		text = "Got " .. (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName .. "!",
-	})
-	-- Physical Emporium ceremony
-	local okFx, EmporiumFX = pcall(function()
-		return require(script.Parent:WaitForChild("EmporiumFX"))
-	end)
-	if okFx and EmporiumFX then
-		task.spawn(function()
-			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
-		end)
+	if not PlotService.GetPlot(player) then
+		return false, "Claim a nest first"
 	end
-	return true, "Purchased!"
+	if not PlayerService.SpendCash(player, pack.Price) then
+		return false, "Need " .. GameInfo.FormatCash(pack.Price)
+	end
+	local rolled = GameInfo.RollMystery(mysteryId, playerLuck(player))
+	local ok, msg = placeBoughtEgg(player, rolled, playerLuck(player))
+	if not ok then
+		PlayerService.AddCash(player, pack.Price)
+		return false, msg
+	end
+	return true, "Mystery revealed: " .. (msg or rolled)
 end
 
 function EggService.NearSellPad(player: Player): boolean
@@ -322,7 +352,7 @@ function EggService.SellEggs(player: Player): (boolean, string?, number?)
 	PlayerService.BumpStat(player, "Sold", 1)
 	syncProfileEggs(player)
 	Remotes.Event("EggUpdate"):FireClient(player, { action = "sold", amount = total })
-	return true, "Sold eggs for $" .. total, total
+	return true, "Sold eggs for " .. GameInfo.FormatCash(total), total
 end
 
 function EggService.TakeEggModel(egg: Model): (Folder?, any?)
@@ -365,6 +395,11 @@ function EggService.Init(deps)
 	Remotes.Function("BuyEgg").OnServerInvoke = function(player, rarityId)
 		if typeof(rarityId) ~= "string" then
 			return { ok = false, message = "Bad request" }
+		end
+		-- Mystery packs use Id from GameInfo.MysteryEggs
+		if GameInfo.GetMystery(rarityId) then
+			local ok, message = EggService.BuyMystery(player, rarityId)
+			return { ok = ok, message = message }
 		end
 		local ok, message = EggService.BuyEgg(player, rarityId)
 		return { ok = ok, message = message }

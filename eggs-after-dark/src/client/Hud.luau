@@ -89,7 +89,7 @@ local function applyProfile(profile: any)
 	if typeof(profile) ~= "table" then
 		return
 	end
-	cashLabel.Text = "$" .. tostring(profile.Cash or 0)
+	cashLabel.Text = GameInfo.FormatCash(profile.Cash or 0)
 	eggsLabel.Text = "Eggs: " .. tostring(profile.Eggs or 0)
 	levelLabel.Text = "Lv " .. tostring(profile.Level or 1)
 	local xp = profile.XP or 0

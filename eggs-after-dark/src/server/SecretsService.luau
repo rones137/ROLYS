@@ -21,7 +21,7 @@ local SECRET_DEFS = {
 	AbandonedNest = { reward = "egg", rarity = "Rare", mutation = "Normal", value = 120, message = "Abandoned nest egg claimed!" },
 	Lighthouse = { reward = "egg", rarity = "Epic", mutation = "Normal", value = 300, message = "Lighthouse vault egg!" },
 	Rooftop = { reward = "cash", amount = 100, message = "Rooftop daily egg stash +$100" },
-	DragonCave = { reward = "egg", rarity = "Legendary", mutation = "Golden", value = 2000, message = "DRAGON CAVE LEGENDARY!" },
+	DragonCave = { reward = "egg", rarity = "Divine", mutation = "Golden", value = 150000, message = "GOLDEN DRAGON — DIVINE!" },
 	SecretNPC = { reward = "cash", amount = 150, message = "Secret NPC slipped you $150..." },
 	BMVault = { reward = "cash", amount = 400, message = "Black Market vault emptied +$400" },
 }

@@ -57,54 +57,99 @@ return AchievementsConfig
       <Item class="ModuleScript" referent="4">
         <Properties>
           <string name="Name">Creatures</string>
-          <string name="Source"><![CDATA[-- 30+ collectible creatures across rarities. Visual identity is used by CreatureFactory.
+          <string name="Source"><![CDATA[-- 60 collectible creatures — 4 per each of the 15 egg ranks.
 
 local Creatures = {
 	List = {
-		-- COMMON
-		{ Id = "scrambled", Name = "Scrambled", Rarity = "Common", Description = "A messy little friend who smells like breakfast.", IncomeMult = 1.0, Category = "City", Color = Color3.fromRGB(240, 230, 200), Accent = Color3.fromRGB(255, 180, 80) },
-		{ Id = "eggbert", Name = "Eggbert", Rarity = "Common", Description = "Polite. Punctual. Slightly round.", IncomeMult = 1.05, Category = "City", Color = Color3.fromRGB(250, 245, 220), Accent = Color3.fromRGB(80, 80, 90) },
-		{ Id = "peep", Name = "Peep", Rarity = "Common", Description = "Says peep. Then says peep again.", IncomeMult = 1.0, Category = "City", Color = Color3.fromRGB(255, 220, 120), Accent = Color3.fromRGB(255, 140, 60) },
-		{ Id = "shellby", Name = "Shellby", Rarity = "Common", Description = "Wears a cracked shell like a hoodie.", IncomeMult = 1.08, Category = "City", Color = Color3.fromRGB(230, 220, 210), Accent = Color3.fromRGB(180, 160, 140) },
-		{ Id = "chicklet", Name = "Chicklet", Rarity = "Common", Description = "Tiny legs. Huge attitude.", IncomeMult = 1.02, Category = "City", Color = Color3.fromRGB(255, 235, 100), Accent = Color3.fromRGB(255, 100, 80) },
-		{ Id = "noodle", Name = "Noodle", Rarity = "Common", Description = "Somehow both egg and pasta.", IncomeMult = 1.1, Category = "City", Color = Color3.fromRGB(255, 210, 160), Accent = Color3.fromRGB(200, 120, 80) },
+		-- 1 COMMON
+		{ Id = "chirpy", Name = "Chirpy", Rarity = "Common", Description = "Peeps before thinking.", IncomeMult = 1.0, Color = Color3.fromRGB(240, 230, 200), Accent = Color3.fromRGB(180, 120, 70) },
+		{ Id = "yolkie", Name = "Yolkie", Rarity = "Common", Description = "Soft center. Soft opinions.", IncomeMult = 1.05, Color = Color3.fromRGB(250, 220, 120), Accent = Color3.fromRGB(220, 160, 60) },
+		{ Id = "pip", Name = "Pip", Rarity = "Common", Description = "Fits in a teacup. Refuses to.", IncomeMult = 1.0, Color = Color3.fromRGB(235, 225, 210), Accent = Color3.fromRGB(140, 100, 80) },
+		{ Id = "nugget", Name = "Nugget", Rarity = "Common", Description = "Crispy reputation.", IncomeMult = 1.08, Color = Color3.fromRGB(210, 160, 90), Accent = Color3.fromRGB(160, 100, 50) },
 
-		-- RARE
-		{ Id = "bluebell", Name = "Bluebell", Rarity = "Rare", Description = "Rings softly when happy.", IncomeMult = 1.25, Category = "Sky", Color = Color3.fromRGB(120, 180, 255), Accent = Color3.fromRGB(220, 240, 255) },
-		{ Id = "frostpeck", Name = "Frost Peck", Rarity = "Rare", Description = "Leaves tiny ice footprints.", IncomeMult = 1.3, Category = "Sky", Color = Color3.fromRGB(180, 230, 255), Accent = Color3.fromRGB(100, 180, 255) },
-		{ Id = "bubblebird", Name = "Bubblebird", Rarity = "Rare", Description = "Floats in its own soap opera.", IncomeMult = 1.28, Category = "Sky", Color = Color3.fromRGB(160, 220, 255), Accent = Color3.fromRGB(255, 180, 220) },
-		{ Id = "moonchick", Name = "Moon Chick", Rarity = "Rare", Description = "Glows at night only.", IncomeMult = 1.35, Category = "Sky", Color = Color3.fromRGB(200, 210, 255), Accent = Color3.fromRGB(255, 240, 160) },
-		{ Id = "sparkwing", Name = "Sparkwing", Rarity = "Rare", Description = "Static cling personality.", IncomeMult = 1.32, Category = "Sky", Color = Color3.fromRGB(100, 200, 255), Accent = Color3.fromRGB(255, 255, 120) },
-		{ Id = "duckbyte", Name = "Duckbyte", Rarity = "Rare", Description = "Quacks in binary.", IncomeMult = 1.4, Category = "Sky", Color = Color3.fromRGB(60, 160, 255), Accent = Color3.fromRGB(40, 255, 200) },
+		-- 2 UNCOMMON
+		{ Id = "sprout", Name = "Sprout", Rarity = "Uncommon", Description = "Photosynthesis optional.", IncomeMult = 1.15, Color = Color3.fromRGB(140, 190, 120), Accent = Color3.fromRGB(80, 130, 70) },
+		{ Id = "mosscap", Name = "Mosscap", Rarity = "Uncommon", Description = "Wears the forest as a hat.", IncomeMult = 1.18, Color = Color3.fromRGB(100, 140, 90), Accent = Color3.fromRGB(180, 200, 140) },
+		{ Id = "clover", Name = "Clover", Rarity = "Uncommon", Description = "Four-leaf attitude.", IncomeMult = 1.2, Color = Color3.fromRGB(90, 170, 110), Accent = Color3.fromRGB(220, 240, 180) },
+		{ Id = "fernling", Name = "Fernling", Rarity = "Uncommon", Description = "Unfurls when praised.", IncomeMult = 1.16, Color = Color3.fromRGB(120, 160, 100), Accent = Color3.fromRGB(60, 90, 55) },
 
-		-- EPIC
-		{ Id = "plasmarooster", Name = "Plasma Rooster", Rarity = "Epic", Description = "Crow that fries toast.", IncomeMult = 1.7, Category = "Neon", Color = Color3.fromRGB(200, 80, 255), Accent = Color3.fromRGB(255, 80, 200) },
-		{ Id = "neoncrow", Name = "Neon Crow", Rarity = "Epic", Description = "Steals shiny thoughts.", IncomeMult = 1.75, Category = "Neon", Color = Color3.fromRGB(40, 255, 200), Accent = Color3.fromRGB(180, 80, 255) },
-		{ Id = "crystalchick", Name = "Crystal Chick", Rarity = "Epic", Description = "Refracts gossip.", IncomeMult = 1.8, Category = "Neon", Color = Color3.fromRGB(200, 160, 255), Accent = Color3.fromRGB(120, 255, 255) },
-		{ Id = "thunderbeak", Name = "Thunder Beak", Rarity = "Epic", Description = "Weather report: loud.", IncomeMult = 1.85, Category = "Neon", Color = Color3.fromRGB(120, 100, 255), Accent = Color3.fromRGB(255, 255, 80) },
-		{ Id = "cyberduck", Name = "Cyber Duck", Rarity = "Epic", Description = "Firmware update: quack 2.0.", IncomeMult = 1.9, Category = "Neon", Color = Color3.fromRGB(80, 180, 255), Accent = Color3.fromRGB(255, 60, 160) },
-		{ Id = "shadowhen", Name = "Shadow Hen", Rarity = "Epic", Description = "Lays eggs made of dusk.", IncomeMult = 2.0, Category = "Neon", Color = Color3.fromRGB(50, 30, 70), Accent = Color3.fromRGB(160, 80, 255) },
+		-- 3 RARE
+		{ Id = "frostling", Name = "Frostling", Rarity = "Rare", Description = "Leaves tiny ice footprints.", IncomeMult = 1.3, Color = Color3.fromRGB(180, 220, 250), Accent = Color3.fromRGB(100, 170, 230) },
+		{ Id = "zappy", Name = "Zappy", Rarity = "Rare", Description = "Static cling personality.", IncomeMult = 1.32, Color = Color3.fromRGB(100, 180, 240), Accent = Color3.fromRGB(255, 240, 120) },
+		{ Id = "bubblebeak", Name = "Bubblebeak", Rarity = "Rare", Description = "Floats in its own soap opera.", IncomeMult = 1.28, Color = Color3.fromRGB(150, 210, 245), Accent = Color3.fromRGB(230, 180, 220) },
+		{ Id = "coralbird", Name = "Coralbird", Rarity = "Rare", Description = "Reef royalty on lunch break.", IncomeMult = 1.35, Color = Color3.fromRGB(80, 160, 210), Accent = Color3.fromRGB(255, 160, 140) },
 
-		-- LEGENDARY
-		{ Id = "goldenrooster", Name = "Golden Rooster", Rarity = "Legendary", Description = "Worth its weight in brunch.", IncomeMult = 2.4, Category = "Gold", Color = Color3.fromRGB(255, 200, 60), Accent = Color3.fromRGB(255, 240, 160) },
-		{ Id = "phoenixpeck", Name = "Phoenix Peck", Rarity = "Legendary", Description = "Respawns mid-sentence.", IncomeMult = 2.5, Category = "Gold", Color = Color3.fromRGB(255, 120, 40), Accent = Color3.fromRGB(255, 220, 80) },
-		{ Id = "dragonshell", Name = "Dragon Shell", Rarity = "Legendary", Description = "Tiny wings. Huge roar attempts.", IncomeMult = 2.6, Category = "Gold", Color = Color3.fromRGB(255, 90, 60), Accent = Color3.fromRGB(80, 255, 160) },
-		{ Id = "starturkey", Name = "Star Turkey", Rarity = "Legendary", Description = "Constellation with gravy issues.", IncomeMult = 2.7, Category = "Gold", Color = Color3.fromRGB(255, 230, 140), Accent = Color3.fromRGB(120, 160, 255) },
-		{ Id = "electricswan", Name = "Electric Swan", Rarity = "Legendary", Description = "Graceful. Also 12 volts.", IncomeMult = 2.8, Category = "Gold", Color = Color3.fromRGB(180, 220, 255), Accent = Color3.fromRGB(255, 255, 100) },
+		-- 4 EPIC
+		{ Id = "shadowhen", Name = "Shadowhen", Rarity = "Epic", Description = "Lays eggs made of dusk.", IncomeMult = 1.7, Color = Color3.fromRGB(50, 30, 70), Accent = Color3.fromRGB(140, 90, 200) },
+		{ Id = "pyrochick", Name = "Pyrochick", Rarity = "Epic", Description = "Crow that fries toast.", IncomeMult = 1.75, Color = Color3.fromRGB(200, 80, 50), Accent = Color3.fromRGB(255, 160, 60) },
+		{ Id = "crystalbird", Name = "Crystalbird", Rarity = "Epic", Description = "Refracts gossip.", IncomeMult = 1.8, Color = Color3.fromRGB(170, 130, 220), Accent = Color3.fromRGB(140, 220, 240) },
+		{ Id = "thunderhen", Name = "Thunderhen", Rarity = "Epic", Description = "Weather report: loud.", IncomeMult = 1.85, Color = Color3.fromRGB(90, 80, 160), Accent = Color3.fromRGB(240, 230, 100) },
 
-		-- MYTHIC
-		{ Id = "voidphoenix", Name = "Void Phoenix", Rarity = "Mythic", Description = "Burned a hole in the night market.", IncomeMult = 3.5, Category = "Myth", Color = Color3.fromRGB(40, 10, 60), Accent = Color3.fromRGB(255, 60, 180) },
-		{ Id = "cosmicdragon", Name = "Cosmic Dragon", Rarity = "Mythic", Description = "Sleeps on asteroids.", IncomeMult = 3.7, Category = "Myth", Color = Color3.fromRGB(60, 40, 120), Accent = Color3.fromRGB(120, 200, 255) },
-		{ Id = "rainbowemperor", Name = "Rainbow Emperor", Rarity = "Mythic", Description = "Rules with glitter and fear.", IncomeMult = 3.9, Category = "Myth", Color = Color3.fromRGB(255, 120, 200), Accent = Color3.fromRGB(120, 255, 200) },
-		{ Id = "timekeeperegg", Name = "Timekeeper Egg", Rarity = "Mythic", Description = "Late to every meeting, somehow early.", IncomeMult = 4.0, Category = "Myth", Color = Color3.fromRGB(100, 80, 160), Accent = Color3.fromRGB(255, 200, 80) },
-		{ Id = "galaxyhen", Name = "Galaxy Hen", Rarity = "Mythic", Description = "Lays miniature nebulae.", IncomeMult = 4.2, Category = "Myth", Color = Color3.fromRGB(30, 20, 80), Accent = Color3.fromRGB(180, 120, 255) },
+		-- 5 LEGENDARY
+		{ Id = "stormwing", Name = "Stormwing", Rarity = "Legendary", Description = "Thunder follows politely.", IncomeMult = 2.3, Color = Color3.fromRGB(70, 90, 140), Accent = Color3.fromRGB(220, 200, 80) },
+		{ Id = "solarwyrm", Name = "Solarwyrm", Rarity = "Legendary", Description = "Tiny sun with opinions.", IncomeMult = 2.4, Color = Color3.fromRGB(240, 160, 50), Accent = Color3.fromRGB(255, 230, 140) },
+		{ Id = "moonpecker", Name = "Moonpecker", Rarity = "Legendary", Description = "Works the night shift.", IncomeMult = 2.5, Color = Color3.fromRGB(200, 210, 240), Accent = Color3.fromRGB(255, 230, 160) },
+		{ Id = "goldtalon", Name = "Goldtalon", Rarity = "Legendary", Description = "Worth its weight in brunch.", IncomeMult = 2.6, Color = Color3.fromRGB(230, 185, 70), Accent = Color3.fromRGB(255, 240, 170) },
 
-		-- SPECIAL
-		{ Id = "glitchchick", Name = "Glitch Chick", Rarity = "Epic", Description = "Exists in two nests at once. Usually.", IncomeMult = 2.1, Category = "Special", Color = Color3.fromRGB(80, 255, 120), Accent = Color3.fromRGB(255, 60, 255) },
-		{ Id = "hauntedege", Name = "Haunted Egg", Rarity = "Legendary", Description = "Boo. Also: peep.", IncomeMult = 2.9, Category = "Special", Color = Color3.fromRGB(180, 200, 180), Accent = Color3.fromRGB(100, 255, 140) },
-		{ Id = "toxicchicken", Name = "Toxic Chicken", Rarity = "Rare", Description = "Do not lick.", IncomeMult = 1.45, Category = "Special", Color = Color3.fromRGB(120, 255, 80), Accent = Color3.fromRGB(80, 160, 40) },
-		{ Id = "meteoregg", Name = "Meteor Egg", Rarity = "Legendary", Description = "Arrived hot. Stayed dramatic.", IncomeMult = 2.75, Category = "Special", Color = Color3.fromRGB(255, 100, 40), Accent = Color3.fromRGB(80, 40, 20) },
-		{ Id = "secretduck", Name = "Secret Agent Duck", Rarity = "Mythic", Description = "The feathers are a disguise.", IncomeMult = 4.5, Category = "Special", Color = Color3.fromRGB(30, 30, 40), Accent = Color3.fromRGB(255, 200, 60) },
+		-- 6 MYTHIC
+		{ Id = "rosewing", Name = "Rosewing Phoenix", Rarity = "Mythic", Description = "Burns pink, rises louder.", IncomeMult = 3.2, Color = Color3.fromRGB(220, 80, 130), Accent = Color3.fromRGB(255, 180, 200) },
+		{ Id = "prismcock", Name = "Prism Cockatrice", Rarity = "Mythic", Description = "Stare politely. Or don't.", IncomeMult = 3.4, Color = Color3.fromRGB(200, 100, 180), Accent = Color3.fromRGB(140, 220, 255) },
+		{ Id = "crimsonrooster", Name = "Crimson Rooster", Rarity = "Mythic", Description = "Dawn arrives early when it crows.", IncomeMult = 3.5, Color = Color3.fromRGB(180, 40, 70), Accent = Color3.fromRGB(255, 120, 80) },
+		{ Id = "eggzilla", Name = "Eggzilla", Rarity = "Mythic", Description = "City skyline is a suggestion.", IncomeMult = 3.7, Color = Color3.fromRGB(80, 140, 90), Accent = Color3.fromRGB(220, 200, 80) },
+
+		-- 7 ARCANE
+		{ Id = "sigilbird", Name = "Sigilbird", Rarity = "Arcane", Description = "Spells written in feathers.", IncomeMult = 4.0, Color = Color3.fromRGB(70, 60, 140), Accent = Color3.fromRGB(160, 180, 255) },
+		{ Id = "runehen", Name = "Runehen", Rarity = "Arcane", Description = "Clucks in dead languages.", IncomeMult = 4.1, Color = Color3.fromRGB(90, 70, 160), Accent = Color3.fromRGB(200, 180, 255) },
+		{ Id = "spellbeak", Name = "Spellbeak", Rarity = "Arcane", Description = "Miscasts breakfast.", IncomeMult = 4.2, Color = Color3.fromRGB(60, 50, 120), Accent = Color3.fromRGB(120, 200, 255) },
+		{ Id = "archmagecluck", Name = "Archmage Cluck", Rarity = "Arcane", Description = "Staff optional. Attitude not.", IncomeMult = 4.4, Color = Color3.fromRGB(100, 80, 180), Accent = Color3.fromRGB(255, 210, 120) },
+
+		-- 8 INFERNAL
+		{ Id = "emberhen", Name = "Emberhen", Rarity = "Infernal", Description = "Nests in coal.", IncomeMult = 5.0, Color = Color3.fromRGB(120, 40, 30), Accent = Color3.fromRGB(240, 120, 40) },
+		{ Id = "magmaw", Name = "Magmaw", Rarity = "Infernal", Description = "Breathes carefully indoors.", IncomeMult = 5.2, Color = Color3.fromRGB(80, 25, 20), Accent = Color3.fromRGB(255, 140, 50) },
+		{ Id = "cinderbird", Name = "Cinderbird", Rarity = "Infernal", Description = "Ash trail included.", IncomeMult = 5.3, Color = Color3.fromRGB(100, 50, 40), Accent = Color3.fromRGB(220, 100, 50) },
+		{ Id = "hellcluck", Name = "Hellcluck", Rarity = "Infernal", Description = "The rooster of bad decisions.", IncomeMult = 5.5, Color = Color3.fromRGB(60, 15, 15), Accent = Color3.fromRGB(255, 80, 40) },
+
+		-- 9 CELESTIAL
+		{ Id = "starling", Name = "Starling", Rarity = "Celestial", Description = "Constellation with manners.", IncomeMult = 6.0, Color = Color3.fromRGB(190, 210, 240), Accent = Color3.fromRGB(255, 245, 200) },
+		{ Id = "halobird", Name = "Halobird", Rarity = "Celestial", Description = "Ring light optional.", IncomeMult = 6.2, Color = Color3.fromRGB(210, 225, 245), Accent = Color3.fromRGB(255, 230, 160) },
+		{ Id = "skyroc", Name = "Skyroc", Rarity = "Celestial", Description = "Clouds make way.", IncomeMult = 6.4, Color = Color3.fromRGB(160, 195, 230), Accent = Color3.fromRGB(240, 240, 255) },
+		{ Id = "angelwing", Name = "Angelwing", Rarity = "Celestial", Description = "Judges your nest softly.", IncomeMult = 6.6, Color = Color3.fromRGB(245, 240, 230), Accent = Color3.fromRGB(220, 200, 140) },
+
+		-- 10 COSMIC
+		{ Id = "nebulark", Name = "Nebulark", Rarity = "Cosmic", Description = "Carries weather systems.", IncomeMult = 7.2, Color = Color3.fromRGB(40, 50, 110), Accent = Color3.fromRGB(160, 140, 220) },
+		{ Id = "voidpecker", Name = "Voidpecker", Rarity = "Cosmic", Description = "Pecks holes in silence.", IncomeMult = 7.4, Color = Color3.fromRGB(30, 25, 60), Accent = Color3.fromRGB(120, 100, 200) },
+		{ Id = "planetchick", Name = "Planetchick", Rarity = "Cosmic", Description = "Orbit is a personality.", IncomeMult = 7.6, Color = Color3.fromRGB(50, 70, 130), Accent = Color3.fromRGB(100, 180, 220) },
+		{ Id = "galaxygoose", Name = "Galaxy Goose", Rarity = "Cosmic", Description = "Honks across light-years.", IncomeMult = 7.8, Color = Color3.fromRGB(25, 35, 80), Accent = Color3.fromRGB(200, 160, 255) },
+
+		-- 11 DIVINE
+		{ Id = "seraphin", Name = "Seraphin", Rarity = "Divine", Description = "Six wings. Zero chill.", IncomeMult = 9.0, Color = Color3.fromRGB(250, 240, 220), Accent = Color3.fromRGB(255, 210, 120) },
+		{ Id = "holyhen", Name = "Holyhen", Rarity = "Divine", Description = "Blesses the breakfast table.", IncomeMult = 9.2, Color = Color3.fromRGB(245, 235, 200), Accent = Color3.fromRGB(230, 190, 100) },
+		{ Id = "radianroc", Name = "Radiant Roc", Rarity = "Divine", Description = "Casts daylight indoors.", IncomeMult = 9.5, Color = Color3.fromRGB(255, 245, 210), Accent = Color3.fromRGB(255, 220, 140) },
+		{ Id = "goldenhalo", Name = "Goldenhalo", Rarity = "Divine", Description = "The ring never slips.", IncomeMult = 9.8, Color = Color3.fromRGB(240, 220, 160), Accent = Color3.fromRGB(255, 200, 80) },
+
+		-- 12 GLITCHED
+		{ Id = "glitchling", Name = "Glitchling", Rarity = "Glitched", Description = "Exists in two nests at once.", IncomeMult = 11.0, Color = Color3.fromRGB(60, 230, 210), Accent = Color3.fromRGB(230, 60, 200) },
+		{ Id = "nullbird", Name = "NullBird", Rarity = "Glitched", Description = "Return type: bird?", IncomeMult = 11.2, Color = Color3.fromRGB(40, 40, 50), Accent = Color3.fromRGB(80, 255, 200) },
+		{ Id = "pixelhen", Name = "Pixelhen", Rarity = "Glitched", Description = "Low-res legend.", IncomeMult = 11.5, Color = Color3.fromRGB(255, 80, 200), Accent = Color3.fromRGB(80, 255, 255) },
+		{ Id = "error404", Name = "Error 404", Rarity = "Glitched", Description = "Creature not found. Still here.", IncomeMult = 12.0, Color = Color3.fromRGB(255, 60, 80), Accent = Color3.fromRGB(60, 255, 200) },
+
+		-- 13 ETERNAL
+		{ Id = "chronohen", Name = "Chronohen", Rarity = "Eternal", Description = "Late forever, somehow early.", IncomeMult = 13.0, Color = Color3.fromRGB(180, 185, 195), Accent = Color3.fromRGB(120, 130, 160) },
+		{ Id = "timepecker", Name = "Timepecker", Rarity = "Eternal", Description = "Ticks louder than clocks.", IncomeMult = 13.3, Color = Color3.fromRGB(160, 165, 180), Accent = Color3.fromRGB(220, 200, 120) },
+		{ Id = "ancientroc", Name = "Ancient Roc", Rarity = "Eternal", Description = "Remembers continents.", IncomeMult = 13.6, Color = Color3.fromRGB(140, 145, 155), Accent = Color3.fromRGB(200, 180, 120) },
+		{ Id = "foreverbird", Name = "Foreverbird", Rarity = "Eternal", Description = "Song never ends. Playlist loops.", IncomeMult = 14.0, Color = Color3.fromRGB(200, 205, 215), Accent = Color3.fromRGB(100, 110, 140) },
+
+		-- 14 SINGULARITY
+		{ Id = "blackholechick", Name = "Blackhole Chick", Rarity = "Singularity", Description = "Snacks on light.", IncomeMult = 16.0, Color = Color3.fromRGB(15, 15, 20), Accent = Color3.fromRGB(220, 220, 240) },
+		{ Id = "eventhorizon", Name = "Eventhorizon", Rarity = "Singularity", Description = "No take-backs past this line.", IncomeMult = 16.5, Color = Color3.fromRGB(10, 10, 14), Accent = Color3.fromRGB(180, 180, 200) },
+		{ Id = "gravitywing", Name = "Gravitywing", Rarity = "Singularity", Description = "Flight is a suggestion.", IncomeMult = 17.0, Color = Color3.fromRGB(20, 18, 28), Accent = Color3.fromRGB(140, 140, 180) },
+		{ Id = "darkstar", Name = "Dark Star", Rarity = "Singularity", Description = "Shines by not shining.", IncomeMult = 17.5, Color = Color3.fromRGB(8, 8, 12), Accent = Color3.fromRGB(255, 255, 255) },
+
+		-- 15 SECRET
+		{ Id = "auroraroc", Name = "Aurora Roc", Rarity = "Secret", Description = "Sky paints itself around it.", IncomeMult = 20.0, Color = Color3.fromRGB(120, 220, 200), Accent = Color3.fromRGB(255, 140, 200) },
+		{ Id = "glitchgod", Name = "Glitch God", Rarity = "Secret", Description = "Debug mode: permanent.", IncomeMult = 21.0, Color = Color3.fromRGB(255, 80, 220), Accent = Color3.fromRGB(80, 255, 220) },
+		{ Id = "eggstronaut", Name = "Eggstronaut", Rarity = "Secret", Description = "One small peep for birdkind.", IncomeMult = 22.0, Color = Color3.fromRGB(240, 240, 250), Accent = Color3.fromRGB(100, 160, 255) },
+		{ Id = "yolkking", Name = "The Yolk King", Rarity = "Secret", Description = "Absolute monarchy of brunch.", IncomeMult = 25.0, Color = Color3.fromRGB(255, 210, 80), Accent = Color3.fromRGB(255, 120, 180) },
 	},
 }
 
@@ -130,6 +175,12 @@ end
 function Creatures.RollForRarity(rarity: string, rng: Random?): any
 	local pool = Creatures.ByRarity(rarity)
 	if #pool == 0 then
+		-- Fallbacks for legacy rarity ids
+		if rarity == "Void" then
+			pool = Creatures.ByRarity("Singularity")
+		end
+	end
+	if #pool == 0 then
 		pool = Creatures.ByRarity("Common")
 	end
 	local random = rng or Random.new()
@@ -147,15 +198,22 @@ return Creatures
       <Item class="ModuleScript" referent="5">
         <Properties>
           <string name="Name">EggModelFactory</string>
-          <string name="Source"><![CDATA[-- Procedural egg visuals (no invented asset IDs). Returns a Model with PrimaryPart.
-
-local TweenService = game:GetService("TweenService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+          <string name="Source"><![CDATA[-- Procedural egg visuals per 15-rank look. No invented asset IDs.
+-- Rank 8+ glow. Glitched flickers. Secret cycles colors. Materials stay restrained.
 
 local GameInfo = require(script.Parent:WaitForChild("GameInfo"))
 local Mutations = require(script.Parent:WaitForChild("Mutations"))
 
 local EggModelFactory = {}
+
+local MATERIAL_MAP = {
+	SmoothPlastic = Enum.Material.SmoothPlastic,
+	Glass = Enum.Material.Glass,
+	Metal = Enum.Material.Metal,
+	Marble = Enum.Material.Marble,
+	Slate = Enum.Material.Slate,
+	ForceField = Enum.Material.ForceField,
+}
 
 local function part(props): BasePart
 	local p = Instance.new("Part")
@@ -171,7 +229,7 @@ local function part(props): BasePart
 	p.Name = props.Name or "Part"
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.CastShadow = false
+	p.CastShadow = props.CastShadow == true
 	if props.Shape then
 		p.Shape = props.Shape
 	end
@@ -182,83 +240,315 @@ local function part(props): BasePart
 	return p
 end
 
+local function weld(a: BasePart, b: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+end
+
+local function softHighlight(model: Model, fill: Color3, outline: Color3, fillT: number?)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = fill
+	highlight.OutlineColor = outline
+	highlight.FillTransparency = fillT or 0.82
+	highlight.OutlineTransparency = 0.35
+	highlight.Parent = model
+	return highlight
+end
+
+local function addSpeckles(model: Model, body: BasePart, color: Color3, count: number)
+	for i = 1, count do
+		local spot = part({
+			Name = "Speckle" .. i,
+			Parent = model,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.22, 0.18, 0.22),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CFrame = body.CFrame
+				* CFrame.Angles(math.rad(i * 47), math.rad(i * 71), math.rad(i * 19))
+				* CFrame.new(0, 0, 1.05),
+		})
+		weld(body, spot)
+	end
+end
+
+local function addVeinLines(model: Model, body: BasePart, color: Color3)
+	for i = 1, 3 do
+		local vein = part({
+			Name = "Vein" .. i,
+			Parent = model,
+			Size = Vector3.new(0.08, 1.6, 0.08),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.15,
+			CFrame = body.CFrame * CFrame.Angles(0, math.rad(i * 60), math.rad(12 + i * 8)) * CFrame.new(0.95, 0, 0),
+		})
+		weld(body, vein)
+	end
+end
+
+local function addSparkles(body: BasePart, color: Color3, rate: number)
+	local att = Instance.new("Attachment")
+	att.Name = "SparkAtt"
+	att.Parent = body
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "Sparkles"
+	pe.Rate = rate
+	pe.Lifetime = NumberRange.new(0.6, 1.2)
+	pe.Speed = NumberRange.new(0.2, 0.8)
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.12),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	pe.Color = ColorSequence.new(color)
+	pe.LightEmission = 0.35
+	pe.SpreadAngle = Vector2.new(40, 40)
+	pe.Parent = att
+	return pe
+end
+
+local function addOrbitRunes(model: Model, body: BasePart, color: Color3)
+	for i = 1, 4 do
+		local rune = part({
+			Name = "Rune" .. i,
+			Parent = model,
+			Size = Vector3.new(0.35, 0.12, 0.35),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.25,
+			CFrame = body.CFrame * CFrame.Angles(0, math.rad(i * 90), 0) * CFrame.new(1.6, 0.4, 0),
+		})
+		weld(body, rune)
+	end
+end
+
+local function addHalo(model: Model, body: BasePart, color: Color3, y: number?)
+	local halo = part({
+		Name = "Halo",
+		Parent = model,
+		Size = Vector3.new(2.6, 0.12, 2.6),
+		Color = color,
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CFrame = body.CFrame * CFrame.new(0, y or 1.6, 0),
+	})
+	weld(body, halo)
+	return halo
+end
+
+local function addCracks(model: Model, body: BasePart, color: Color3)
+	for i = 1, 4 do
+		local crack = part({
+			Name = "Crack" .. i,
+			Parent = model,
+			Size = Vector3.new(0.08, 1.4, 0.08),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
+			CFrame = body.CFrame * CFrame.Angles(math.rad(i * 35), math.rad(i * 55), 0) * CFrame.new(0.95, 0, 0),
+		})
+		weld(body, crack)
+	end
+end
+
+local function addGearEtch(model: Model, body: BasePart, color: Color3)
+	for i = 1, 3 do
+		local gear = part({
+			Name = "Gear" .. i,
+			Parent = model,
+			Size = Vector3.new(0.7, 0.1, 0.7),
+			Color = color,
+			Material = Enum.Material.Metal,
+			Transparency = 0.2,
+			CFrame = body.CFrame * CFrame.Angles(math.rad(20 * i), math.rad(i * 40), 0) * CFrame.new(0, -0.2 + i * 0.35, 1.05),
+		})
+		weld(body, gear)
+	end
+end
+
+local function addGlow(body: BasePart, color: Color3, brightness: number?)
+	local light = Instance.new("PointLight")
+	light.Name = "RankGlow"
+	light.Color = color
+	light.Brightness = brightness or 1.1
+	light.Range = 10
+	light.Parent = body
+	return light
+end
+
+local function startFlicker(model: Model, body: BasePart, c1: Color3, c2: Color3)
+	task.defer(function()
+		local t = 0
+		while model.Parent and body.Parent do
+			t += 1
+			if t % 3 == 0 then
+				body.Color = if body.Color == c1 then c2 else c1
+				body.Transparency = if body.Transparency < 0.2 then 0.35 else 0.05
+			end
+			-- Ghost duplicate stutter
+			local ghost = model:FindFirstChild("GlitchGhost")
+			if ghost and ghost:IsA("BasePart") then
+				ghost.CFrame = body.CFrame * CFrame.new(0.35 * math.sin(os.clock() * 9), 0, 0)
+				ghost.Color = if body.Color == c1 then c2 else c1
+			end
+			task.wait(0.12)
+		end
+	end)
+end
+
+local function startColorCycle(body: BasePart)
+	task.defer(function()
+		local hue = 0
+		while body.Parent do
+			hue = (hue + 0.01) % 1
+			body.Color = Color3.fromHSV(hue, 0.55, 0.95)
+			task.wait(0.08)
+		end
+	end)
+end
+
 function EggModelFactory.Create(rarityId: string, mutationId: string?, value: number?): Model
 	local rarity = GameInfo.GetRarity(rarityId)
 	local mutation = Mutations.Get(mutationId or "Normal")
 	local model = Instance.new("Model")
 	model.Name = rarity.Id .. "_" .. mutation.Id .. "_Egg"
 
+	local mat = MATERIAL_MAP[rarity.Material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 	local body = part({
 		Name = "EggBody",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(2.2, 2.8, 2.2),
+		Size = Vector3.new(2.15, 2.75, 2.15),
 		Color = rarity.Color,
-		Material = Enum.Material.SmoothPlastic,
+		Material = mat,
+		CastShadow = true,
 	})
 	model.PrimaryPart = body
 
-	-- Tip for egg silhouette
 	local tip = part({
 		Name = "EggTip",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(1.5, 1.5, 1.5),
-		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.15),
+		Size = Vector3.new(1.45, 1.45, 1.45),
+		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.12),
+		Material = mat,
 		CFrame = body.CFrame * CFrame.new(0, 0.85, 0),
-		Material = Enum.Material.SmoothPlastic,
 	})
-	local weldTip = Instance.new("WeldConstraint")
-	weldTip.Part0 = body
-	weldTip.Part1 = tip
-	weldTip.Parent = tip
+	weld(body, tip)
 
-	-- Pattern accents by rarity
-	if rarity.Id == "Rare" or rarity.Id == "Epic" then
-		for i = 1, 3 do
-			local stripe = part({
-				Name = "Stripe" .. i,
-				Parent = model,
-				Size = Vector3.new(2.35, 0.12, 0.35),
-				Color = mutation.Id ~= "Normal" and mutation.Color or Color3.fromRGB(230, 230, 255),
-				Material = Enum.Material.Neon,
-				CFrame = body.CFrame * CFrame.Angles(0, math.rad(i * 40), math.rad(20)) * CFrame.new(0, -0.3 + i * 0.25, 0),
-			})
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = body
-			w.Part1 = stripe
-			w.Parent = stripe
-		end
-	elseif rarity.Id == "Legendary" or rarity.Id == "Mythic" or rarity.Id == "Cosmic" or rarity.Id == "Void" then
-		local ring = part({
-			Name = "RarityRing",
+	local rank = rarity.Rank or 1
+	local accent = rarity.Accent or rarity.Color
+
+	if rank == 1 then
+		addSpeckles(model, body, accent, 5)
+	elseif rank == 2 then
+		addVeinLines(model, body, accent)
+	elseif rank == 3 then
+		addSparkles(body, Color3.fromRGB(245, 250, 255), 4)
+		body.Reflectance = 0.15
+	elseif rank == 4 then
+		local aura = part({
+			Name = "GalaxyAura",
 			Parent = model,
-			Size = Vector3.new(2.8, 0.15, 2.8),
-			Color = rarity.Color,
-			Material = Enum.Material.Neon,
-			Transparency = 0.25,
-			CFrame = body.CFrame * CFrame.new(0, -0.2, 0),
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.8, 3.4, 2.8),
+			Color = accent,
+			Material = Enum.Material.ForceField,
+			Transparency = 0.72,
+			CFrame = body.CFrame,
 		})
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = body
-		w.Part1 = ring
-		w.Parent = ring
-	else
-		-- Common spots
-		for i = 1, 4 do
-			local spot = part({
-				Name = "Spot" .. i,
+		weld(body, aura)
+	elseif rank == 5 then
+		body.Reflectance = 0.35
+		addSparkles(body, accent, 3)
+		local flame = part({
+			Name = "GoldFlame",
+			Parent = model,
+			Size = Vector3.new(1.8, 0.4, 1.8),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			Transparency = 0.45,
+			CFrame = body.CFrame * CFrame.new(0, -1.1, 0),
+		})
+		weld(body, flame)
+	elseif rank == 6 then
+		addCracks(model, body, accent)
+		body.Reflectance = 0.25
+		addSparkles(body, accent, 5)
+	elseif rank == 7 then
+		addOrbitRunes(model, body, accent)
+	elseif rank == 8 then
+		addCracks(model, body, accent)
+		addSparkles(body, accent, 6)
+	elseif rank == 9 then
+		addHalo(model, body, accent, 1.7)
+		addSparkles(body, Color3.fromRGB(255, 250, 230), 4)
+	elseif rank == 10 then
+		-- Inner nebula sphere
+		local nebula = part({
+			Name = "NebulaCore",
+			Parent = model,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1.2, 1.2, 1.2),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			Transparency = 0.35,
+			CFrame = body.CFrame,
+		})
+		weld(body, nebula)
+		for i = 1, 3 do
+			local planet = part({
+				Name = "Planet" .. i,
 				Parent = model,
 				Shape = Enum.PartType.Ball,
 				Size = Vector3.new(0.35, 0.35, 0.35),
-				Color = Color3.fromRGB(255, 160, 120),
-				CFrame = body.CFrame * CFrame.Angles(0, math.rad(i * 70), math.rad(15 * i)) * CFrame.new(0, 0, 1.05),
+				Color = Color3.fromRGB(160 + i * 20, 170, 210),
+				CFrame = body.CFrame * CFrame.Angles(0, math.rad(i * 120), 0) * CFrame.new(1.5, 0.2, 0),
 			})
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = body
-			w.Part1 = spot
-			w.Parent = spot
+			weld(body, planet)
 		end
+	elseif rank == 11 then
+		addHalo(model, body, accent, 1.85)
+		addSparkles(body, accent, 7)
+		body.Reflectance = 0.4
+	elseif rank == 12 then
+		local ghost = part({
+			Name = "GlitchGhost",
+			Parent = model,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.0, 2.6, 2.0),
+			Color = accent,
+			Material = Enum.Material.ForceField,
+			Transparency = 0.55,
+			CFrame = body.CFrame * CFrame.new(0.4, 0, 0),
+		})
+		weld(body, ghost)
+		startFlicker(model, body, rarity.Color, accent)
+	elseif rank == 13 then
+		addGearEtch(model, body, accent)
+		body.Reflectance = 0.5
+	elseif rank == 14 then
+		local ring = part({
+			Name = "EventRing",
+			Parent = model,
+			Size = Vector3.new(3.2, 0.08, 3.2),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
+			CFrame = body.CFrame * CFrame.new(0, 0, 0),
+		})
+		weld(body, ring)
+		body.Reflectance = 0.1
+	elseif rank == 15 then
+		addSparkles(body, Color3.fromRGB(255, 255, 255), 10)
+		addHalo(model, body, Color3.fromRGB(255, 200, 230), 1.75)
+		startColorCycle(body)
+	end
+
+	if rarity.Glow then
+		addGlow(body, rarity.Color:Lerp(accent, 0.4), if rank >= 12 then 1.6 else 1.0)
 	end
 
 	if mutation.Id ~= "Normal" then
@@ -266,41 +556,22 @@ function EggModelFactory.Create(rarityId: string, mutationId: string?, value: nu
 			Name = "MutationAura",
 			Parent = model,
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(3.2, 3.8, 3.2),
+			Size = Vector3.new(3.0, 3.6, 3.0),
 			Color = mutation.Color,
 			Material = Enum.Material.ForceField,
-			Transparency = 0.55,
+			Transparency = 0.7,
 			CFrame = body.CFrame,
 		})
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = body
-		w.Part1 = aura
-		w.Parent = aura
-
-		local att = Instance.new("Attachment")
-		att.Parent = body
-		local particles = Instance.new("ParticleEmitter")
-		particles.Name = "MutationSparks"
-		particles.Rate = if mutation.Multiplier >= 5 then 12 else 6
-		particles.Lifetime = NumberRange.new(0.4, 0.9)
-		particles.Speed = NumberRange.new(0.5, 1.5)
-		particles.Size = NumberSequence.new(0.15, 0)
-		particles.Color = ColorSequence.new(mutation.Color)
-		particles.LightEmission = 0.6
-		particles.Parent = att
+		weld(body, aura)
+		addSparkles(body, mutation.Color, if mutation.Multiplier >= 5 then 8 else 4)
 	end
 
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = rarity.Color
-	highlight.OutlineColor = mutation.Color
-	highlight.FillTransparency = 0.75
-	highlight.OutlineTransparency = 0.15
-	highlight.Parent = model
+	softHighlight(model, rarity.Color, mutation.Color, if rank >= 10 then 0.7 else 0.85)
 
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EggBillboard"
-	bb.Size = UDim2.fromOffset(150, 54)
-	bb.StudsOffset = Vector3.new(0, 2.6, 0)
+	bb.Size = UDim2.fromOffset(160, 54)
+	bb.StudsOffset = Vector3.new(0, 2.7, 0)
 	bb.AlwaysOnTop = true
 	bb.Parent = body
 
@@ -310,10 +581,10 @@ function EggModelFactory.Create(rarityId: string, mutationId: string?, value: nu
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
-	label.TextStrokeTransparency = 0.4
-	label.TextColor3 = rarity.Color
+	label.TextStrokeTransparency = 0.5
+	label.TextColor3 = if rank >= 14 then Color3.fromRGB(240, 240, 250) else rarity.Color
 	local mutLabel = if mutation.Id ~= "Normal" then mutation.DisplayName .. " " else ""
-	label.Text = string.format("%s%s\n$%d", mutLabel, rarity.DisplayName, value or rarity.BaseValue)
+	label.Text = string.format("%s%s\n%s", mutLabel, rarity.DisplayName, GameInfo.FormatCash(value or rarity.BaseValue))
 	label.Parent = bb
 
 	model:SetAttribute("Rarity", rarity.Id)
@@ -321,19 +592,7 @@ function EggModelFactory.Create(rarityId: string, mutationId: string?, value: nu
 	model:SetAttribute("Value", value or rarity.BaseValue)
 	model:SetAttribute("GrowPerSecond", rarity.GrowPerSecond)
 	model:SetAttribute("PassiveIncome", rarity.PassiveIncome)
-
-	-- Idle bob
-	task.defer(function()
-		if not body.Parent then
-			return
-		end
-		local base = body.Position
-		local tweenUp = TweenService:Create(body, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-			Position = base + Vector3.new(0, 0.25, 0),
-		})
-		-- Anchored parts tween Position relative - better use CFrame on model
-		tweenUp:Cancel()
-	end)
+	model:SetAttribute("Rank", rank)
 
 	return model
 end
@@ -352,7 +611,7 @@ function EggModelFactory.RefreshBillboard(model: Model)
 	local mutation = Mutations.Get(model:GetAttribute("Mutation") or "Normal")
 	local value = model:GetAttribute("Value") or rarity.BaseValue
 	local mutLabel = if mutation.Id ~= "Normal" then mutation.DisplayName .. " " else ""
-	label.Text = string.format("%s%s\n$%d", mutLabel, rarity.DisplayName, value)
+	label.Text = string.format("%s%s\n%s", mutLabel, rarity.DisplayName, GameInfo.FormatCash(value))
 	label.TextColor3 = rarity.Color
 end
 
@@ -360,21 +619,43 @@ function EggModelFactory.CreatePedestal(parent: Instance, cf: CFrame): BasePart
 	local ped = part({
 		Name = "Pedestal",
 		Parent = parent,
-		Size = Vector3.new(2.4, 0.6, 2.4),
-		Color = Color3.fromRGB(40, 35, 70),
+		Size = Vector3.new(2.4, 0.55, 2.4),
+		Color = Color3.fromRGB(55, 52, 62),
 		Material = Enum.Material.SmoothPlastic,
 		CFrame = cf,
+		CastShadow = true,
 	})
 	local glow = part({
 		Name = "PedestalGlow",
 		Parent = parent,
-		Size = Vector3.new(2.2, 0.15, 2.2),
-		Color = Color3.fromRGB(120, 80, 255),
+		Size = Vector3.new(2.1, 0.12, 2.1),
+		Color = Color3.fromRGB(160, 145, 110),
 		Material = Enum.Material.Neon,
-		CFrame = cf * CFrame.new(0, 0.35, 0),
+		Transparency = 0.45,
+		CFrame = cf * CFrame.new(0, 0.32, 0),
 		CanCollide = false,
 	})
 	return ped
+end
+
+-- Display-only egg for museum / shop shelves (no billboard clutter)
+function EggModelFactory.CreateDisplay(rarityId: string, parent: Instance, cf: CFrame, scale: number?): Model
+	local model = EggModelFactory.Create(rarityId, "Normal", GameInfo.GetRarity(rarityId).BaseValue)
+	local s = scale or 1
+	if s ~= 1 and model.PrimaryPart then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Size *= s
+			end
+		end
+	end
+	local bb = model.PrimaryPart and model.PrimaryPart:FindFirstChild("EggBillboard")
+	if bb then
+		bb:Destroy()
+	end
+	model:PivotTo(cf)
+	model.Parent = parent
+	return model
 end
 
 return EggModelFactory
@@ -542,12 +823,12 @@ return EventsConfig
         <Properties>
           <string name="Name">GameInfo</string>
           <string name="Source"><![CDATA[-- Central gameplay / economy / timing config for Eggs After Dark.
--- All tunable numbers live here (or sibling Shared catalogs). Never hardcode economy on the client.
+-- 15 egg ranks + 4 mystery eggs. Tunables live here — never hardcode economy on the client.
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.5.0",
-	SchemaVersion = 1,
+	Version = "3.0.0",
+	SchemaVersion = 2,
 
 	-- Cycle (seconds)
 	DayLengthSeconds = 120,
@@ -559,11 +840,12 @@ local GameInfo = {
 	MaxEggsPerPlot = 12,
 	EggGrowInterval = 1,
 	GrowOnlyDuringDay = true,
-	MaxGrowMultiplier = 2.5, -- cap: BaseValue * this (mutation applied after)
+	MaxGrowMultiplier = 5, -- cap: BaseValue * this * mutation
 	PassiveIncomeInterval = 2,
-	SellPadMaxDistance = 9999, -- HUD sell always allowed
-	ShopPadMaxDistance = 9999, -- HUD shop always allowed
+	SellPadMaxDistance = 9999,
+	ShopPadMaxDistance = 9999,
 	NestDepositDistance = 14,
+	MaxCash = 1e15, -- soft ceiling to avoid overflow display
 
 	-- Steal / combat
 	StealHoldSeconds = 1.2,
@@ -574,20 +856,17 @@ local GameInfo = {
 	FryingPanRange = 8,
 	EscapeStreakBonusCash = 25,
 
-	-- Plots (positions defined in MapPlots — ring ~235 from plaza)
 	PlotCount = 8,
 	PlotRadius = 235,
 
-	-- Data
 	AutosaveSeconds = 60,
-	DataStoreName = "EggsAfterDark_Player_v1",
-	OrderedCashStore = "EggsAfterDark_Cash_v1",
-	OrderedStolenStore = "EggsAfterDark_Stolen_v1",
-	OrderedLevelStore = "EggsAfterDark_Level_v1",
-	OrderedRebirthStore = "EggsAfterDark_Rebirth_v1",
-	OrderedDiscoverStore = "EggsAfterDark_Discover_v1",
+	DataStoreName = "EggsAfterDark_Player_v2",
+	OrderedCashStore = "EggsAfterDark_Cash_v2",
+	OrderedStolenStore = "EggsAfterDark_Stolen_v2",
+	OrderedLevelStore = "EggsAfterDark_Level_v2",
+	OrderedRebirthStore = "EggsAfterDark_Rebirth_v2",
+	OrderedDiscoverStore = "EggsAfterDark_Discover_v2",
 
-	-- XP
 	XPPerHatch = 15,
 	XPPerSteal = 25,
 	XPPerDeposit = 20,
@@ -596,12 +875,11 @@ local GameInfo = {
 	XPBaseToLevel = 100,
 	XPLevelScale = 1.35,
 
-	-- Rebirth
-	RebirthBaseCost = 5000,
-	RebirthCostScale = 1.75,
-	RebirthIncomeBonus = 0.5, -- +50% per rebirth
+	-- Rebirth grows faster so late-game cash isn't pointless
+	RebirthBaseCost = 8000,
+	RebirthCostScale = 2.15,
+	RebirthIncomeBonus = 0.5,
 
-	-- Lockdown
 	LockdownDuration = 10,
 	LockdownCooldown = 90,
 
@@ -611,87 +889,352 @@ local GameInfo = {
 	},
 
 	Theme = {
-		Navy = Color3.fromRGB(12, 16, 40),
-		Purple = Color3.fromRGB(70, 30, 110),
-		Cyan = Color3.fromRGB(40, 220, 255),
-		Magenta = Color3.fromRGB(255, 60, 180),
-		Gold = Color3.fromRGB(255, 200, 70),
-		Toxic = Color3.fromRGB(80, 255, 120),
-		Orange = Color3.fromRGB(255, 140, 50),
+		Navy = Color3.fromRGB(18, 22, 36),
+		Purple = Color3.fromRGB(90, 70, 120),
+		Cyan = Color3.fromRGB(90, 170, 200),
+		Magenta = Color3.fromRGB(190, 90, 140),
+		Gold = Color3.fromRGB(220, 180, 90),
+		Toxic = Color3.fromRGB(100, 180, 110),
+		Orange = Color3.fromRGB(210, 130, 70),
+		Cream = Color3.fromRGB(236, 228, 210),
+		Ink = Color3.fromRGB(28, 30, 38),
 	},
 
-	-- Shop catalog (buy prices). Growth/sell use BaseValue + caps.
+	--[[
+		15 ranks (shop sells Common→Arcane). Rank 8+ only via mystery / events / night market.
+		Look = museum/shop flavor text. Glow = PointLight on egg for rank >= 8.
+	]]
 	Rarities = {
 		{
 			Id = "Common",
+			Rank = 1,
 			DisplayName = "Common Egg",
+			Look = "Plain cream shell with brown speckles",
 			Price = 25,
 			BaseValue = 30,
-			GrowPerSecond = 0.35,
-			PassiveIncome = 1,
-			Color = Color3.fromRGB(220, 220, 230),
-			Weight = 50,
+			GrowPerSecond = 1,
+			PassiveIncome = 0.5,
+			ValueCap = 150,
+			Color = Color3.fromRGB(232, 222, 205),
+			Accent = Color3.fromRGB(140, 105, 75),
+			Material = "SmoothPlastic",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 15,
+		},
+		{
+			Id = "Uncommon",
+			Rank = 2,
+			DisplayName = "Uncommon Egg",
+			Look = "Soft green shell with leaf-vein patterns",
+			Price = 50,
+			BaseValue = 60,
+			GrowPerSecond = 1.4,
+			PassiveIncome = 0.9,
+			ValueCap = 280,
+			Color = Color3.fromRGB(150, 185, 140),
+			Accent = Color3.fromRGB(70, 110, 65),
+			Material = "SmoothPlastic",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 25,
 		},
 		{
 			Id = "Rare",
+			Rank = 3,
 			DisplayName = "Rare Egg",
-			Price = 90,
-			BaseValue = 100,
-			GrowPerSecond = 0.55,
-			PassiveIncome = 2,
-			Color = Color3.fromRGB(80, 170, 255),
-			Weight = 26,
+			Look = "Glossy blue shell with white sparkles",
+			Price = 75,
+			BaseValue = 95,
+			GrowPerSecond = 2,
+			PassiveIncome = 1.5,
+			ValueCap = 475,
+			Color = Color3.fromRGB(95, 150, 210),
+			Accent = Color3.fromRGB(220, 235, 250),
+			Material = "Glass",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 40,
 		},
 		{
 			Id = "Epic",
+			Rank = 4,
 			DisplayName = "Epic Egg",
-			Price = 250,
-			BaseValue = 280,
-			GrowPerSecond = 0.8,
+			Look = "Deep purple, swirling galaxy tint, faint aura",
+			Price = 200,
+			BaseValue = 260,
+			GrowPerSecond = 4,
 			PassiveIncome = 4,
-			Color = Color3.fromRGB(180, 90, 255),
-			Weight = 14,
+			ValueCap = 1300,
+			Color = Color3.fromRGB(110, 70, 160),
+			Accent = Color3.fromRGB(160, 120, 210),
+			Material = "SmoothPlastic",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 70,
 		},
 		{
 			Id = "Legendary",
+			Rank = 5,
 			DisplayName = "Legendary Egg",
-			Price = 650,
-			BaseValue = 720,
-			GrowPerSecond = 1.1,
-			PassiveIncome = 8,
-			Color = Color3.fromRGB(255, 190, 60),
-			Weight = 7,
+			Look = "Polished gold wrapped in slow golden flames",
+			Price = 500,
+			BaseValue = 700,
+			GrowPerSecond = 8,
+			PassiveIncome = 10,
+			ValueCap = 3500,
+			Color = Color3.fromRGB(220, 175, 70),
+			Accent = Color3.fromRGB(255, 220, 140),
+			Material = "Metal",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 120,
 		},
 		{
 			Id = "Mythic",
+			Rank = 6,
 			DisplayName = "Mythic Egg",
-			Price = 1600,
-			BaseValue = 1900,
-			GrowPerSecond = 1.5,
-			PassiveIncome = 15,
-			Color = Color3.fromRGB(255, 70, 130),
-			Weight = 2.5,
+			Look = "Hot-pink crystal shell, light leaking from the cracks",
+			Price = 1200,
+			BaseValue = 1800,
+			GrowPerSecond = 15,
+			PassiveIncome = 25,
+			ValueCap = 9000,
+			Color = Color3.fromRGB(210, 90, 140),
+			Accent = Color3.fromRGB(255, 180, 210),
+			Material = "Glass",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 200,
+		},
+		{
+			Id = "Arcane",
+			Rank = 7,
+			DisplayName = "Arcane Egg",
+			Look = "Indigo shell, glowing runes orbit it like tiny moons",
+			Price = 3500,
+			BaseValue = 4800,
+			GrowPerSecond = 28,
+			PassiveIncome = 45,
+			ValueCap = 22000,
+			Color = Color3.fromRGB(70, 60, 140),
+			Accent = Color3.fromRGB(140, 160, 255),
+			Material = "SmoothPlastic",
+			ShopDirect = true,
+			Glow = false,
+			IndexBonus = 350,
+		},
+		{
+			Id = "Infernal",
+			Rank = 8,
+			DisplayName = "Infernal Egg",
+			Look = "Charred red-black shell, molten cracks, rising embers",
+			Price = 0, -- not sold direct
+			BaseValue = 12000,
+			GrowPerSecond = 50,
+			PassiveIncome = 80,
+			ValueCap = 55000,
+			Color = Color3.fromRGB(90, 30, 25),
+			Accent = Color3.fromRGB(230, 110, 40),
+			Material = "Slate",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 600,
+		},
+		{
+			Id = "Celestial",
+			Rank = 9,
+			DisplayName = "Celestial Egg",
+			Look = "Pale sky-blue shell, floating halo ring, drifting stars",
+			Price = 0,
+			BaseValue = 28000,
+			GrowPerSecond = 90,
+			PassiveIncome = 140,
+			ValueCap = 130000,
+			Color = Color3.fromRGB(175, 205, 230),
+			Accent = Color3.fromRGB(255, 245, 210),
+			Material = "Glass",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 900,
 		},
 		{
 			Id = "Cosmic",
+			Rank = 10,
 			DisplayName = "Cosmic Egg",
-			Price = 3500,
-			BaseValue = 4000,
-			GrowPerSecond = 2,
-			PassiveIncome = 25,
-			Color = Color3.fromRGB(120, 200, 255),
-			Weight = 0.4,
+			Look = "A tiny nebula inside a dark-navy shell, planets circling",
+			Price = 0,
+			BaseValue = 65000,
+			GrowPerSecond = 160,
+			PassiveIncome = 260,
+			ValueCap = 300000,
+			Color = Color3.fromRGB(25, 35, 70),
+			Accent = Color3.fromRGB(140, 160, 220),
+			Material = "SmoothPlastic",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 1400,
 		},
 		{
-			Id = "Void",
-			DisplayName = "Void Egg",
-			Price = 5000,
-			BaseValue = 5500,
-			GrowPerSecond = 2.2,
-			PassiveIncome = 30,
-			Color = Color3.fromRGB(40, 10, 60),
-			Weight = 0.15,
+			Id = "Divine",
+			Rank = 11,
+			DisplayName = "Divine Egg",
+			Look = "Radiant white-gold shell, light beams and a halo above",
+			Price = 0,
+			BaseValue = 150000, -- Golden Dragon tier
+			GrowPerSecond = 280,
+			PassiveIncome = 420,
+			ValueCap = 700000,
+			Color = Color3.fromRGB(245, 235, 210),
+			Accent = Color3.fromRGB(255, 215, 120),
+			Material = "Marble",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 2200,
 		},
+		{
+			Id = "Glitched",
+			Rank = 12,
+			DisplayName = "Glitched Egg",
+			Look = "Flickers cyan and magenta, stutters, appears in two places",
+			Price = 0,
+			BaseValue = 280000,
+			GrowPerSecond = 420,
+			PassiveIncome = 700,
+			ValueCap = 1_300_000,
+			Color = Color3.fromRGB(60, 220, 200),
+			Accent = Color3.fromRGB(220, 60, 200),
+			Material = "ForceField",
+			ShopDirect = false,
+			Glow = true,
+			Flicker = true,
+			IndexBonus = 3500,
+		},
+		{
+			Id = "Eternal",
+			Rank = 13,
+			DisplayName = "Eternal Egg",
+			Look = "Silver shell etched with clock gears that never stop",
+			Price = 0,
+			BaseValue = 520000,
+			GrowPerSecond = 700,
+			PassiveIncome = 1100,
+			ValueCap = 2_400_000,
+			Color = Color3.fromRGB(190, 195, 205),
+			Accent = Color3.fromRGB(120, 130, 150),
+			Material = "Metal",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 5000,
+		},
+		{
+			Id = "Singularity",
+			Rank = 14,
+			DisplayName = "Singularity Egg",
+			Look = "Pitch-black egg that bends light, ringed by a thin white glow",
+			Price = 0,
+			BaseValue = 950000,
+			GrowPerSecond = 1100,
+			PassiveIncome = 1800,
+			ValueCap = 4_500_000,
+			Color = Color3.fromRGB(12, 12, 16),
+			Accent = Color3.fromRGB(230, 230, 240),
+			Material = "SmoothPlastic",
+			ShopDirect = false,
+			Glow = true,
+			IndexBonus = 8000,
+		},
+		{
+			Id = "Secret",
+			Rank = 15,
+			DisplayName = "Secret Egg",
+			Look = "Cycles through every rainbow color, prismatic sparkles",
+			Price = 0,
+			BaseValue = 1_800_000,
+			GrowPerSecond = 2000,
+			PassiveIncome = 3200,
+			ValueCap = 9_000_000,
+			Color = Color3.fromRGB(255, 140, 180),
+			Accent = Color3.fromRGB(140, 220, 255),
+			Material = "Glass",
+			ShopDirect = false,
+			Glow = true,
+			CycleColors = true,
+			IndexBonus = 15000,
+		},
+	},
+
+	-- Four mystery eggs — EV tuned ~1.0–1.3× price
+	MysteryEggs = {
+		{
+			Id = "Mystery",
+			DisplayName = "Mystery Egg",
+			Price = 100,
+			Description = "Common → Legendary",
+			Weights = {
+				{ Id = "Common", Weight = 40 },
+				{ Id = "Uncommon", Weight = 22 },
+				{ Id = "Rare", Weight = 22 },
+				{ Id = "Epic", Weight = 10 },
+				{ Id = "Legendary", Weight = 6 },
+			},
+		},
+		{
+			Id = "ArcaneMystery",
+			DisplayName = "Arcane Mystery Egg",
+			Price = 2000,
+			Description = "Epic → Celestial",
+			Weights = {
+				{ Id = "Epic", Weight = 35 },
+				{ Id = "Legendary", Weight = 28 },
+				{ Id = "Mythic", Weight = 18 },
+				{ Id = "Arcane", Weight = 12 },
+				{ Id = "Infernal", Weight = 5 },
+				{ Id = "Celestial", Weight = 2 },
+			},
+		},
+		{
+			Id = "CosmicMystery",
+			DisplayName = "Cosmic Mystery Egg",
+			Price = 80000,
+			Description = "Infernal → Eternal",
+			Weights = {
+				{ Id = "Infernal", Weight = 40 },
+				{ Id = "Celestial", Weight = 28 },
+				{ Id = "Cosmic", Weight = 18 },
+				{ Id = "Divine", Weight = 9 },
+				{ Id = "Glitched", Weight = 3.5 },
+				{ Id = "Eternal", Weight = 1.5 },
+			},
+		},
+		{
+			Id = "OmegaMystery",
+			DisplayName = "Omega Mystery Egg",
+			Price = 750000,
+			Description = "Divine → Secret",
+			Weights = {
+				{ Id = "Divine", Weight = 48 },
+				{ Id = "Glitched", Weight = 30 },
+				{ Id = "Eternal", Weight = 18.63 },
+				{ Id = "Singularity", Weight = 2.8 },
+				{ Id = "Secret", Weight = 0.57 },
+			},
+		},
+	},
+
+	-- Creator Hub stubs — paste real IDs when ready
+	Passes = {
+		{ Key = "Cash2x", DisplayName = "2x Cash", Robux = 399, Id = 0 },
+		{ Key = "NestSlots", DisplayName = "+3 Nest Slots", Robux = 199, Id = 0 },
+		{ Key = "FastSneakers", DisplayName = "Fast Sneakers", Robux = 99, Id = 0 },
+	},
+	Products = {
+		{ Key = "LuckyHatch", DisplayName = "Lucky Hatch", Robux = 49, Id = 0, Effect = "Luck" },
+		{ Key = "Cash5k", DisplayName = "$5,000 Cash", Robux = 49, Id = 0, Cash = 5000 },
+		{ Key = "Cash75k", DisplayName = "$75,000 Cash", Robux = 299, Id = 0, Cash = 75000 },
+		{ Key = "Cash1M", DisplayName = "$1,000,000 Cash", Robux = 1999, Id = 0, Cash = 1000000 },
+		{ Key = "InstantMythic", DisplayName = "Instant Mythic Egg", Robux = 299, Id = 0, Rarity = "Mythic" },
+		{ Key = "StarterPack", DisplayName = "Starter Pack", Robux = 149, Id = 0, Cash = 2500, Rarity = "Rare" },
 	},
 
 	DefenseUpgrades = {
@@ -748,7 +1291,43 @@ function GameInfo.GetRarity(id: string)
 			return rarity
 		end
 	end
+	-- Legacy aliases from older saves
+	if id == "Void" then
+		return GameInfo.GetRarity("Singularity")
+	end
 	return GameInfo.Rarities[1]
+end
+
+function GameInfo.GetMystery(id: string)
+	for _, m in GameInfo.MysteryEggs do
+		if m.Id == id then
+			return m
+		end
+	end
+	return nil
+end
+
+function GameInfo.ShopRarities()
+	local out = {}
+	for _, r in GameInfo.Rarities do
+		if r.ShopDirect then
+			table.insert(out, r)
+		end
+	end
+	return out
+end
+
+function GameInfo.FormatCash(n: number): string
+	n = math.floor(math.clamp(n or 0, 0, GameInfo.MaxCash))
+	local s = tostring(n)
+	local k
+	while true do
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			break
+		end
+	end
+	return "$" .. s
 end
 
 function GameInfo.XPRequiredForLevel(level: number): number
@@ -761,7 +1340,54 @@ end
 
 function GameInfo.MaxEggValue(rarityId: string, mutationMult: number): number
 	local rarity = GameInfo.GetRarity(rarityId)
-	return math.floor(rarity.BaseValue * GameInfo.MaxGrowMultiplier * (mutationMult or 1))
+	local cap = rarity.ValueCap or (rarity.BaseValue * GameInfo.MaxGrowMultiplier)
+	return math.floor(cap * (mutationMult or 1))
+end
+
+-- Lucky buff: Epic+ weights get a nudge (used by mystery rolls)
+function GameInfo.RollMystery(mysteryId: string, luckBonus: number?, rng: Random?): string
+	local pack = GameInfo.GetMystery(mysteryId)
+	if not pack then
+		return "Common"
+	end
+	local random = rng or Random.new()
+	local luck = luckBonus or 0
+	local total = 0
+	local weights = {}
+	for i, entry in pack.Weights do
+		local r = GameInfo.GetRarity(entry.Id)
+		local w = entry.Weight
+		if luck > 0 and r.Rank and r.Rank >= 4 then
+			w = w * (1 + luck * 0.55)
+		end
+		weights[i] = w
+		total += w
+	end
+	local roll = random:NextNumber() * total
+	local acc = 0
+	for i, w in weights do
+		acc += w
+		if roll <= acc then
+			return pack.Weights[i].Id
+		end
+	end
+	return pack.Weights[1].Id
+end
+
+function GameInfo.MysteryOddsText(mysteryId: string): string
+	local pack = GameInfo.GetMystery(mysteryId)
+	if not pack then
+		return ""
+	end
+	local total = 0
+	for _, e in pack.Weights do
+		total += e.Weight
+	end
+	local parts = {}
+	for _, e in pack.Weights do
+		table.insert(parts, string.format("%s %.1f%%", e.Id, (e.Weight / total) * 100))
+	end
+	return table.concat(parts, " · ")
 end
 
 function GameInfo.DefaultProfile()
@@ -772,9 +1398,9 @@ function GameInfo.DefaultProfile()
 		Level = 1,
 		XP = 0,
 		Rebirths = 0,
-		Eggs = {}, -- { rarity, value, mutation, slot, id }
-		Creatures = {}, -- discovered creature ids -> { mutation, count }
-		Discovered = {}, -- creatureId -> true
+		Eggs = {},
+		Creatures = {},
+		Discovered = {},
 		Achievements = {},
 		Quests = { Daily = {}, Weekly = {}, Progress = {} },
 		Daily = { LastClaimDay = 0, Streak = 0 },
@@ -783,6 +1409,8 @@ function GameInfo.DefaultProfile()
 		TutorialDone = false,
 		Title = "Egg Employee",
 		Secrets = {},
+		IndexClaimed = {},
+		LuckUntil = 0,
 		Stats = {
 			Hatched = 0,
 			Sold = 0,
@@ -801,23 +1429,25 @@ return GameInfo
       <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">MonetizationConfig</string>
-          <string name="Source"><![CDATA[-- Monetization is DISABLED until ProductIds are filled with real values.
--- Never prompt purchases with fake IDs.
+          <string name="Source"><![CDATA[-- Monetization stubs. Paste real Creator Hub IDs into GameInfo.Passes / Products (Id = 0 → your ID).
+-- Never prompt purchases with fake IDs while Enabled = false.
 
 local MonetizationConfig = {
 	Enabled = false,
 
 	GamePasses = {
-		-- { Id = 0, Name = "VIP", Description = "Nest glow +10% sell" },
-		-- { Id = 0, Name = "2x Cash", Description = "Double cash gains" },
-		-- { Id = 0, Name = "Extra Slots", Description = "+3 egg slots" },
-		-- { Id = 0, Name = "Fast Sneakers", Description = "Speed boost" },
+		{ Key = "Cash2x", Name = "2x Cash", Robux = 399, Description = "Double cash gains" },
+		{ Key = "NestSlots", Name = "+3 Nest Slots", Robux = 199, Description = "Extra nest capacity" },
+		{ Key = "FastSneakers", Name = "Fast Sneakers", Robux = 99, Description = "Permanent speed boost" },
 	},
 
 	DeveloperProducts = {
-		-- { Id = 0, Name = "Cash Pack S", Cash = 500 },
-		-- { Id = 0, Name = "Escape Card", Effect = "TeleportHome" },
-		-- { Id = 0, Name = "Lucky Hatch", Effect = "LuckBoost", Minutes = 10 },
+		{ Key = "LuckyHatch", Name = "Lucky Hatch", Robux = 49, Effect = "LuckBoost", Minutes = 10 },
+		{ Key = "Cash5k", Name = "$5,000 Cash", Robux = 49, Cash = 5000 },
+		{ Key = "Cash75k", Name = "$75,000 Cash", Robux = 299, Cash = 75000 },
+		{ Key = "Cash1M", Name = "$1,000,000 Cash", Robux = 1999, Cash = 1000000 },
+		{ Key = "InstantMythic", Name = "Instant Mythic Egg", Robux = 299, Rarity = "Mythic" },
+		{ Key = "StarterPack", Name = "Starter Pack", Robux = 149, Cash = 2500, Rarity = "Rare" },
 	},
 
 	Rules = {
@@ -835,18 +1465,15 @@ return MonetizationConfig
       <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Mutations</string>
-          <string name="Source"><![CDATA[local Mutations = {
+          <string name="Source"><![CDATA[-- Hatch mutation roll: Golden ×2 (10%), Neon ×3 (4%), Void ×5 (1%). Rest Normal.
+-- Lucky buff (luckBonus) multiplies non-Normal weights.
+
+local Mutations = {
 	List = {
-		{ Id = "Normal", DisplayName = "Normal", Multiplier = 1, Weight = 70, Color = Color3.fromRGB(230, 230, 230) },
-		{ Id = "Golden", DisplayName = "Golden", Multiplier = 2, Weight = 12, Color = Color3.fromRGB(255, 200, 60) },
-		{ Id = "Neon", DisplayName = "Neon", Multiplier = 3, Weight = 7, Color = Color3.fromRGB(80, 255, 220) },
-		{ Id = "Frozen", DisplayName = "Frozen", Multiplier = 2.5, Weight = 5, Color = Color3.fromRGB(160, 220, 255) },
-		{ Id = "Toxic", DisplayName = "Toxic", Multiplier = 3, Weight = 3.5, Color = Color3.fromRGB(120, 255, 80) },
-		{ Id = "Shadow", DisplayName = "Shadow", Multiplier = 4, Weight = 1.5, Color = Color3.fromRGB(60, 40, 90) },
-		{ Id = "Rainbow", DisplayName = "Rainbow", Multiplier = 5, Weight = 0.6, Color = Color3.fromRGB(255, 120, 200) },
-		{ Id = "Void", DisplayName = "Void", Multiplier = 6, Weight = 0.25, Color = Color3.fromRGB(80, 20, 120) },
-		{ Id = "Cosmic", DisplayName = "Cosmic", Multiplier = 8, Weight = 0.12, Color = Color3.fromRGB(140, 180, 255) },
-		{ Id = "Prismatic", DisplayName = "Prismatic", Multiplier = 10, Weight = 0.03, Color = Color3.fromRGB(255, 255, 255) },
+		{ Id = "Normal", DisplayName = "Normal", Multiplier = 1, Weight = 85, Color = Color3.fromRGB(230, 230, 230) },
+		{ Id = "Golden", DisplayName = "Golden", Multiplier = 2, Weight = 10, Color = Color3.fromRGB(230, 185, 70) },
+		{ Id = "Neon", DisplayName = "Neon", Multiplier = 3, Weight = 4, Color = Color3.fromRGB(90, 210, 200) },
+		{ Id = "Void", DisplayName = "Void", Multiplier = 5, Weight = 1, Color = Color3.fromRGB(70, 40, 110) },
 	},
 }
 
@@ -855,6 +1482,19 @@ function Mutations.Get(id: string)
 		if m.Id == id then
 			return m
 		end
+	end
+	-- Legacy mutations from older saves map to closest new tier
+	local legacy = {
+		Frozen = "Neon",
+		Toxic = "Neon",
+		Shadow = "Void",
+		Rainbow = "Void",
+		Cosmic = "Void",
+		Prismatic = "Void",
+	}
+	local mapped = legacy[id]
+	if mapped then
+		return Mutations.Get(mapped)
 	end
 	return Mutations.List[1]
 end
@@ -1283,47 +1923,41 @@ local DataService
 
 local DEALS = {
 	{
-		Id = "RiskyEpic",
-		DisplayName = "Risky Epic Egg",
-		Price = 180,
+		Id = "ShadyEgg",
+		DisplayName = "Shady Egg",
+		Price = 400,
 		Kind = "egg",
-		Rarity = "Epic",
-		MutationLuck = 2,
-	},
-	{
-		Id = "StolenLegendary",
-		DisplayName = "Hot Legendary",
-		Price = 420,
-		Kind = "egg",
-		Rarity = "Legendary",
+		Rarity = "Arcane",
 		MutationLuck = 1.5,
 	},
 	{
-		Id = "SpeedBuff",
-		DisplayName = "Night Speed Shot",
-		Price = 80,
-		Kind = "buff",
-		Speed = 22,
-		Duration = 45,
+		Id = "LuckyPotion",
+		DisplayName = "Lucky Potion",
+		Price = 1500,
+		Kind = "luck",
+		Duration = 180,
 	},
 	{
-		Id = "MysteryBox",
-		DisplayName = "Mystery Box",
-		Price = 120,
-		Kind = "mystery",
+		Id = "SpeedTonic",
+		DisplayName = "Speed Tonic",
+		Price = 600,
+		Kind = "buff",
+		Speed = 24,
+		Duration = 60,
+	},
+	{
+		Id = "RiskyInfernal",
+		DisplayName = "Hot Infernal",
+		Price = 9000,
+		Kind = "egg",
+		Rarity = "Infernal",
+		MutationLuck = 2,
 	},
 	{
 		Id = "NightPan",
 		DisplayName = "Shadow Pan Charge",
 		Price = 60,
 		Kind = "tool",
-	},
-	{
-		Id = "IllegalMutation",
-		DisplayName = "Illegal Mutation Shot",
-		Price = 200,
-		Kind = "mutation",
-		MutationLuck = 3,
 	},
 }
 
@@ -1375,47 +2009,17 @@ function BlackMarketService.Buy(player: Player, dealId: string): (boolean, strin
 				end
 			end)
 		end
-		return true, "Speed buff active!"
-	elseif deal.Kind == "mystery" then
-		local roll = math.random()
-		if roll < 0.4 then
-			PlayerService.AddCash(player, 200)
-			return true, "Mystery: +$200!"
-		elseif roll < 0.75 then
-			local plot = PlotService.GetPlot(player)
-			if plot then
-				EggService.CreateEggOnPlot(plot, "Rare", "Golden", 200)
-			end
-			return true, "Mystery: Golden Rare egg!"
-		else
-			return true, "Mystery: empty box... Vex laughs."
+		return true, "Speed tonic active!"
+	elseif deal.Kind == "luck" then
+		local profile = PlayerService.GetProfile(player)
+		if profile then
+			profile.LuckUntil = workspace:GetServerTimeNow() + (deal.Duration or 180)
+			DataService.MarkDirty(player)
 		end
+		return true, "Lucky Potion — Epic+ odds boosted for " .. tostring(deal.Duration or 180) .. "s!"
 	elseif deal.Kind == "tool" then
-		-- Shorter frying pan cooldown via attribute
 		player:SetAttribute("NightPanUntil", workspace:GetServerTimeNow() + 60)
 		return true, "Shadow Pan charged for 60s (faster swings)"
-	elseif deal.Kind == "mutation" then
-		local plot = PlotService.GetPlot(player)
-		if not plot then
-			PlayerService.AddCash(player, deal.Price)
-			return false, "Claim a nest first"
-		end
-		-- Risky: random egg with boosted mutation, or get burned
-		if math.random() < 0.25 then
-			return true, "Illegal mutator backfired — Vex kept your cash."
-		end
-		local rarities = { "Rare", "Epic", "Legendary" }
-		local rarityId = rarities[math.random(1, #rarities)]
-		local mutationId = Mutations.Roll(nil, deal.MutationLuck or 3)
-		local rarity = GameInfo.GetRarity(rarityId)
-		local mutation = Mutations.Get(mutationId)
-		local value = math.floor(rarity.BaseValue * mutation.Multiplier * 1.2)
-		local egg = EggService.CreateEggOnPlot(plot, rarityId, mutationId, value)
-		if not egg then
-			PlayerService.AddCash(player, deal.Price)
-			return false, "Nest full"
-		end
-		return true, "Illegal mutation succeeded: " .. rarity.DisplayName .. " (" .. mutationId .. ")"
 	end
 	return false, "Deal failed"
 end
@@ -1959,6 +2563,7 @@ return CitySystems
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
 local Creatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Creatures"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
@@ -1967,7 +2572,7 @@ local CollectionService = {}
 local PlayerService
 local DataService
 
-local MILESTONES = { 5, 10, 25 }
+local MILESTONES = { 5, 10, 25, 40, 60 }
 
 local function updateMuseumProgressWall(player: Player)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
@@ -2010,6 +2615,7 @@ function CollectionService.CheckMilestones(player)
 		return
 	end
 	profile.CollectionRewards = profile.CollectionRewards or {}
+	profile.IndexClaimed = profile.IndexClaimed or {}
 	local count = 0
 	for _ in profile.Discovered or {} do
 		count += 1
@@ -2022,9 +2628,33 @@ function CollectionService.CheckMilestones(player)
 			PlayerService.AddCash(player, reward)
 			Remotes.Event("Notify"):FireClient(player, {
 				kind = "success",
-				text = "Collection milestone " .. m .. "! +$" .. reward,
+				text = "Collection milestone " .. m .. "! +" .. GameInfo.FormatCash(reward),
 			})
 			DataService.MarkDirty(player)
+		end
+	end
+	-- Per-rank index bonuses (scale with egg BaseValue)
+	local discovered = profile.Discovered or {}
+	for _, rarity in GameInfo.Rarities do
+		local pool = Creatures.ByRarity(rarity.Id)
+		if #pool > 0 then
+			local known = 0
+			for _, c in pool do
+				if discovered[c.Id] then
+					known += 1
+				end
+			end
+			local key = "tier_" .. rarity.Id
+			if known >= #pool and not profile.IndexClaimed[key] then
+				profile.IndexClaimed[key] = true
+				local bonus = rarity.IndexBonus or math.floor(rarity.BaseValue * 0.05)
+				PlayerService.AddCash(player, bonus)
+				Remotes.Event("Notify"):FireClient(player, {
+					kind = "success",
+					text = rarity.DisplayName .. " index complete! +" .. GameInfo.FormatCash(bonus),
+				})
+				DataService.MarkDirty(player)
+			end
 		end
 	end
 	task.defer(updateMuseumProgressWall, player)
@@ -2713,6 +3343,56 @@ function EggService.RestoreFromProfile(player: Player)
 	EggService.SyncStealPrompts()
 end
 
+local function playerLuck(player: Player): number
+	local luck = 0
+	local event = EventService and EventService.GetActiveNightEvent()
+	if CycleService.IsNight() and event and event.MutationLuck then
+		luck += event.MutationLuck
+	end
+	local profile = PlayerService.GetProfile(player)
+	if profile and (profile.LuckUntil or 0) > workspace:GetServerTimeNow() then
+		luck += 1
+	end
+	return luck
+end
+
+local function placeBoughtEgg(player: Player, rarityId: string, luck: number): (boolean, string?)
+	local rarity = GameInfo.GetRarity(rarityId)
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "Claim a nest first"
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	local maxSlots = PlotService.GetMaxSlots(player)
+	if folder and #folder:GetChildren() >= maxSlots then
+		return false, "Nest is full"
+	end
+	local mutationId = Mutations.Roll(nil, luck)
+	local mutation = Mutations.Get(mutationId)
+	local value = math.floor(rarity.BaseValue * mutation.Multiplier)
+	local egg = EggService.CreateEggOnPlot(plot, rarity.Id, mutationId, value)
+	if not egg then
+		return false, "Could not place egg"
+	end
+	if mutationId == "Golden" then
+		PlayerService.BumpStat(player, "GoldenMutation", 1)
+	end
+	syncProfileEggs(player)
+	EggService.SyncStealPrompts()
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id, mutation = mutationId })
+	local label = (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName
+	Remotes.Event("Notify"):FireClient(player, { kind = "success", text = "Got " .. label .. "!" })
+	local okFx, EmporiumFX = pcall(function()
+		return require(script.Parent:WaitForChild("EmporiumFX"))
+	end)
+	if okFx and EmporiumFX then
+		task.spawn(function()
+			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
+		end)
+	end
+	return true, "Purchased " .. label .. "!"
+end
+
 function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 	local rarity = nil
 	for _, r in GameInfo.Rarities do
@@ -2724,60 +3404,40 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 	if not rarity then
 		return false, "Unknown egg type"
 	end
-
-	local plot = PlotService.GetPlot(player)
-	if not plot then
+	if not rarity.ShopDirect or not rarity.Price or rarity.Price <= 0 then
+		return false, "Not sold in the shop — try a Mystery Egg"
+	end
+	if not PlotService.GetPlot(player) then
 		return false, "Claim a nest first"
 	end
-
-	-- HUD shop is always available (distance check made the game unplayable)
-
-	local folder = plot:FindFirstChild("Eggs")
-	local maxSlots = PlotService.GetMaxSlots(player)
-	if folder and #folder:GetChildren() >= maxSlots then
-		return false, "Nest is full"
-	end
-
 	if not PlayerService.SpendCash(player, rarity.Price) then
-		return false, "Need $" .. rarity.Price
+		return false, "Need " .. GameInfo.FormatCash(rarity.Price)
 	end
-
-	local luck = 0
-	local event = EventService and EventService.GetActiveNightEvent()
-	if CycleService.IsNight() and event and event.MutationLuck then
-		luck = event.MutationLuck
-	end
-	local mutationId = Mutations.Roll(nil, luck)
-	local mutation = Mutations.Get(mutationId)
-	local value = math.floor(rarity.BaseValue * mutation.Multiplier)
-
-	local egg = EggService.CreateEggOnPlot(plot, rarity.Id, mutationId, value)
-	if not egg then
+	local ok, msg = placeBoughtEgg(player, rarity.Id, playerLuck(player))
+	if not ok then
 		PlayerService.AddCash(player, rarity.Price)
-		return false, "Could not place egg"
 	end
+	return ok, msg
+end
 
-	if mutationId == "Golden" then
-		PlayerService.BumpStat(player, "GoldenMutation", 1)
+function EggService.BuyMystery(player: Player, mysteryId: string): (boolean, string?)
+	local pack = GameInfo.GetMystery(mysteryId)
+	if not pack then
+		return false, "Unknown mystery egg"
 	end
-
-	syncProfileEggs(player)
-	EggService.SyncStealPrompts()
-	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id, mutation = mutationId })
-	Remotes.Event("Notify"):FireClient(player, {
-		kind = "success",
-		text = "Got " .. (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName .. "!",
-	})
-	-- Physical Emporium ceremony
-	local okFx, EmporiumFX = pcall(function()
-		return require(script.Parent:WaitForChild("EmporiumFX"))
-	end)
-	if okFx and EmporiumFX then
-		task.spawn(function()
-			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
-		end)
+	if not PlotService.GetPlot(player) then
+		return false, "Claim a nest first"
 	end
-	return true, "Purchased!"
+	if not PlayerService.SpendCash(player, pack.Price) then
+		return false, "Need " .. GameInfo.FormatCash(pack.Price)
+	end
+	local rolled = GameInfo.RollMystery(mysteryId, playerLuck(player))
+	local ok, msg = placeBoughtEgg(player, rolled, playerLuck(player))
+	if not ok then
+		PlayerService.AddCash(player, pack.Price)
+		return false, msg
+	end
+	return true, "Mystery revealed: " .. (msg or rolled)
 end
 
 function EggService.NearSellPad(player: Player): boolean
@@ -2820,7 +3480,7 @@ function EggService.SellEggs(player: Player): (boolean, string?, number?)
 	PlayerService.BumpStat(player, "Sold", 1)
 	syncProfileEggs(player)
 	Remotes.Event("EggUpdate"):FireClient(player, { action = "sold", amount = total })
-	return true, "Sold eggs for $" .. total, total
+	return true, "Sold eggs for " .. GameInfo.FormatCash(total), total
 end
 
 function EggService.TakeEggModel(egg: Model): (Folder?, any?)
@@ -2863,6 +3523,11 @@ function EggService.Init(deps)
 	Remotes.Function("BuyEgg").OnServerInvoke = function(player, rarityId)
 		if typeof(rarityId) ~= "string" then
 			return { ok = false, message = "Bad request" }
+		end
+		-- Mystery packs use Id from GameInfo.MysteryEggs
+		if GameInfo.GetMystery(rarityId) then
+			local ok, message = EggService.BuyMystery(player, rarityId)
+			return { ok = ok, message = message }
 		end
 		local ok, message = EggService.BuyEgg(player, rarityId)
 		return { ok = ok, message = message }
@@ -3178,7 +3843,7 @@ local function spawnGoldenEgg(atArena: boolean?)
 		local spot = world and world:FindFirstChild("GoldenEggSpot", true)
 		cf = if spot and spot:IsA("BasePart") then spot.CFrame * CFrame.new(0, 3, 0) else CFrame.new(0, 5, 0)
 	end
-	goldenEgg = spawnClaimEgg(parent, cf, "Mythic", "Golden", 5000, "EventGoldenEgg", "ClaimGoldenPrompt")
+	goldenEgg = spawnClaimEgg(parent, cf, "Divine", "Golden", 150000, "EventGoldenEgg", "ClaimGoldenPrompt")
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "event",
 		text = if atArena then "GOLDEN EGG in the ARENA!" else "A GOLDEN EGG appeared in the plaza!",
@@ -3228,7 +3893,7 @@ local function spawnSkyLegendary()
 	if not folder then
 		return
 	end
-	spawnClaimEgg(folder, CFrame.new(0, 88, -330), "Legendary", "Golden", 3500, "SkyLegendaryEgg", "ClaimGoldenPrompt")
+	spawnClaimEgg(folder, CFrame.new(0, 88, -330), "Divine", "Golden", 150000, "SkyLegendaryEgg", "ClaimGoldenPrompt")
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "event",
 		text = "LEGENDARY EGG at SKY NEST — LAUNCH NORTH!",
@@ -4630,12 +5295,11 @@ function MapBuildings.Build(world: Folder)
 	counter(emporium, empCF * CFrame.new(0, 2, -8), Color3.fromRGB(80, 60, 40))
 	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -12), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
 
-	-- Display shelves by rarity
-	for i, rarity in GameInfo.Rarities do
-		if i <= 7 then
-			local x = -24 + (i - 1) * 8
-			displayCase(emporium, empCF * CFrame.new(x, 1.5, -18), rarity.Color, rarity.DisplayName)
-		end
+	-- Display shelves: shop-direct ranks (Common → Arcane)
+	local shopRanks = GameInfo.ShopRarities()
+	for i, rarity in shopRanks do
+		local x = -24 + (i - 1) * 8
+		displayCase(emporium, empCF * CFrame.new(x, 1.5, -18), rarity.Color, rarity.DisplayName)
 	end
 
 	-- Conveyor
@@ -4987,49 +5651,43 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 
-	local sections = {
-		{ "Common", Color3.fromRGB(220, 220, 230), -20 },
-		{ "Rare", Color3.fromRGB(80, 170, 255), -10 },
-		{ "Epic", Color3.fromRGB(180, 90, 255), 0 },
-		{ "Legendary", Color3.fromRGB(255, 190, 60), 10 },
-		{ "Mythic", Color3.fromRGB(255, 70, 130), 20 },
-	}
-	for _, sec in sections do
+	-- All 15 rank displays on pedestals (2 rows)
+	local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	local displayFolder = Instance.new("Folder")
+	displayFolder.Name = "RankDisplays"
+	displayFolder.Parent = museum
+	for i, rarity in GameInfo.Rarities do
+		local col = ((i - 1) % 8)
+		local row = math.floor((i - 1) / 8)
+		local x = -24 + col * 7
+		local z = 6 - row * 14
 		local ped = MapUtil.Part({
-			Name = sec[1] .. "Pedestal",
+			Name = rarity.Id .. "Pedestal",
 			Parent = museum,
-			Size = Vector3.new(4, 2, 4),
-			CFrame = musCF * CFrame.new(sec[3], 2, 8),
-			Color = Color3.fromRGB(60, 50, 40),
+			Size = Vector3.new(3.2, 1.4, 3.2),
+			CFrame = musCF * CFrame.new(x, 1.8, z),
+			Color = Color3.fromRGB(70, 62, 52),
 			Material = Enum.Material.Marble,
 			CanCollide = true,
 		})
-		MapUtil.EggShape(museum, musCF * CFrame.new(sec[3], 4.5, 8), 1.3, sec[2])
-		MapUtil.Label(ped, sec[1], sec[2], 4, 28)
+		MapUtil.Label(ped, rarity.Id, rarity.Color, 3.2, 24)
+		local ok, _ = pcall(function()
+			EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
+		end)
+		if not ok then
+			MapUtil.EggShape(museum, musCF * CFrame.new(x, 3.8, z), 1.1, rarity.Color)
+		end
+		-- Look plaque
+		local plaque = MapUtil.Part({
+			Name = rarity.Id .. "Look",
+			Parent = museum,
+			Size = Vector3.new(3, 0.2, 1.2),
+			CFrame = musCF * CFrame.new(x, 2.6, z + 1.8),
+			Color = Color3.fromRGB(50, 45, 40),
+			CanCollide = false,
+		})
+		MapUtil.Label(plaque, rarity.Look or rarity.DisplayName, Color3.fromRGB(220, 210, 190), 2.5, 18)
 	end
-
-	-- Central trophy + empty mythic showcase
-	MapUtil.Part({
-		Name = "TrophyBase",
-		Parent = museum,
-		Size = Vector3.new(8, 2, 8),
-		CFrame = musCF * CFrame.new(0, 2, -12),
-		Color = GameInfo.Theme.Gold,
-		Material = Enum.Material.Neon,
-		CanCollide = true,
-	})
-	MapUtil.EggShape(museum, musCF * CFrame.new(0, 6, -12), 2.2, GameInfo.Theme.Gold, Color3.fromRGB(255, 255, 220))
-	local empty = MapUtil.Part({
-		Name = "EmptyShowcase",
-		Parent = museum,
-		Size = Vector3.new(6, 8, 6),
-		CFrame = musCF * CFrame.new(0, 5, 16),
-		Color = Color3.fromRGB(180, 220, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.6,
-		CanCollide = false,
-	})
-	MapUtil.Label(empty, "??? RAREST EGG ???", Color3.fromRGB(200, 200, 220), 5, 32)
 
 	-- Progress wall (live-updated by CollectionService)
 	local progressWall = MapUtil.Part({
@@ -5040,19 +5698,20 @@ function MapBuildings.Build(world: Folder)
 		Color = Color3.fromRGB(40, 35, 50),
 		CanCollide = true,
 	})
-	MapUtil.Label(progressWall, "COLLECTION PROGRESS — Discover creatures to fill the wall", GameInfo.Theme.Gold, 5, 36)
-	-- Segment bars representing rarity discovery slots
-	for i, sec in sections do
-		MapUtil.Part({
-			Name = "ProgressBar_" .. sec[1],
-			Parent = museum,
-			Size = Vector3.new(5, 1.2, 0.5),
-			CFrame = musCF * CFrame.new(-12 + (i - 1) * 6, 3.5, -21.5),
-			Color = sec[2],
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.55,
-		})
+	MapUtil.Label(progressWall, "COLLECTION — 15 ranks · 60 creatures", GameInfo.Theme.Gold, 5, 36)
+	for i, rarity in GameInfo.Rarities do
+		if i <= 8 then
+			MapUtil.Part({
+				Name = "ProgressBar_" .. rarity.Id,
+				Parent = museum,
+				Size = Vector3.new(3.2, 1.0, 0.5),
+				CFrame = musCF * CFrame.new(-14 + (i - 1) * 4, 3.2, -21.5),
+				Color = rarity.Color,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Transparency = 0.55,
+			})
+		end
 	end
 
 	local museumPad = MapUtil.Part({
@@ -9248,7 +9907,8 @@ function PlayerService.AddCash(player: Player, amount: number)
 	if not profile then
 		return
 	end
-	profile.Cash = math.max(0, math.floor((profile.Cash or 0) + amount))
+	local maxCash = GameInfo.MaxCash or 1e15
+	profile.Cash = math.clamp(math.floor((profile.Cash or 0) + amount), 0, maxCash)
 	DataService.MarkDirty(player)
 	PlayerService.SyncLeaderstats(player)
 	Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
@@ -9263,7 +9923,7 @@ function PlayerService.SpendCash(player: Player, amount: number): boolean
 	if amount < 0 or profile.Cash < amount then
 		return false
 	end
-	profile.Cash -= amount
+	profile.Cash = math.clamp(profile.Cash - amount, 0, GameInfo.MaxCash or 1e15)
 	DataService.MarkDirty(player)
 	PlayerService.SyncLeaderstats(player)
 	Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
@@ -9908,7 +10568,7 @@ local SECRET_DEFS = {
 	AbandonedNest = { reward = "egg", rarity = "Rare", mutation = "Normal", value = 120, message = "Abandoned nest egg claimed!" },
 	Lighthouse = { reward = "egg", rarity = "Epic", mutation = "Normal", value = 300, message = "Lighthouse vault egg!" },
 	Rooftop = { reward = "cash", amount = 100, message = "Rooftop daily egg stash +$100" },
-	DragonCave = { reward = "egg", rarity = "Legendary", mutation = "Golden", value = 2000, message = "DRAGON CAVE LEGENDARY!" },
+	DragonCave = { reward = "egg", rarity = "Divine", mutation = "Golden", value = 150000, message = "GOLDEN DRAGON — DIVINE!" },
 	SecretNPC = { reward = "cash", amount = 150, message = "Secret NPC slipped you $150..." },
 	BMVault = { reward = "cash", amount = 400, message = "Black Market vault emptied +$400" },
 }
@@ -11688,7 +12348,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 8)
+	world:SetAttribute("MapVersion", 9)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)
@@ -11858,34 +12518,35 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 	end
 
 	if isNight then
-		Lighting.ClockTime = 0.15
-		Lighting.Brightness = 0.45
-		Lighting.Ambient = Color3.fromRGB(25, 15, 50)
-		Lighting.OutdoorAmbient = Color3.fromRGB(40, 25, 70)
+		-- Readable night: still moody, fewer pitch-black blind spots
+		Lighting.ClockTime = 0.4
+		Lighting.Brightness = 0.85
+		Lighting.Ambient = Color3.fromRGB(55, 50, 75)
+		Lighting.OutdoorAmbient = Color3.fromRGB(70, 65, 95)
 		if atmosphere then
-			atmosphere.Density = 0.42
-			atmosphere.Color = Color3.fromRGB(50, 25, 90)
-			atmosphere.Haze = 1.7
+			atmosphere.Density = 0.28
+			atmosphere.Color = Color3.fromRGB(70, 55, 95)
+			atmosphere.Haze = 0.9
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.3
-			cc.Contrast = 0.18
-			cc.TintColor = Color3.fromRGB(180, 140, 255)
+			cc.Saturation = 0.08
+			cc.Contrast = 0.1
+			cc.TintColor = Color3.fromRGB(210, 200, 230)
 		end
 	else
-		Lighting.ClockTime = 14
-		Lighting.Brightness = 2.5
-		Lighting.Ambient = Color3.fromRGB(95, 100, 115)
-		Lighting.OutdoorAmbient = Color3.fromRGB(115, 120, 135)
+		Lighting.ClockTime = 14.5
+		Lighting.Brightness = 2.35
+		Lighting.Ambient = Color3.fromRGB(100, 102, 110)
+		Lighting.OutdoorAmbient = Color3.fromRGB(120, 122, 128)
 		if atmosphere then
-			atmosphere.Density = 0.2
-			atmosphere.Color = Color3.fromRGB(180, 205, 235)
-			atmosphere.Haze = 0.3
+			atmosphere.Density = 0.18
+			atmosphere.Color = Color3.fromRGB(185, 200, 220)
+			atmosphere.Haze = 0.22
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.14
-			cc.Contrast = 0.05
-			cc.TintColor = Color3.fromRGB(255, 255, 255)
+			cc.Saturation = 0.06
+			cc.Contrast = 0.04
+			cc.TintColor = Color3.fromRGB(255, 252, 248)
 		end
 		-- Clear event beam daytime
 		WorldBuilder.ApplyEventBeam(nil)
@@ -12286,7 +12947,7 @@ local function applyProfile(profile: any)
 	if typeof(profile) ~= "table" then
 		return
 	end
-	cashLabel.Text = "$" .. tostring(profile.Cash or 0)
+	cashLabel.Text = GameInfo.FormatCash(profile.Cash or 0)
 	eggsLabel.Text = "Eggs: " .. tostring(profile.Eggs or 0)
 	levelLabel.Text = "Lv " .. tostring(profile.Level or 1)
 	local xp = profile.XP or 0
@@ -12770,7 +13431,7 @@ function ShopUI.Start(hud)
 	hint.TextScaled = true
 	hint.TextColor3 = Color3.fromRGB(180, 190, 220)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.Text = "Tap a rarity below — buys instantly"
+	hint.Text = "Shop: Common→Arcane · Mysteries for rarer ranks"
 	hint.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
@@ -12785,20 +13446,22 @@ function ShopUI.Start(hud)
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = list
 
-	for i, rarity in GameInfo.Rarities do
+	local order = 0
+	local function addBuyRow(id: string, title: string, subtitle: string, color: Color3, height: number?)
+		order += 1
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 48)
-		btn.BackgroundColor3 = Color3.fromRGB(28, 24, 50)
+		btn.Size = UDim2.new(1, 0, 0, height or 56)
+		btn.BackgroundColor3 = Color3.fromRGB(28, 26, 40)
 		btn.Font = Enum.Font.GothamBold
 		btn.TextScaled = true
-		btn.TextColor3 = rarity.Color
-		btn.Text = string.format("%s  $%d", rarity.DisplayName, rarity.Price)
-		btn.LayoutOrder = i
+		btn.TextColor3 = color
+		btn.Text = title .. "\n" .. subtitle
+		btn.LayoutOrder = order
 		btn.Parent = list
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 		btn.MouseButton1Click:Connect(function()
 			local ok, result = pcall(function()
-				return Remotes.Function("BuyEgg"):InvokeServer(rarity.Id)
+				return Remotes.Function("BuyEgg"):InvokeServer(id)
 			end)
 			if ok and typeof(result) == "table" then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
@@ -12806,6 +13469,37 @@ function ShopUI.Start(hud)
 				hud.Toast("Buy failed", "error")
 			end
 		end)
+	end
+
+	for _, rarity in GameInfo.ShopRarities() do
+		addBuyRow(
+			rarity.Id,
+			string.format("%s  %s", rarity.DisplayName, GameInfo.FormatCash(rarity.Price)),
+			rarity.Look or ("Earns " .. tostring(rarity.PassiveIncome) .. "/s"),
+			rarity.Color,
+			58
+		)
+	end
+
+	local divider = Instance.new("TextLabel")
+	divider.Size = UDim2.new(1, 0, 0, 28)
+	divider.BackgroundTransparency = 1
+	divider.Font = Enum.Font.GothamBlack
+	divider.TextScaled = true
+	divider.TextColor3 = Color3.fromRGB(200, 180, 120)
+	divider.Text = "— MYSTERY EGGS —"
+	divider.LayoutOrder = order + 1
+	divider.Parent = list
+	order += 1
+
+	for _, pack in GameInfo.MysteryEggs do
+		addBuyRow(
+			pack.Id,
+			string.format("%s  %s", pack.DisplayName, GameInfo.FormatCash(pack.Price)),
+			(pack.Description or "") .. " · " .. GameInfo.MysteryOddsText(pack.Id),
+			Color3.fromRGB(210, 170, 255),
+			72
+		)
 	end
 
 	local sell = Instance.new("TextButton")
@@ -12894,12 +13588,11 @@ function ShopUI.Start(hud)
 	Instance.new("UIListLayout", bmList).Padding = UDim.new(0, 6)
 
 	local deals = {
-		{ Id = "RiskyEpic", Text = "Risky Epic Egg  $180", Color = Color3.fromRGB(180, 90, 255) },
-		{ Id = "StolenLegendary", Text = "Hot Legendary  $420", Color = Color3.fromRGB(255, 190, 60) },
-		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
-		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
+		{ Id = "ShadyEgg", Text = "Shady Egg  $400", Color = Color3.fromRGB(160, 120, 255) },
+		{ Id = "LuckyPotion", Text = "Lucky Potion  $1,500", Color = Color3.fromRGB(120, 255, 180) },
+		{ Id = "SpeedTonic", Text = "Speed Tonic  $600", Color = Color3.fromRGB(80, 200, 255) },
+		{ Id = "RiskyInfernal", Text = "Hot Infernal  $9,000", Color = Color3.fromRGB(255, 100, 60) },
 		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
-		{ Id = "IllegalMutation", Text = "Illegal Mutation Shot  $200", Color = Color3.fromRGB(255, 80, 100) },
 	}
 	for i, deal in deals do
 		local btn = Instance.new("TextButton")

@@ -328,12 +328,11 @@ function MapBuildings.Build(world: Folder)
 	counter(emporium, empCF * CFrame.new(0, 2, -8), Color3.fromRGB(80, 60, 40))
 	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -12), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
 
-	-- Display shelves by rarity
-	for i, rarity in GameInfo.Rarities do
-		if i <= 7 then
-			local x = -24 + (i - 1) * 8
-			displayCase(emporium, empCF * CFrame.new(x, 1.5, -18), rarity.Color, rarity.DisplayName)
-		end
+	-- Display shelves: shop-direct ranks (Common → Arcane)
+	local shopRanks = GameInfo.ShopRarities()
+	for i, rarity in shopRanks do
+		local x = -24 + (i - 1) * 8
+		displayCase(emporium, empCF * CFrame.new(x, 1.5, -18), rarity.Color, rarity.DisplayName)
 	end
 
 	-- Conveyor
@@ -685,49 +684,43 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 
-	local sections = {
-		{ "Common", Color3.fromRGB(220, 220, 230), -20 },
-		{ "Rare", Color3.fromRGB(80, 170, 255), -10 },
-		{ "Epic", Color3.fromRGB(180, 90, 255), 0 },
-		{ "Legendary", Color3.fromRGB(255, 190, 60), 10 },
-		{ "Mythic", Color3.fromRGB(255, 70, 130), 20 },
-	}
-	for _, sec in sections do
+	-- All 15 rank displays on pedestals (2 rows)
+	local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	local displayFolder = Instance.new("Folder")
+	displayFolder.Name = "RankDisplays"
+	displayFolder.Parent = museum
+	for i, rarity in GameInfo.Rarities do
+		local col = ((i - 1) % 8)
+		local row = math.floor((i - 1) / 8)
+		local x = -24 + col * 7
+		local z = 6 - row * 14
 		local ped = MapUtil.Part({
-			Name = sec[1] .. "Pedestal",
+			Name = rarity.Id .. "Pedestal",
 			Parent = museum,
-			Size = Vector3.new(4, 2, 4),
-			CFrame = musCF * CFrame.new(sec[3], 2, 8),
-			Color = Color3.fromRGB(60, 50, 40),
+			Size = Vector3.new(3.2, 1.4, 3.2),
+			CFrame = musCF * CFrame.new(x, 1.8, z),
+			Color = Color3.fromRGB(70, 62, 52),
 			Material = Enum.Material.Marble,
 			CanCollide = true,
 		})
-		MapUtil.EggShape(museum, musCF * CFrame.new(sec[3], 4.5, 8), 1.3, sec[2])
-		MapUtil.Label(ped, sec[1], sec[2], 4, 28)
+		MapUtil.Label(ped, rarity.Id, rarity.Color, 3.2, 24)
+		local ok, _ = pcall(function()
+			EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
+		end)
+		if not ok then
+			MapUtil.EggShape(museum, musCF * CFrame.new(x, 3.8, z), 1.1, rarity.Color)
+		end
+		-- Look plaque
+		local plaque = MapUtil.Part({
+			Name = rarity.Id .. "Look",
+			Parent = museum,
+			Size = Vector3.new(3, 0.2, 1.2),
+			CFrame = musCF * CFrame.new(x, 2.6, z + 1.8),
+			Color = Color3.fromRGB(50, 45, 40),
+			CanCollide = false,
+		})
+		MapUtil.Label(plaque, rarity.Look or rarity.DisplayName, Color3.fromRGB(220, 210, 190), 2.5, 18)
 	end
-
-	-- Central trophy + empty mythic showcase
-	MapUtil.Part({
-		Name = "TrophyBase",
-		Parent = museum,
-		Size = Vector3.new(8, 2, 8),
-		CFrame = musCF * CFrame.new(0, 2, -12),
-		Color = GameInfo.Theme.Gold,
-		Material = Enum.Material.Neon,
-		CanCollide = true,
-	})
-	MapUtil.EggShape(museum, musCF * CFrame.new(0, 6, -12), 2.2, GameInfo.Theme.Gold, Color3.fromRGB(255, 255, 220))
-	local empty = MapUtil.Part({
-		Name = "EmptyShowcase",
-		Parent = museum,
-		Size = Vector3.new(6, 8, 6),
-		CFrame = musCF * CFrame.new(0, 5, 16),
-		Color = Color3.fromRGB(180, 220, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.6,
-		CanCollide = false,
-	})
-	MapUtil.Label(empty, "??? RAREST EGG ???", Color3.fromRGB(200, 200, 220), 5, 32)
 
 	-- Progress wall (live-updated by CollectionService)
 	local progressWall = MapUtil.Part({
@@ -738,19 +731,20 @@ function MapBuildings.Build(world: Folder)
 		Color = Color3.fromRGB(40, 35, 50),
 		CanCollide = true,
 	})
-	MapUtil.Label(progressWall, "COLLECTION PROGRESS — Discover creatures to fill the wall", GameInfo.Theme.Gold, 5, 36)
-	-- Segment bars representing rarity discovery slots
-	for i, sec in sections do
-		MapUtil.Part({
-			Name = "ProgressBar_" .. sec[1],
-			Parent = museum,
-			Size = Vector3.new(5, 1.2, 0.5),
-			CFrame = musCF * CFrame.new(-12 + (i - 1) * 6, 3.5, -21.5),
-			Color = sec[2],
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.55,
-		})
+	MapUtil.Label(progressWall, "COLLECTION — 15 ranks · 60 creatures", GameInfo.Theme.Gold, 5, 36)
+	for i, rarity in GameInfo.Rarities do
+		if i <= 8 then
+			MapUtil.Part({
+				Name = "ProgressBar_" .. rarity.Id,
+				Parent = museum,
+				Size = Vector3.new(3.2, 1.0, 0.5),
+				CFrame = musCF * CFrame.new(-14 + (i - 1) * 4, 3.2, -21.5),
+				Color = rarity.Color,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Transparency = 0.55,
+			})
+		end
 	end
 
 	local museumPad = MapUtil.Part({

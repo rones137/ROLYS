@@ -86,7 +86,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 8)
+	world:SetAttribute("MapVersion", 9)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)
@@ -256,34 +256,35 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 	end
 
 	if isNight then
-		Lighting.ClockTime = 0.15
-		Lighting.Brightness = 0.45
-		Lighting.Ambient = Color3.fromRGB(25, 15, 50)
-		Lighting.OutdoorAmbient = Color3.fromRGB(40, 25, 70)
+		-- Readable night: still moody, fewer pitch-black blind spots
+		Lighting.ClockTime = 0.4
+		Lighting.Brightness = 0.85
+		Lighting.Ambient = Color3.fromRGB(55, 50, 75)
+		Lighting.OutdoorAmbient = Color3.fromRGB(70, 65, 95)
 		if atmosphere then
-			atmosphere.Density = 0.42
-			atmosphere.Color = Color3.fromRGB(50, 25, 90)
-			atmosphere.Haze = 1.7
+			atmosphere.Density = 0.28
+			atmosphere.Color = Color3.fromRGB(70, 55, 95)
+			atmosphere.Haze = 0.9
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.3
-			cc.Contrast = 0.18
-			cc.TintColor = Color3.fromRGB(180, 140, 255)
+			cc.Saturation = 0.08
+			cc.Contrast = 0.1
+			cc.TintColor = Color3.fromRGB(210, 200, 230)
 		end
 	else
-		Lighting.ClockTime = 14
-		Lighting.Brightness = 2.5
-		Lighting.Ambient = Color3.fromRGB(95, 100, 115)
-		Lighting.OutdoorAmbient = Color3.fromRGB(115, 120, 135)
+		Lighting.ClockTime = 14.5
+		Lighting.Brightness = 2.35
+		Lighting.Ambient = Color3.fromRGB(100, 102, 110)
+		Lighting.OutdoorAmbient = Color3.fromRGB(120, 122, 128)
 		if atmosphere then
-			atmosphere.Density = 0.2
-			atmosphere.Color = Color3.fromRGB(180, 205, 235)
-			atmosphere.Haze = 0.3
+			atmosphere.Density = 0.18
+			atmosphere.Color = Color3.fromRGB(185, 200, 220)
+			atmosphere.Haze = 0.22
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.14
-			cc.Contrast = 0.05
-			cc.TintColor = Color3.fromRGB(255, 255, 255)
+			cc.Saturation = 0.06
+			cc.Contrast = 0.04
+			cc.TintColor = Color3.fromRGB(255, 252, 248)
 		end
 		-- Clear event beam daytime
 		WorldBuilder.ApplyEventBeam(nil)

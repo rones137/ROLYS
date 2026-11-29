@@ -68,7 +68,8 @@ function PlayerService.AddCash(player: Player, amount: number)
 	if not profile then
 		return
 	end
-	profile.Cash = math.max(0, math.floor((profile.Cash or 0) + amount))
+	local maxCash = GameInfo.MaxCash or 1e15
+	profile.Cash = math.clamp(math.floor((profile.Cash or 0) + amount), 0, maxCash)
 	DataService.MarkDirty(player)
 	PlayerService.SyncLeaderstats(player)
 	Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
@@ -83,7 +84,7 @@ function PlayerService.SpendCash(player: Player, amount: number): boolean
 	if amount < 0 or profile.Cash < amount then
 		return false
 	end
-	profile.Cash -= amount
+	profile.Cash = math.clamp(profile.Cash - amount, 0, GameInfo.MaxCash or 1e15)
 	DataService.MarkDirty(player)
 	PlayerService.SyncLeaderstats(player)
 	Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))

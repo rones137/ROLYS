@@ -1,15 +1,12 @@
+-- Hatch mutation roll: Golden ×2 (10%), Neon ×3 (4%), Void ×5 (1%). Rest Normal.
+-- Lucky buff (luckBonus) multiplies non-Normal weights.
+
 local Mutations = {
 	List = {
-		{ Id = "Normal", DisplayName = "Normal", Multiplier = 1, Weight = 70, Color = Color3.fromRGB(230, 230, 230) },
-		{ Id = "Golden", DisplayName = "Golden", Multiplier = 2, Weight = 12, Color = Color3.fromRGB(255, 200, 60) },
-		{ Id = "Neon", DisplayName = "Neon", Multiplier = 3, Weight = 7, Color = Color3.fromRGB(80, 255, 220) },
-		{ Id = "Frozen", DisplayName = "Frozen", Multiplier = 2.5, Weight = 5, Color = Color3.fromRGB(160, 220, 255) },
-		{ Id = "Toxic", DisplayName = "Toxic", Multiplier = 3, Weight = 3.5, Color = Color3.fromRGB(120, 255, 80) },
-		{ Id = "Shadow", DisplayName = "Shadow", Multiplier = 4, Weight = 1.5, Color = Color3.fromRGB(60, 40, 90) },
-		{ Id = "Rainbow", DisplayName = "Rainbow", Multiplier = 5, Weight = 0.6, Color = Color3.fromRGB(255, 120, 200) },
-		{ Id = "Void", DisplayName = "Void", Multiplier = 6, Weight = 0.25, Color = Color3.fromRGB(80, 20, 120) },
-		{ Id = "Cosmic", DisplayName = "Cosmic", Multiplier = 8, Weight = 0.12, Color = Color3.fromRGB(140, 180, 255) },
-		{ Id = "Prismatic", DisplayName = "Prismatic", Multiplier = 10, Weight = 0.03, Color = Color3.fromRGB(255, 255, 255) },
+		{ Id = "Normal", DisplayName = "Normal", Multiplier = 1, Weight = 85, Color = Color3.fromRGB(230, 230, 230) },
+		{ Id = "Golden", DisplayName = "Golden", Multiplier = 2, Weight = 10, Color = Color3.fromRGB(230, 185, 70) },
+		{ Id = "Neon", DisplayName = "Neon", Multiplier = 3, Weight = 4, Color = Color3.fromRGB(90, 210, 200) },
+		{ Id = "Void", DisplayName = "Void", Multiplier = 5, Weight = 1, Color = Color3.fromRGB(70, 40, 110) },
 	},
 }
 
@@ -18,6 +15,19 @@ function Mutations.Get(id: string)
 		if m.Id == id then
 			return m
 		end
+	end
+	-- Legacy mutations from older saves map to closest new tier
+	local legacy = {
+		Frozen = "Neon",
+		Toxic = "Neon",
+		Shadow = "Void",
+		Rainbow = "Void",
+		Cosmic = "Void",
+		Prismatic = "Void",
+	}
+	local mapped = legacy[id]
+	if mapped then
+		return Mutations.Get(mapped)
 	end
 	return Mutations.List[1]
 end

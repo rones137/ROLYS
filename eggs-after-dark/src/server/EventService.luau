@@ -85,7 +85,7 @@ local function spawnGoldenEgg(atArena: boolean?)
 		local spot = world and world:FindFirstChild("GoldenEggSpot", true)
 		cf = if spot and spot:IsA("BasePart") then spot.CFrame * CFrame.new(0, 3, 0) else CFrame.new(0, 5, 0)
 	end
-	goldenEgg = spawnClaimEgg(parent, cf, "Mythic", "Golden", 5000, "EventGoldenEgg", "ClaimGoldenPrompt")
+	goldenEgg = spawnClaimEgg(parent, cf, "Divine", "Golden", 150000, "EventGoldenEgg", "ClaimGoldenPrompt")
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "event",
 		text = if atArena then "GOLDEN EGG in the ARENA!" else "A GOLDEN EGG appeared in the plaza!",
@@ -135,7 +135,7 @@ local function spawnSkyLegendary()
 	if not folder then
 		return
 	end
-	spawnClaimEgg(folder, CFrame.new(0, 88, -330), "Legendary", "Golden", 3500, "SkyLegendaryEgg", "ClaimGoldenPrompt")
+	spawnClaimEgg(folder, CFrame.new(0, 88, -330), "Divine", "Golden", 150000, "SkyLegendaryEgg", "ClaimGoldenPrompt")
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "event",
 		text = "LEGENDARY EGG at SKY NEST — LAUNCH NORTH!",
