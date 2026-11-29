@@ -1,11 +1,20 @@
-# Eggs After Dark
+# Eggs After Dark — Egg City (The Neon Nest)
 
-Neon underground egg-smuggling city for Roblox.
+## How to play (important)
 
-**Day:** buy eggs, hatch creatures, upgrade your nest, sell at the market.  
-**Night:** steal, carry, stash — or get frying-panned.
+The city is built when the **server runs**.
 
-## Play
+1. Download / open `EggsAfterDark.rbxlx` in **Roblox Studio**
+2. Press **Play** (F5) — do **not** just look at the empty editor view
+3. You should spawn at the plaza with a giant egg, shop pad, nests, HUD **SHOP** + **SELL** buttons
+
+If you only open the file without Play, you’ll see a green baseplate and a “PRESS PLAY” sign. That is normal.
+
+### One-click zip
+
+Open `PLAY.zip` → `EggsAfterDark.rbxlx` → **Play (F5)**.
+
+### Rojo live sync
 
 ```sh
 cd eggs-after-dark
@@ -13,22 +22,20 @@ rokit install
 rojo serve
 ```
 
-Studio → Rojo plugin → **Connect** → **Play**.
+Studio → Rojo plugin → Connect → **Play**.
 
-Or open `EggsAfterDark.rbxlx` in Studio and Play.
+Enable **Game Settings → Security → Studio Access to API Services** if you want saving in Studio.
 
-Enable **Studio Access to API Services** if you want DataStores to save in Studio tests.
+## Controls
 
-## Systems
+| UI | What it does |
+|----|----------------|
+| **SHOP** (right) | Buy Common→Arcane + Mystery Eggs |
+| **SELL ALL EGGS** (right) | Sell nest eggs for cash |
+| Bottom nav | Bag, Nest upgrades, Quests, More (codes) |
+| Green sell pad | Sell via proximity prompt |
+| Mutation Lab (east) | Re-roll mutations |
 
-| Area | Features |
-|------|----------|
-| World | Night Market plaza, shop, black market, museum, rebirth shrine, arena, 8 nests |
-| Eggs | Procedural models, mutations, growth caps, hatch reveals |
-| Creatures | 30+ collectibles + collection index |
-| Heists | Steal / beacon / deposit streaks / Frying Pan / lockdown / defenses |
-| Events | Blood Moon, Fog, Golden Egg, Egg Rain, and more |
-| Meta | XP, quests, daily streak, rebirth, achievements, leaderboards |
-| UI | Mobile bottom nav, toggle panels |
+## Docs
 
-See **PROJECT_STATUS.md** for implementation status and **CONNECT.md** for Rojo setup.
+- Economy / 15 ranks: `docs/README.md`

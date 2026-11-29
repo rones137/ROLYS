@@ -26,48 +26,25 @@ DataService.Init()
 PlayerService.Init({ DataService = DataService })
 PlotService.Init()
 
--- Build world AFTER remotes exist; never let a map error kill buy/sell handlers
+-- Build world AFTER remotes exist. WorldBuilder never leaves an empty place.
 local buildOk, buildErr = pcall(function()
 	WorldBuilder.Build()
 end)
 if not buildOk then
 	warn("[EggsAfterDark] WorldBuilder.Build FAILED:", buildErr)
-	-- Minimal fallback so nests/shop pads still exist
+end
+-- Visibility check
+do
 	local world = workspace:FindFirstChild("EggsAfterDarkWorld")
-	if not world then
-		world = Instance.new("Folder")
-		world.Name = "EggsAfterDarkWorld"
-		world.Parent = workspace
-	end
-	if not world:FindFirstChild("Plots") then
-		local plots = Instance.new("Folder")
-		plots.Name = "Plots"
-		plots.Parent = world
-		for i = 1, 8 do
-			local plot = Instance.new("Folder")
-			plot.Name = "Plot" .. i
-			plot.Parent = plots
-			local owner = Instance.new("ObjectValue")
-			owner.Name = "Owner"
-			owner.Parent = plot
-			Instance.new("Folder", plot).Name = "Eggs"
-			local nest = Instance.new("Part")
-			nest.Name = "NestPad"
-			nest.Anchored = true
-			nest.Size = Vector3.new(22, 1, 22)
-			nest.Position = Vector3.new((i - 4.5) * 30, 1, 80)
-			nest.Color = Color3.fromRGB(60, 50, 40)
-			nest.Parent = plot
-			local spawn = Instance.new("SpawnLocation")
-			spawn.Name = "PlotSpawn"
-			spawn.Anchored = true
-			spawn.Size = Vector3.new(6, 1, 6)
-			spawn.Position = nest.Position + Vector3.new(0, 2, 10)
-			spawn.Duration = 0
-			spawn.Neutral = true
-			spawn.Parent = plot
+	local n = 0
+	if world then
+		for _, d in world:GetDescendants() do
+			if d:IsA("BasePart") then
+				n += 1
+			end
 		end
 	end
+	print(string.format("[EggsAfterDark] workspace world parts=%d buildOk=%s", n, tostring(buildOk)))
 end
 
 CycleService.Start(WorldBuilder)

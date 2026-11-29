@@ -31,22 +31,79 @@
         "$className": "Part",
         "$properties": {
           "Anchored": true,
-          "Color": [
-            0.38823,
-            0.37254,
-            0.38823
-          ],
+          "Color": [0.27, 0.63, 0.35],
+          "Material": "Grass",
           "Locked": true,
-          "Position": [
-            0,
-            -10,
-            0
-          ],
-          "Size": [
-            512,
-            20,
-            512
-          ]
+          "Position": [0, -10, 0],
+          "Size": [512, 20, 512]
+        }
+      },
+      "EggsAfterDarkWorld": {
+        "$className": "Folder",
+        "PressPlaySign": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Color": [0.15, 0.55, 0.85],
+            "Material": "Neon",
+            "Size": [80, 20, 4],
+            "Position": [0, 30, -40]
+          },
+          "Billboard": {
+            "$className": "BillboardGui",
+            "$properties": {
+              "Size": { "UDim2": [[0, 500], [0, 120]] },
+              "StudsOffset": [0, 8, 0],
+              "AlwaysOnTop": true
+            },
+            "Text": {
+              "$className": "TextLabel",
+              "$properties": {
+                "BackgroundTransparency": 1,
+                "Size": { "UDim2": [[1, 0], [1, 0]] },
+                "Text": "EGG CITY — PRESS PLAY (F5)",
+                "TextScaled": true,
+                "Font": "GothamBlack",
+                "TextColor3": [1, 0.92, 0.45]
+              }
+            }
+          }
+        },
+        "PreviewEgg": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Shape": "Ball",
+            "Color": [1, 0.85, 0.4],
+            "Material": "SmoothPlastic",
+            "Size": [24, 30, 24],
+            "Position": [0, 18, 0]
+          }
+        },
+        "PreviewPlaza": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Color": [0.75, 0.75, 0.8],
+            "Material": "Concrete",
+            "Size": [120, 2, 120],
+            "Position": [0, 1, 0]
+          }
+        },
+        "CitySpawn": {
+          "$className": "SpawnLocation",
+          "$properties": {
+            "Anchored": true,
+            "Duration": 0,
+            "Neutral": true,
+            "Enabled": true,
+            "Size": [12, 1, 12],
+            "Position": [0, 3, 40],
+            "Color": [0.3, 0.8, 1]
+          }
         }
       }
     },
