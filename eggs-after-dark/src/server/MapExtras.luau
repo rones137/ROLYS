@@ -470,10 +470,12 @@ function MapExtras.BuildSewers(world: Folder)
 	})
 
 	-- Walkable stair wells (not instant teleports) + optional hatch prompt
+	-- Prompt: behind Black Market, near Museum, southern road edge (+ BM link)
 	local entrances = {
 		{ Name = "SewerEntrance_NightMarket", Pos = Vector3.new(15, 1.5, 130), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 60) },
 		{ Name = "SewerEntrance_Museum", Pos = Vector3.new(-130, 1.5, 15), Dir = Vector3.new(1, 0, 0), Dest = CFrame.new(-80, y + 2, 0) },
 		{ Name = "SewerEntrance_Outer", Pos = Vector3.new(0, 1.5, 200), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 0) },
+		{ Name = "SewerEntrance_BlackMarket", Pos = Vector3.new(145, 1.5, 40), Dir = Vector3.new(-1, 0, 0), Dest = CFrame.new(80, y + 2, -40) },
 	}
 	for _, e in entrances do
 		local hatch = MapUtil.Part({

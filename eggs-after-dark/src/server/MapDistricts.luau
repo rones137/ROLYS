@@ -113,7 +113,7 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		CanCollide = true,
 	})
 
-	-- Picnic
+	-- Picnic area (table + benches + flower ring)
 	MapUtil.Part({
 		Name = "PicnicTable",
 		Parent = folder,
@@ -122,6 +122,38 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		Color = WOOD,
 		CanCollide = true,
 	})
+	for _, ox in { -5, 5 } do
+		MapUtil.Part({
+			Name = "PicnicBench",
+			Parent = folder,
+			Size = Vector3.new(7, 1.2, 2),
+			CFrame = CFrame.new(cx - 40 + ox, 1.5, cz + 30),
+			Color = WOOD,
+			CanCollide = true,
+		})
+	end
+	for i = 1, 8 do
+		local a = (i / 8) * math.pi * 2
+		MapUtil.Part({
+			Name = "FlowerBed",
+			Parent = folder,
+			Size = Vector3.new(4, 0.7, 4),
+			CFrame = CFrame.new(cx - 40 + math.cos(a) * 14, 1.2, cz + 30 + math.sin(a) * 14),
+			Color = Color3.fromRGB(50, 130, 70),
+			Material = Enum.Material.Grass,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "Flowers",
+			Parent = folder,
+			Size = Vector3.new(3, 0.5, 3),
+			CFrame = CFrame.new(cx - 40 + math.cos(a) * 14, 1.7, cz + 30 + math.sin(a) * 14),
+			Color = if i % 2 == 0 then Color3.fromRGB(255, 140, 180) else Color3.fromRGB(255, 200, 80),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.4,
+		})
+	end
 
 	-- Giant tree + secret room
 	local giant = MapUtil.Part({
