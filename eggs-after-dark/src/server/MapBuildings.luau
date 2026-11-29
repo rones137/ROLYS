@@ -150,6 +150,54 @@ local function shell(
 		Transparency = 0.2,
 	})
 
+	-- Corner towers + mid-wall trim (breaks the plain rectangle silhouette)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			MapUtil.Part({
+				Name = "CornerTower",
+				Parent = model,
+				Size = Vector3.new(3.5, size.Y + 4, 3.5),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y / 2 + 2, sz * (size.Z / 2 - 1)),
+				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.15),
+				Material = Enum.Material.Brick,
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "CornerCap",
+				Parent = model,
+				Size = Vector3.new(4.2, 1.2, 4.2),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y + 4.5, sz * (size.Z / 2 - 1)),
+				Color = accent,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Transparency = 0.2,
+			})
+		end
+	end
+	MapUtil.Part({
+		Name = "TrimBand",
+		Parent = model,
+		Size = Vector3.new(size.X + 1, 0.6, size.Z + 1),
+		CFrame = cf * CFrame.new(0, size.Y * 0.55, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.45,
+	})
+	-- Side glass panels for silhouette interest
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "SideGlass",
+			Parent = model,
+			Size = Vector3.new(0.4, size.Y * 0.45, size.Z * 0.35),
+			CFrame = cf * CFrame.new(side * (size.X / 2 - 0.2), size.Y * 0.4, 0),
+			Color = Color3.fromRGB(150, 220, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.45,
+			CanCollide = false,
+		})
+	end
+
 	return model
 end
 

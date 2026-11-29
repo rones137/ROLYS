@@ -143,7 +143,16 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		Material = Enum.Material.Grass,
 		CanCollide = false,
 	})
-	-- Hollow secret
+	-- Hollow secret with real doorway into the trunk
+	MapUtil.Part({
+		Name = "TrunkDoorway",
+		Parent = folder,
+		Size = Vector3.new(5, 7, 4),
+		CFrame = CFrame.new(cx - 50, 4.5, cz - 32),
+		Color = Color3.fromRGB(40, 25, 15),
+		CanCollide = false,
+		Transparency = 0.4,
+	})
 	MapUtil.Part({
 		Name = "SecretRoom",
 		Parent = folder,
@@ -151,11 +160,16 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		CFrame = CFrame.new(cx - 50, 5, cz - 40),
 		Color = Color3.fromRGB(60, 40, 25),
 		CanCollide = false,
-		Transparency = 0.5,
+		Transparency = 0.35,
 	})
 	local secretEgg = MapUtil.EggShape(folder, CFrame.new(cx - 50, 4, cz - 40), 1.5, GOLD, Color3.fromRGB(255, 240, 180))
 	secretEgg.Name = "HiddenEgg_GiantTree"
-	MapUtil.Label(giant, "ANCIENT NEST TREE", Color3.fromRGB(180, 255, 180), 22, 36)
+	MapUtil.Label(giant, "ANCIENT NEST TREE — hollow?", Color3.fromRGB(180, 255, 180), 22, 36)
+	MapUtil.ClueTrail(folder, {
+		Vector3.new(cx - 40, 1.3, cz - 30),
+		Vector3.new(cx - 48, 1.3, cz - 34),
+		Vector3.new(cx - 50, 1.3, cz - 38),
+	}, GOLD, "inside")
 
 	-- Small cave
 	MapUtil.Part({
@@ -297,6 +311,38 @@ function MapDistricts.BuildHarbor(world: Folder)
 			CanCollide = true,
 		})
 	end
+	-- Rope lines along docks
+	for i = 1, 3 do
+		MapUtil.Part({
+			Name = "Rope",
+			Parent = folder,
+			Size = Vector3.new(0.4, 0.4, 40),
+			CFrame = CFrame.new(cx - 40 + i * 30, 3.5, cz + 55),
+			Color = Color3.fromRGB(160, 130, 80),
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+		})
+	end
+	-- Coastal shack
+	MapUtil.Part({
+		Name = "HarborShack",
+		Parent = folder,
+		Size = Vector3.new(18, 10, 14),
+		CFrame = CFrame.new(cx - 10, 6, cz + 5),
+		Color = Color3.fromRGB(160, 120, 80),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HarborShackRoof",
+		Parent = folder,
+		Size = Vector3.new(20, 1.5, 16),
+		CFrame = CFrame.new(cx - 10, 12, cz + 5),
+		Color = Color3.fromRGB(100, 60, 50),
+		CanCollide = true,
+	})
+	MapUtil.Label(folder:FindFirstChild("HarborShack") :: BasePart, "DOCK OFFICE", WOOD, 6, 28)
+
 	MapUtil.Part({
 		Name = "FishingPlatform",
 		Parent = folder,
@@ -486,6 +532,45 @@ function MapDistricts.BuildEventArena(world: Folder)
 				CFrame = CFrame.new(cx + math.cos(a) * rad, 1 + ring, cz + math.sin(a) * rad)
 					* CFrame.Angles(0, -a, 0),
 				Color = Color3.fromRGB(60, 40, 80),
+				CanCollide = true,
+			})
+		end
+	end
+
+	-- Elevated spectator balconies (watch without being in the arena)
+	for i = 1, 4 do
+		local a = (i - 1) * math.pi / 2 + math.pi / 4
+		local bx = cx + math.cos(a) * 78
+		local bz = cz + math.sin(a) * 78
+		local balcony = MapUtil.Part({
+			Name = "Balcony",
+			Parent = folder,
+			Size = Vector3.new(18, 1.2, 10),
+			CFrame = CFrame.new(bx, 10, bz) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(70, 55, 90),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "BalconyRail",
+			Parent = folder,
+			Size = Vector3.new(18, 2, 0.4),
+			CFrame = CFrame.new(bx, 11.5, bz) * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -4.5),
+			Color = ORANGE,
+			Material = Enum.Material.Neon,
+			CanCollide = true,
+			Transparency = 0.3,
+		})
+		if i == 1 then
+			MapUtil.Label(balcony, "SPECTATORS", ORANGE, 3, 28)
+		end
+		for step = 1, 8 do
+			MapUtil.Part({
+				Name = "BalconyStair",
+				Parent = folder,
+				Size = Vector3.new(5, 0.5, 2.5),
+				CFrame = CFrame.new(bx - math.cos(a) * (12 + step * 2), 1 + step * 1.1, bz - math.sin(a) * (12 + step * 2)),
+				Color = Color3.fromRGB(80, 70, 95),
 				CanCollide = true,
 			})
 		end

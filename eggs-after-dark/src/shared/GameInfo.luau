@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.3.1",
+	Version = "2.4.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)

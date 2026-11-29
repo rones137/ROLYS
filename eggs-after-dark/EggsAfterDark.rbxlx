@@ -546,7 +546,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.3.1",
+	Version = "2.4.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -4426,6 +4426,54 @@ local function shell(
 		Transparency = 0.2,
 	})
 
+	-- Corner towers + mid-wall trim (breaks the plain rectangle silhouette)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			MapUtil.Part({
+				Name = "CornerTower",
+				Parent = model,
+				Size = Vector3.new(3.5, size.Y + 4, 3.5),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y / 2 + 2, sz * (size.Z / 2 - 1)),
+				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.15),
+				Material = Enum.Material.Brick,
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "CornerCap",
+				Parent = model,
+				Size = Vector3.new(4.2, 1.2, 4.2),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y + 4.5, sz * (size.Z / 2 - 1)),
+				Color = accent,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Transparency = 0.2,
+			})
+		end
+	end
+	MapUtil.Part({
+		Name = "TrimBand",
+		Parent = model,
+		Size = Vector3.new(size.X + 1, 0.6, size.Z + 1),
+		CFrame = cf * CFrame.new(0, size.Y * 0.55, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.45,
+	})
+	-- Side glass panels for silhouette interest
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "SideGlass",
+			Parent = model,
+			Size = Vector3.new(0.4, size.Y * 0.45, size.Z * 0.35),
+			CFrame = cf * CFrame.new(side * (size.X / 2 - 0.2), size.Y * 0.4, 0),
+			Color = Color3.fromRGB(150, 220, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.45,
+			CanCollide = false,
+		})
+	end
+
 	return model
 end
 
@@ -5267,7 +5315,16 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		Material = Enum.Material.Grass,
 		CanCollide = false,
 	})
-	-- Hollow secret
+	-- Hollow secret with real doorway into the trunk
+	MapUtil.Part({
+		Name = "TrunkDoorway",
+		Parent = folder,
+		Size = Vector3.new(5, 7, 4),
+		CFrame = CFrame.new(cx - 50, 4.5, cz - 32),
+		Color = Color3.fromRGB(40, 25, 15),
+		CanCollide = false,
+		Transparency = 0.4,
+	})
 	MapUtil.Part({
 		Name = "SecretRoom",
 		Parent = folder,
@@ -5275,11 +5332,16 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		CFrame = CFrame.new(cx - 50, 5, cz - 40),
 		Color = Color3.fromRGB(60, 40, 25),
 		CanCollide = false,
-		Transparency = 0.5,
+		Transparency = 0.35,
 	})
 	local secretEgg = MapUtil.EggShape(folder, CFrame.new(cx - 50, 4, cz - 40), 1.5, GOLD, Color3.fromRGB(255, 240, 180))
 	secretEgg.Name = "HiddenEgg_GiantTree"
-	MapUtil.Label(giant, "ANCIENT NEST TREE", Color3.fromRGB(180, 255, 180), 22, 36)
+	MapUtil.Label(giant, "ANCIENT NEST TREE — hollow?", Color3.fromRGB(180, 255, 180), 22, 36)
+	MapUtil.ClueTrail(folder, {
+		Vector3.new(cx - 40, 1.3, cz - 30),
+		Vector3.new(cx - 48, 1.3, cz - 34),
+		Vector3.new(cx - 50, 1.3, cz - 38),
+	}, GOLD, "inside")
 
 	-- Small cave
 	MapUtil.Part({
@@ -5421,6 +5483,38 @@ function MapDistricts.BuildHarbor(world: Folder)
 			CanCollide = true,
 		})
 	end
+	-- Rope lines along docks
+	for i = 1, 3 do
+		MapUtil.Part({
+			Name = "Rope",
+			Parent = folder,
+			Size = Vector3.new(0.4, 0.4, 40),
+			CFrame = CFrame.new(cx - 40 + i * 30, 3.5, cz + 55),
+			Color = Color3.fromRGB(160, 130, 80),
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+		})
+	end
+	-- Coastal shack
+	MapUtil.Part({
+		Name = "HarborShack",
+		Parent = folder,
+		Size = Vector3.new(18, 10, 14),
+		CFrame = CFrame.new(cx - 10, 6, cz + 5),
+		Color = Color3.fromRGB(160, 120, 80),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HarborShackRoof",
+		Parent = folder,
+		Size = Vector3.new(20, 1.5, 16),
+		CFrame = CFrame.new(cx - 10, 12, cz + 5),
+		Color = Color3.fromRGB(100, 60, 50),
+		CanCollide = true,
+	})
+	MapUtil.Label(folder:FindFirstChild("HarborShack") :: BasePart, "DOCK OFFICE", WOOD, 6, 28)
+
 	MapUtil.Part({
 		Name = "FishingPlatform",
 		Parent = folder,
@@ -5615,6 +5709,45 @@ function MapDistricts.BuildEventArena(world: Folder)
 		end
 	end
 
+	-- Elevated spectator balconies (watch without being in the arena)
+	for i = 1, 4 do
+		local a = (i - 1) * math.pi / 2 + math.pi / 4
+		local bx = cx + math.cos(a) * 78
+		local bz = cz + math.sin(a) * 78
+		local balcony = MapUtil.Part({
+			Name = "Balcony",
+			Parent = folder,
+			Size = Vector3.new(18, 1.2, 10),
+			CFrame = CFrame.new(bx, 10, bz) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(70, 55, 90),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "BalconyRail",
+			Parent = folder,
+			Size = Vector3.new(18, 2, 0.4),
+			CFrame = CFrame.new(bx, 11.5, bz) * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -4.5),
+			Color = ORANGE,
+			Material = Enum.Material.Neon,
+			CanCollide = true,
+			Transparency = 0.3,
+		})
+		if i == 1 then
+			MapUtil.Label(balcony, "SPECTATORS", ORANGE, 3, 28)
+		end
+		for step = 1, 8 do
+			MapUtil.Part({
+				Name = "BalconyStair",
+				Parent = folder,
+				Size = Vector3.new(5, 0.5, 2.5),
+				CFrame = CFrame.new(bx - math.cos(a) * (12 + step * 2), 1 + step * 1.1, bz - math.sin(a) * (12 + step * 2)),
+				Color = Color3.fromRGB(80, 70, 95),
+				CanCollide = true,
+			})
+		end
+	end
+
 	-- Gates
 	for i = 1, 4 do
 		local a = (i - 1) * math.pi / 2
@@ -5690,6 +5823,7 @@ local MapExtras = {}
 local GOLD = Color3.fromRGB(255, 200, 70)
 local CYAN = Color3.fromRGB(80, 220, 255)
 local PURPLE = Color3.fromRGB(160, 90, 255)
+local MAGENTA = Color3.fromRGB(255, 60, 180)
 local ROCK = Color3.fromRGB(90, 90, 100)
 local GRASS = Color3.fromRGB(70, 150, 85)
 
@@ -5848,7 +5982,60 @@ function MapExtras.BuildSkyNest(world: Folder)
 		CanCollide = false,
 		Transparency = 0.3,
 	})
-	MapUtil.Label(dragon:FindFirstChild("Head") :: BasePart, "SLEEPING DRAGON", PURPLE, 6, 36)
+	MapUtil.Label(dragon:FindFirstChild("Head") :: BasePart, "SLEEPING DRAGON — DO NOT WAKE", PURPLE, 6, 36)
+	-- Sleeping Zzz particles
+	do
+		local head = dragon:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			local att = Instance.new("Attachment")
+			att.Parent = head
+			local zzz = Instance.new("ParticleEmitter")
+			zzz.Name = "SleepZzz"
+			zzz.Rate = 3
+			zzz.Lifetime = NumberRange.new(2, 3)
+			zzz.Speed = NumberRange.new(1, 2)
+			zzz.Size = NumberSequence.new(0.6, 0.1)
+			zzz.Color = ColorSequence.new(PURPLE)
+			zzz.LightEmission = 0.6
+			zzz.Parent = att
+		end
+	end
+
+	-- Extra floating satellite islands
+	for i = 1, 3 do
+		local a = (i / 3) * math.pi * 2
+		local ix = cx + math.cos(a) * 70
+		local iz = cz + math.sin(a) * 55
+		MapUtil.Part({
+			Name = "SatelliteIsland",
+			Parent = folder,
+			Size = Vector3.new(28, 8, 22),
+			CFrame = CFrame.new(ix, cy - 5, iz),
+			Color = Color3.fromRGB(70, 140, 80),
+			Material = Enum.Material.Grass,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "SatelliteRock",
+			Parent = folder,
+			Size = Vector3.new(30, 12, 24),
+			CFrame = CFrame.new(ix, cy - 14, iz),
+			Color = Color3.fromRGB(90, 90, 100),
+			Material = Enum.Material.Rock,
+			CanCollide = true,
+		})
+		MapUtil.EggShape(folder, CFrame.new(ix, cy + 2, iz), 1.2, GOLD)
+		-- Mini bridge toward main island
+		MapUtil.Part({
+			Name = "SkyBridgeMini",
+			Parent = folder,
+			Size = Vector3.new(6, 1, 35),
+			CFrame = CFrame.lookAt(Vector3.new(ix, cy + 8, iz), Vector3.new(cx, cy + 8, cz)),
+			Color = Color3.fromRGB(160, 140, 100),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+	end
 
 	-- Ancient ruins
 	for i = 1, 5 do
@@ -6247,10 +6434,31 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 	MapUtil.Label(room, "DEV ROOM — THANKS FOR PLAYING", GOLD, 6, 36)
 	local devEgg = MapUtil.EggShape(secrets, CFrame.new(-150, 4, -30), 1.5, Color3.fromRGB(255, 100, 200))
 	devEgg.Name = "HiddenEgg_Dev"
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(-115, 1.3, -20),
+		Vector3.new(-130, 1.3, -25),
+		Vector3.new(-145, 1.3, -28),
+	}, Color3.fromRGB(255, 120, 200), "…?")
 
-	-- Rooftop egg on emporium area
+	-- Rooftop egg on emporium area (+ ladder clue)
 	local roofEgg = MapUtil.EggShape(secrets, CFrame.new(0, 28, -115), 1.2, GOLD)
 	roofEgg.Name = "HiddenEgg_Rooftop"
+	for step = 1, 10 do
+		MapUtil.Part({
+			Name = "RoofLadder",
+			Parent = secrets,
+			Size = Vector3.new(3, 0.4, 1.5),
+			CFrame = CFrame.new(12, 2 + step * 2.4, -90 - step * 2),
+			Color = Color3.fromRGB(90, 90, 100),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+	end
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(10, 1.3, -85),
+		Vector3.new(12, 8, -95),
+		Vector3.new(8, 18, -105),
+	}, GOLD, "UP ↑")
 
 	-- Abandoned nest marker in forest (extra)
 	local abandoned = MapUtil.Part({
@@ -6265,6 +6473,11 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 	abandoned:SetAttribute("SecretId", "AbandonedNest")
 	MapUtil.Label(abandoned, "ABANDONED NEST", Color3.fromRGB(200, 180, 120), 3, 28)
 	MapUtil.Prompt(abandoned, "ClaimSecret", "Search Nest", "Abandoned", 12)
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(-280, 1.3, -210),
+		Vector3.new(-300, 1.3, -205),
+		Vector3.new(-315, 1.3, -200),
+	}, Color3.fromRGB(180, 220, 120), "nest…")
 
 	-- Alley secret NPC spot
 	local alley = MapUtil.Part({
@@ -6278,6 +6491,33 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 	alley:SetAttribute("SecretId", "SecretNPC")
 	MapUtil.Label(alley, "??? NPC", PURPLE, 5, 28)
 	MapUtil.Prompt(alley, "ClaimSecret", "Talk", "Shadow Figure", 12)
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(20, 1.3, 100),
+		Vector3.new(30, 1.3, 100),
+		Vector3.new(38, 1.3, 100),
+	}, PURPLE, "psst")
+
+	-- Lighthouse / dragon / BM / sewer clue crumbs (point toward known secrets)
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(280, 1.3, 220),
+		Vector3.new(300, 1.3, 240),
+		Vector3.new(310, 1.3, 250),
+	}, CYAN, "vault?")
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(0, 42, -310),
+		Vector3.new(-8, 50, -320),
+		Vector3.new(-15, 55, -325),
+	}, GOLD, "cave")
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(120, 1.3, 30),
+		Vector3.new(130, 1.3, 28),
+		Vector3.new(135, -10, 35),
+	}, MAGENTA, "risk")
+	MapUtil.ClueTrail(secrets, {
+		Vector3.new(0, 1.3, 195),
+		Vector3.new(10, -5, 100),
+		Vector3.new(30, -14, 50),
+	}, GOLD, "chest")
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decorations"
@@ -6620,6 +6860,14 @@ function MapIsland.Build(world: Folder)
 			CanCollide = false,
 		})
 	end
+
+	-- District spur roads (outer ring → destinations) so paths never dead-end
+	MapUtil.SpurRoad(roads, Vector3.new(-240, 1, -180), Vector3.new(-300, 1, -220), 12) -- Forest
+	MapUtil.SpurRoad(roads, Vector3.new(240, 1, 180), Vector3.new(300, 1, 230), 12) -- Harbor
+	MapUtil.SpurRoad(roads, Vector3.new(220, 1, -200), Vector3.new(270, 1, -250), 12) -- Caverns
+	MapUtil.SpurRoad(roads, Vector3.new(-180, 1, 180), Vector3.new(-225, 1, 220), 14) -- Arena
+	MapUtil.SpurRoad(roads, Vector3.new(0, 1, -280), Vector3.new(0, 1, -310), 10) -- Sky approach
+	MapUtil.SpurRoad(roads, Vector3.new(0, 1, 175), Vector3.new(0, 1, 145), 16, Color3.fromRGB(55, 55, 65)) -- Southern gate
 
 	return folder, roads
 end
@@ -8560,6 +8808,48 @@ function MapUtil.RingFloor(parent: Instance, center: Vector3, radius: number, th
 	end
 end
 
+-- Straight paved spur between two world points (for district connectors).
+function MapUtil.SpurRoad(parent: Instance, from: Vector3, to: Vector3, width: number?, color: Color3?)
+	local a = Vector3.new(from.X, 0.9, from.Z)
+	local b = Vector3.new(to.X, 0.9, to.Z)
+	local mid = (a + b) * 0.5
+	local dist = (b - a).Magnitude
+	local cf = CFrame.lookAt(mid, b)
+	return MapUtil.Part({
+		Name = "SpurRoad",
+		Parent = parent,
+		Size = Vector3.new(width or 12, 0.5, math.max(8, dist)),
+		CFrame = cf,
+		Color = color or Color3.fromRGB(65, 65, 75),
+		Material = Enum.Material.Asphalt,
+		CanCollide = true,
+	})
+end
+
+-- Subtle discoverable clue markers leading toward a secret.
+function MapUtil.ClueTrail(parent: Instance, points: { Vector3 }, color: Color3?, label: string?)
+	local folder = Instance.new("Folder")
+	folder.Name = "ClueTrail"
+	folder.Parent = parent
+	local c = color or Color3.fromRGB(255, 200, 80)
+	for i, pos in points do
+		local crumb = MapUtil.Part({
+			Name = "Clue" .. i,
+			Parent = folder,
+			Size = Vector3.new(1.4, 0.25, 1.4),
+			CFrame = CFrame.new(pos.X, pos.Y, pos.Z),
+			Color = c,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.35,
+		})
+		if i == #points and label then
+			MapUtil.Label(crumb, label, c, 2, 22)
+		end
+	end
+	return folder
+end
+
 return MapUtil
 ]]></string>
         </Properties>
@@ -10229,7 +10519,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 5)
+	world:SetAttribute("MapVersion", 6)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)

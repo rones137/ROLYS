@@ -222,4 +222,46 @@ function MapUtil.RingFloor(parent: Instance, center: Vector3, radius: number, th
 	end
 end
 
+-- Straight paved spur between two world points (for district connectors).
+function MapUtil.SpurRoad(parent: Instance, from: Vector3, to: Vector3, width: number?, color: Color3?)
+	local a = Vector3.new(from.X, 0.9, from.Z)
+	local b = Vector3.new(to.X, 0.9, to.Z)
+	local mid = (a + b) * 0.5
+	local dist = (b - a).Magnitude
+	local cf = CFrame.lookAt(mid, b)
+	return MapUtil.Part({
+		Name = "SpurRoad",
+		Parent = parent,
+		Size = Vector3.new(width or 12, 0.5, math.max(8, dist)),
+		CFrame = cf,
+		Color = color or Color3.fromRGB(65, 65, 75),
+		Material = Enum.Material.Asphalt,
+		CanCollide = true,
+	})
+end
+
+-- Subtle discoverable clue markers leading toward a secret.
+function MapUtil.ClueTrail(parent: Instance, points: { Vector3 }, color: Color3?, label: string?)
+	local folder = Instance.new("Folder")
+	folder.Name = "ClueTrail"
+	folder.Parent = parent
+	local c = color or Color3.fromRGB(255, 200, 80)
+	for i, pos in points do
+		local crumb = MapUtil.Part({
+			Name = "Clue" .. i,
+			Parent = folder,
+			Size = Vector3.new(1.4, 0.25, 1.4),
+			CFrame = CFrame.new(pos.X, pos.Y, pos.Z),
+			Color = c,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.35,
+		})
+		if i == #points and label then
+			MapUtil.Label(crumb, label, c, 2, 22)
+		end
+	end
+	return folder
+end
+
 return MapUtil

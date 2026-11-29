@@ -271,6 +271,14 @@ function MapIsland.Build(world: Folder)
 		})
 	end
 
+	-- District spur roads (outer ring → destinations) so paths never dead-end
+	MapUtil.SpurRoad(roads, Vector3.new(-240, 1, -180), Vector3.new(-300, 1, -220), 12) -- Forest
+	MapUtil.SpurRoad(roads, Vector3.new(240, 1, 180), Vector3.new(300, 1, 230), 12) -- Harbor
+	MapUtil.SpurRoad(roads, Vector3.new(220, 1, -200), Vector3.new(270, 1, -250), 12) -- Caverns
+	MapUtil.SpurRoad(roads, Vector3.new(-180, 1, 180), Vector3.new(-225, 1, 220), 14) -- Arena
+	MapUtil.SpurRoad(roads, Vector3.new(0, 1, -280), Vector3.new(0, 1, -310), 10) -- Sky approach
+	MapUtil.SpurRoad(roads, Vector3.new(0, 1, 175), Vector3.new(0, 1, 145), 16, Color3.fromRGB(55, 55, 65)) -- Southern gate
+
 	return folder, roads
 end
 
