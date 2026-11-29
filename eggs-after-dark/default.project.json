@@ -10,6 +10,9 @@
     },
 
     "ServerScriptService": {
+      "WorldBoot": {
+        "$path": "src/worldboot.server.luau"
+      },
       "Server": {
         "$path": "src/server"
       }
@@ -40,21 +43,46 @@
       },
       "EggsAfterDarkWorld": {
         "$className": "Folder",
-        "PressPlaySign": {
+        "$attributes": {
+          "MapName": "EggCity_EditPreview",
+          "MapVersion": 0
+        },
+        "CityPlate": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Color": [0.27, 0.63, 0.35],
+            "Material": "Grass",
+            "Size": [400, 2, 400],
+            "Position": [0, 0, 0]
+          }
+        },
+        "PlazaFloor": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Color": [0.75, 0.73, 0.78],
+            "Material": "Concrete",
+            "Size": [90, 1.2, 90],
+            "Position": [0, 1.5, 0]
+          }
+        },
+        "LandmarkEgg": {
           "$className": "Part",
           "$properties": {
             "Anchored": true,
             "CanCollide": false,
-            "Color": [0.15, 0.55, 0.85],
-            "Material": "Neon",
-            "Size": [80, 20, 4],
-            "Position": [0, 30, -40]
+            "Shape": "Ball",
+            "Color": [1, 0.82, 0.4],
+            "Material": "SmoothPlastic",
+            "Size": [24, 30, 24],
+            "Position": [0, 18, 0]
           },
           "Billboard": {
             "$className": "BillboardGui",
             "$properties": {
-              "Size": { "UDim2": [[0, 500], [0, 120]] },
-              "StudsOffset": [0, 8, 0],
+              "Size": { "UDim2": [[0, 480], [0, 100]] },
+              "StudsOffset": [0, 20, 0],
               "AlwaysOnTop": true
             },
             "Text": {
@@ -62,35 +90,32 @@
               "$properties": {
                 "BackgroundTransparency": 1,
                 "Size": { "UDim2": [[1, 0], [1, 0]] },
-                "Text": "EGG CITY — PRESS PLAY (F5)",
+                "Text": "EGG CITY — THE NEON NEST",
                 "TextScaled": true,
                 "Font": "GothamBlack",
-                "TextColor3": [1, 0.92, 0.45]
+                "TextColor3": [1, 0.92, 0.5]
               }
             }
           }
         },
-        "PreviewEgg": {
+        "ShopPad": {
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "CanCollide": false,
-            "Shape": "Ball",
-            "Color": [1, 0.85, 0.4],
-            "Material": "SmoothPlastic",
-            "Size": [24, 30, 24],
-            "Position": [0, 18, 0]
+            "Color": [0.3, 0.85, 1],
+            "Material": "Neon",
+            "Size": [16, 1.2, 12],
+            "Position": [0, 2.2, -40]
           }
         },
-        "PreviewPlaza": {
+        "SellPad": {
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "CanCollide": true,
-            "Color": [0.75, 0.75, 0.8],
-            "Material": "Concrete",
-            "Size": [120, 2, 120],
-            "Position": [0, 1, 0]
+            "Color": [0.4, 1, 0.45],
+            "Material": "Neon",
+            "Size": [14, 1.2, 10],
+            "Position": [40, 2.2, 40]
           }
         },
         "CitySpawn": {
@@ -101,27 +126,26 @@
             "Neutral": true,
             "Enabled": true,
             "Size": [12, 1, 12],
-            "Position": [0, 3, 40],
+            "Position": [0, 3, 50],
             "Color": [0.3, 0.8, 1]
           }
         }
       }
     },
+
     "Lighting": {
       "$properties": {
-        "Ambient": [
-          0.08,
-          0.08,
-          0.12
-        ],
-        "Brightness": 2.2,
+        "Ambient": [0.35, 0.36, 0.4],
+        "Brightness": 2.4,
+        "ClockTime": 14,
         "GlobalShadows": true,
         "Outlines": false,
         "Technology": "Future",
-        "EnvironmentDiffuseScale": 0.4,
-        "EnvironmentSpecularScale": 0.5
+        "EnvironmentDiffuseScale": 0.45,
+        "EnvironmentSpecularScale": 0.55
       }
     },
+
     "SoundService": {
       "$properties": {
         "RespectFilteringEnabled": true

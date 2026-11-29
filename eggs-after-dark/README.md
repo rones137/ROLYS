@@ -1,20 +1,21 @@
 # Eggs After Dark — Egg City (The Neon Nest)
 
-## How to play (important)
+## Play this (Roblox Studio)
 
-The city is built when the **server runs**.
+1. Download **`PLAY.zip`** and unzip it
+2. Double-click **`EggsAfterDark.rbxlx`** (opens in Roblox Studio)
+3. Click the blue **Play** button at the top (or press **F5**)
+4. You should spawn near a giant golden egg with buildings, cyan **BUY** pad, green **SELL** pad, and 8 nests
 
-1. Download / open `EggsAfterDark.rbxlx` in **Roblox Studio**
-2. Press **Play** (F5) — do **not** just look at the empty editor view
-3. You should spawn at the plaza with a giant egg, shop pad, nests, HUD **SHOP** + **SELL** buttons
+You should **not** see a “PRESS PLAY” rock anymore — that was a bad preview and is gone.
 
-If you only open the file without Play, you’ll see a green baseplate and a “PRESS PLAY” sign. That is normal.
+If Play still looks empty, open **View → Output** in Studio and look for lines starting with `[EggsAfterDark]`. Send those lines if you need help.
 
-### One-click zip
+### Download
 
-Open `PLAY.zip` → `EggsAfterDark.rbxlx` → **Play (F5)**.
+From this branch: `eggs-after-dark/PLAY.zip`
 
-### Rojo live sync
+### Rojo (optional)
 
 ```sh
 cd eggs-after-dark
@@ -22,9 +23,9 @@ rokit install
 rojo serve
 ```
 
-Studio → Rojo plugin → Connect → **Play**.
+Studio → Rojo plugin → Connect → Play.
 
-Enable **Game Settings → Security → Studio Access to API Services** if you want saving in Studio.
+Enable **Game Settings → Security → Studio Access to API Services** for DataStore saves in Studio.
 
 ## Controls
 
@@ -33,8 +34,9 @@ Enable **Game Settings → Security → Studio Access to API Services** if you w
 | **SHOP** (right) | Buy Common→Arcane + Mystery Eggs |
 | **SELL ALL EGGS** (right) | Sell nest eggs for cash |
 | Bottom nav | Bag, Nest upgrades, Quests, More (codes) |
+| Cyan shop pad | Open shop (proximity) |
 | Green sell pad | Sell via proximity prompt |
-| Mutation Lab (east) | Re-roll mutations |
+| Mutation Lab | Re-roll mutations |
 
 ## Docs
 

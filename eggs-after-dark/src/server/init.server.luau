@@ -1,40 +1,70 @@
+--[[
+	Main server. WorldBoot.server.luau builds a guaranteed city with zero requires.
+	This script layers gameplay services on top. Every require/init is pcalled so
+	one broken module cannot wipe the map or leave Play looking empty.
+]]
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
-local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
-local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
-
-local DataService = require(script:WaitForChild("DataService"))
-local PlayerService = require(script:WaitForChild("PlayerService"))
-local WorldBuilder = require(script:WaitForChild("WorldBuilder"))
-local CycleService = require(script:WaitForChild("CycleService"))
-local PlotService = require(script:WaitForChild("PlotService"))
-local EggService = require(script:WaitForChild("EggService"))
-local HatchService = require(script:WaitForChild("HatchService"))
-local StealService = require(script:WaitForChild("StealService"))
-local CombatService = require(script:WaitForChild("CombatService"))
-local SecurityService = require(script:WaitForChild("SecurityService"))
-local EventService = require(script:WaitForChild("EventService"))
-local QuestService = require(script:WaitForChild("QuestService"))
-local CollectionService = require(script:WaitForChild("CollectionService"))
-local RebirthService = require(script:WaitForChild("RebirthService"))
-local LeaderboardService = require(script:WaitForChild("LeaderboardService"))
-local TutorialService = require(script:WaitForChild("TutorialService"))
-
-Remotes.Ensure()
-DataService.Init()
-PlayerService.Init({ DataService = DataService })
-PlotService.Init()
-
--- Build world AFTER remotes exist. WorldBuilder never leaves an empty place.
-local buildOk, buildErr = pcall(function()
-	WorldBuilder.Build()
-end)
-if not buildOk then
-	warn("[EggsAfterDark] WorldBuilder.Build FAILED:", buildErr)
+local function safeRequire(inst: Instance?): (boolean, any)
+	if not inst then
+		return false, "missing instance"
+	end
+	local ok, result = pcall(require, inst)
+	return ok, result
 end
--- Visibility check
+
+local function waitShared(name: string, timeout: number?)
+	local shared = ReplicatedStorage:WaitForChild("Shared", timeout or 10)
+	if not shared then
+		return nil
+	end
+	return shared:WaitForChild(name, timeout or 10)
+end
+
+local GameInfo
 do
+	local ok, result = safeRequire(waitShared("GameInfo", 10))
+	if ok then
+		GameInfo = result
+	else
+		warn("[EggsAfterDark] GameInfo failed to load:", result)
+		GameInfo = { Name = "Eggs After Dark", Version = "3.0.4-safe", Theme = {} }
+	end
+end
+
+local Remotes
+do
+	local ok, result = safeRequire(waitShared("Remotes", 10))
+	if ok then
+		Remotes = result
+		pcall(function()
+			Remotes.Ensure()
+		end)
+	else
+		warn("[EggsAfterDark] Remotes failed:", result)
+	end
+end
+
+-- Give WorldBoot a moment if it is racing us, then try the rich WorldBuilder.
+task.wait(0.15)
+do
+	local okMod, WorldBuilder = safeRequire(script:FindFirstChild("WorldBuilder"))
+	if okMod and WorldBuilder and WorldBuilder.Build then
+		local okBuild, err = pcall(function()
+			WorldBuilder.Build()
+		end)
+		if not okBuild then
+			warn("[EggsAfterDark] WorldBuilder.Build FAILED (WorldBoot city should remain):", err)
+		else
+			print("[EggsAfterDark] WorldBuilder.Build OK")
+		end
+	else
+		warn("[EggsAfterDark] WorldBuilder module unavailable:", WorldBuilder)
+	end
+
 	local world = workspace:FindFirstChild("EggsAfterDarkWorld")
 	local n = 0
 	if world then
@@ -44,173 +74,316 @@ do
 			end
 		end
 	end
-	print(string.format("[EggsAfterDark] workspace world parts=%d buildOk=%s", n, tostring(buildOk)))
+	print(string.format("[EggsAfterDark] workspace world parts=%d", n))
+	if n < 10 then
+		warn("[EggsAfterDark] World still too empty — check WorldBoot script in ServerScriptService")
+	end
 end
 
-CycleService.Start(WorldBuilder)
+local services: { [string]: any } = {}
 
-SecurityService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	DataService = DataService,
-})
+local function loadService(name: string): any?
+	local ok, mod = safeRequire(script:FindFirstChild(name))
+	if not ok then
+		warn("[EggsAfterDark] service load failed:", name, mod)
+		return nil
+	end
+	services[name] = mod
+	return mod
+end
 
-EventService.Init({
-	CycleService = CycleService,
-	WorldBuilder = WorldBuilder,
-	PlayerService = PlayerService,
-})
+local DataService = loadService("DataService")
+local PlayerService = loadService("PlayerService")
+local WorldBuilder = services.WorldBuilder or loadService("WorldBuilder")
+local CycleService = loadService("CycleService")
+local PlotService = loadService("PlotService")
+local EggService = loadService("EggService")
+local HatchService = loadService("HatchService")
+local StealService = loadService("StealService")
+local CombatService = loadService("CombatService")
+local SecurityService = loadService("SecurityService")
+local EventService = loadService("EventService")
+local QuestService = loadService("QuestService")
+local CollectionService = loadService("CollectionService")
+local RebirthService = loadService("RebirthService")
+local LeaderboardService = loadService("LeaderboardService")
+local TutorialService = loadService("TutorialService")
+local SecretsService = loadService("SecretsService")
+local BlackMarketService = loadService("BlackMarketService")
+local CitySystems = loadService("CitySystems")
+local WorldAttractions = loadService("WorldAttractions")
+local LabService = loadService("LabService")
+local CodeService = loadService("CodeService")
 
-CollectionService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
+local function tryInit(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("[EggsAfterDark] Init failed:", name, err)
+	end
+end
 
-EggService.Init({
-	PlotService = PlotService,
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EventService = EventService,
-	HatchService = HatchService,
-})
+if DataService then
+	tryInit("DataService", function()
+		DataService.Init()
+	end)
+end
+if PlayerService and DataService then
+	tryInit("PlayerService", function()
+		PlayerService.Init({ DataService = DataService })
+	end)
+end
+if PlotService then
+	tryInit("PlotService", function()
+		PlotService.Init()
+	end)
+end
+if CycleService and WorldBuilder then
+	tryInit("CycleService", function()
+		CycleService.Start(WorldBuilder)
+	end)
+end
+if SecurityService then
+	tryInit("SecurityService", function()
+		SecurityService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+if EventService then
+	tryInit("EventService", function()
+		EventService.Init({
+			CycleService = CycleService,
+			WorldBuilder = WorldBuilder,
+			PlayerService = PlayerService,
+		})
+	end)
+end
+if CollectionService then
+	tryInit("CollectionService", function()
+		CollectionService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if EggService then
+	tryInit("EggService", function()
+		EggService.Init({
+			PlotService = PlotService,
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EventService = EventService,
+			HatchService = HatchService,
+		})
+	end)
+end
+if HatchService then
+	tryInit("HatchService", function()
+		HatchService.Init({
+			EggService = EggService,
+			PlotService = PlotService,
+			PlayerService = PlayerService,
+			DataService = DataService,
+			CollectionService = CollectionService,
+		})
+	end)
+end
+if StealService then
+	tryInit("StealService", function()
+		StealService.Init({
+			PlotService = PlotService,
+			EggService = EggService,
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			EventService = EventService,
+			SecurityService = SecurityService,
+		})
+	end)
+end
+if CombatService then
+	tryInit("CombatService", function()
+		CombatService.Init({ StealService = StealService })
+	end)
+end
+if QuestService then
+	tryInit("QuestService", function()
+		QuestService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if RebirthService then
+	tryInit("RebirthService", function()
+		RebirthService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EggService = EggService,
+			PlotService = PlotService,
+		})
+	end)
+end
+if LeaderboardService then
+	tryInit("LeaderboardService", function()
+		LeaderboardService.Init({ PlayerService = PlayerService })
+	end)
+end
+if TutorialService then
+	tryInit("TutorialService", function()
+		TutorialService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if SecretsService then
+	tryInit("SecretsService", function()
+		SecretsService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EggService = EggService,
+			PlotService = PlotService,
+		})
+	end)
+end
+if BlackMarketService then
+	tryInit("BlackMarketService", function()
+		BlackMarketService.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			EggService = EggService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+if CitySystems then
+	tryInit("CitySystems", function()
+		CitySystems.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			LeaderboardService = LeaderboardService,
+		})
+	end)
+end
+if WorldAttractions then
+	tryInit("WorldAttractions", function()
+		WorldAttractions.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			QuestService = QuestService,
+			LeaderboardService = LeaderboardService,
+			DataService = DataService,
+		})
+	end)
+end
+if LabService then
+	tryInit("LabService", function()
+		LabService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			DataService = DataService,
+			EggService = EggService,
+		})
+	end)
+end
+if CodeService then
+	tryInit("CodeService", function()
+		CodeService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			DataService = DataService,
+		})
+	end)
+end
 
-HatchService.Init({
-	EggService = EggService,
-	PlotService = PlotService,
-	PlayerService = PlayerService,
-	DataService = DataService,
-	CollectionService = CollectionService,
-})
-
-StealService.Init({
-	PlotService = PlotService,
-	EggService = EggService,
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	EventService = EventService,
-	SecurityService = SecurityService,
-})
-
-CombatService.Init({ StealService = StealService })
-
-QuestService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
-
-RebirthService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EggService = EggService,
-	PlotService = PlotService,
-})
-
-LeaderboardService.Init({ PlayerService = PlayerService })
-TutorialService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
-
-local SecretsService = require(script:WaitForChild("SecretsService"))
-SecretsService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EggService = EggService,
-	PlotService = PlotService,
-})
-
-local BlackMarketService = require(script:WaitForChild("BlackMarketService"))
-BlackMarketService.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	EggService = EggService,
-	PlotService = PlotService,
-	DataService = DataService,
-})
-
-local CitySystems = require(script:WaitForChild("CitySystems"))
-CitySystems.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	LeaderboardService = LeaderboardService,
-})
-
-local WorldAttractions = require(script:WaitForChild("WorldAttractions"))
-WorldAttractions.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	QuestService = QuestService,
-	LeaderboardService = LeaderboardService,
-	DataService = DataService,
-})
-
-local LabService = require(script:WaitForChild("LabService"))
-LabService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	DataService = DataService,
-	EggService = EggService,
-})
-
-local CodeService = require(script:WaitForChild("CodeService"))
-CodeService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	DataService = DataService,
-})
-
-Remotes.Function("GetState").OnServerInvoke = function(player)
-	local plot = PlotService.GetPlot(player)
-	return {
-		cycle = CycleService.GetSnapshot(),
-		plot = plot and plot.Name or nil,
-		carrying = StealService.GetCarry(player) ~= nil,
-		version = GameInfo.Version,
-		profile = PlayerService.PublicProfile(player),
-		event = EventService.GetActiveNightEvent() and {
-			id = EventService.GetActiveNightEvent().Id,
-			name = EventService.GetActiveNightEvent().DisplayName,
-			description = EventService.GetActiveNightEvent().Description,
-		} or nil,
-		quests = QuestService.Public(player),
-		rebirth = RebirthService.Preview(player),
-		upgrades = GameInfo.DefenseUpgrades,
-	}
+if Remotes and Remotes.Function then
+	pcall(function()
+		Remotes.Function("GetState").OnServerInvoke = function(player)
+			local plot = PlotService and PlotService.GetPlot(player)
+			return {
+				cycle = CycleService and CycleService.GetSnapshot() or { phase = "Day" },
+				plot = plot and plot.Name or nil,
+				carrying = StealService and StealService.GetCarry(player) ~= nil or false,
+				version = GameInfo.Version,
+				profile = PlayerService and PlayerService.PublicProfile(player) or nil,
+				event = EventService and EventService.GetActiveNightEvent() and {
+					id = EventService.GetActiveNightEvent().Id,
+					name = EventService.GetActiveNightEvent().DisplayName,
+					description = EventService.GetActiveNightEvent().Description,
+				} or nil,
+				quests = QuestService and QuestService.Public(player) or {},
+				rebirth = RebirthService and RebirthService.Preview(player) or nil,
+				upgrades = GameInfo.DefenseUpgrades,
+			}
+		end
+	end)
 end
 
 local function onPlayer(player: Player)
-	PlayerService.Setup(player)
-	QuestService.Ensure(player)
+	if not PlayerService then
+		return
+	end
+	pcall(function()
+		PlayerService.Setup(player)
+	end)
+	if QuestService then
+		pcall(function()
+			QuestService.Ensure(player)
+		end)
+	end
 
 	task.defer(function()
-		local plot = PlotService.Assign(player)
-		if plot then
-			EggService.RestoreFromProfile(player)
-			SecurityService.RefreshNestVisuals(player)
+		local plot = PlotService and PlotService.Assign(player)
+		if plot and EggService then
+			pcall(function()
+				EggService.RestoreFromProfile(player)
+			end)
+			if SecurityService then
+				pcall(function()
+					SecurityService.RefreshNestVisuals(player)
+				end)
+			end
 		end
-		Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
-		Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
-		TutorialService.Start(player)
-		Remotes.Event("Notify"):FireClient(player, {
-			kind = "info",
-			text = "Tap SHOP → buy a Common egg. Hatch it on your nest.",
-		})
+		if Remotes and Remotes.Event then
+			pcall(function()
+				if CycleService then
+					Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
+				end
+				if PlayerService then
+					Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
+				end
+				Remotes.Event("Notify"):FireClient(player, {
+					kind = "info",
+					text = "Walk to the cyan BUY pad → open Shop → buy a Common egg.",
+				})
+			end)
+		end
+		if TutorialService then
+			pcall(function()
+				TutorialService.Start(player)
+			end)
+		end
 		task.delay(1.2, function()
-			if player.Parent then
-				Remotes.Event("GuidePulse"):FireClient(player)
+			if player.Parent and Remotes and Remotes.Event then
+				pcall(function()
+					Remotes.Event("GuidePulse"):FireClient(player)
+				end)
 			end
 		end)
 	end)
 
 	player.CharacterAdded:Connect(function(character)
 		task.wait(0.35)
-		local plot = PlotService.GetPlot(player)
+		local plot = PlotService and PlotService.GetPlot(player)
 		local spawn = plot and plot:FindFirstChild("PlotSpawn")
 		local hrp = character:FindFirstChild("HumanoidRootPart")
 		if spawn and spawn:IsA("BasePart") and hrp and hrp:IsA("BasePart") then
@@ -225,9 +398,8 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	-- Persist eggs from world into profile before release
-	local plot = PlotService.GetPlot(player)
-	local profile = PlayerService.GetProfile(player)
+	local plot = PlotService and PlotService.GetPlot(player)
+	local profile = PlayerService and PlayerService.GetProfile(player)
 	if plot and profile then
 		local folder = plot:FindFirstChild("Eggs")
 		local list = {}
@@ -245,16 +417,31 @@ Players.PlayerRemoving:Connect(function(player)
 			end
 		end
 		profile.Eggs = list
-		DataService.MarkDirty(player)
+		if DataService then
+			DataService.MarkDirty(player)
+		end
 	end
-	LeaderboardService.UpdatePlayer(player)
-	DataService.Release(player)
-	PlotService.Release(player)
+	if LeaderboardService then
+		pcall(function()
+			LeaderboardService.UpdatePlayer(player)
+		end)
+	end
+	if DataService then
+		pcall(function()
+			DataService.Release(player)
+		end)
+	end
+	if PlotService then
+		pcall(function()
+			PlotService.Release(player)
+		end)
+	end
 end)
 
--- Building / pad prompts → open UI / sell
-local ProximityPromptService = game:GetService("ProximityPromptService")
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	if not Remotes or not Remotes.Event then
+		return
+	end
 	if prompt.Name == "OpenShopPrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Shop")
 	elseif prompt.Name == "OpenMuseumPrompt" then
@@ -268,17 +455,17 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	elseif prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
 	elseif prompt.Name == "SellPrompt" then
-		-- Direct sell (also handled in StealService — double-fire is ok / same result)
-		local ok, message = EggService.SellEggs(player)
-		Remotes.Event("Notify"):FireClient(player, {
-			kind = if ok then "success" else "error",
-			text = message or (ok and "Sold!" or "Nothing to sell"),
-		})
-		-- Also poke shop open so they see the Sell button next time
-		if not ok then
-			Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+		if EggService then
+			local ok, message = EggService.SellEggs(player)
+			Remotes.Event("Notify"):FireClient(player, {
+				kind = if ok then "success" else "error",
+				text = message or (ok and "Sold!" or "Nothing to sell"),
+			})
+			if not ok then
+				Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+			end
 		end
 	end
 end)
 
-print(string.format("[%s] server online — v%s (Egg City — The Neon Nest)", GameInfo.Name, GameInfo.Version))
+print(string.format("[%s] server online — v%s", GameInfo.Name or "Eggs After Dark", tostring(GameInfo.Version)))

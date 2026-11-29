@@ -3,13 +3,14 @@
     <Properties>
       <string name="Name">Lighting</string>
       <Color3 name="Ambient">
-        <R>0.08</R>
-        <G>0.08</G>
-        <B>0.12</B>
+        <R>0.35</R>
+        <G>0.36</G>
+        <B>0.4</B>
       </Color3>
-      <float name="Brightness">2.2</float>
-      <float name="EnvironmentDiffuseScale">0.4</float>
-      <float name="EnvironmentSpecularScale">0.5</float>
+      <float name="Brightness">2.4</float>
+      <float name="ClockTime">14</float>
+      <float name="EnvironmentDiffuseScale">0.45</float>
+      <float name="EnvironmentSpecularScale">0.55</float>
       <bool name="GlobalShadows">true</bool>
       <bool name="Outlines">false</bool>
       <token name="Technology">4</token>
@@ -827,7 +828,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.0.3",
+	Version = "3.0.4",
 	SchemaVersion = 2,
 
 	-- Cycle (seconds)
@@ -1679,44 +1680,74 @@ return Remotes
     <Item class="Script" referent="13">
       <Properties>
         <string name="Name">Server</string>
-        <token name="RunContext">1</token>
-        <string name="Source"><![CDATA[local Players = game:GetService("Players")
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--[[
+	Main server. WorldBoot.server.luau builds a guaranteed city with zero requires.
+	This script layers gameplay services on top. Every require/init is pcalled so
+	one broken module cannot wipe the map or leave Play looking empty.
+]]
+
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
-local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
-local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
-
-local DataService = require(script:WaitForChild("DataService"))
-local PlayerService = require(script:WaitForChild("PlayerService"))
-local WorldBuilder = require(script:WaitForChild("WorldBuilder"))
-local CycleService = require(script:WaitForChild("CycleService"))
-local PlotService = require(script:WaitForChild("PlotService"))
-local EggService = require(script:WaitForChild("EggService"))
-local HatchService = require(script:WaitForChild("HatchService"))
-local StealService = require(script:WaitForChild("StealService"))
-local CombatService = require(script:WaitForChild("CombatService"))
-local SecurityService = require(script:WaitForChild("SecurityService"))
-local EventService = require(script:WaitForChild("EventService"))
-local QuestService = require(script:WaitForChild("QuestService"))
-local CollectionService = require(script:WaitForChild("CollectionService"))
-local RebirthService = require(script:WaitForChild("RebirthService"))
-local LeaderboardService = require(script:WaitForChild("LeaderboardService"))
-local TutorialService = require(script:WaitForChild("TutorialService"))
-
-Remotes.Ensure()
-DataService.Init()
-PlayerService.Init({ DataService = DataService })
-PlotService.Init()
-
--- Build world AFTER remotes exist. WorldBuilder never leaves an empty place.
-local buildOk, buildErr = pcall(function()
-	WorldBuilder.Build()
-end)
-if not buildOk then
-	warn("[EggsAfterDark] WorldBuilder.Build FAILED:", buildErr)
+local function safeRequire(inst: Instance?): (boolean, any)
+	if not inst then
+		return false, "missing instance"
+	end
+	local ok, result = pcall(require, inst)
+	return ok, result
 end
--- Visibility check
+
+local function waitShared(name: string, timeout: number?)
+	local shared = ReplicatedStorage:WaitForChild("Shared", timeout or 10)
+	if not shared then
+		return nil
+	end
+	return shared:WaitForChild(name, timeout or 10)
+end
+
+local GameInfo
 do
+	local ok, result = safeRequire(waitShared("GameInfo", 10))
+	if ok then
+		GameInfo = result
+	else
+		warn("[EggsAfterDark] GameInfo failed to load:", result)
+		GameInfo = { Name = "Eggs After Dark", Version = "3.0.4-safe", Theme = {} }
+	end
+end
+
+local Remotes
+do
+	local ok, result = safeRequire(waitShared("Remotes", 10))
+	if ok then
+		Remotes = result
+		pcall(function()
+			Remotes.Ensure()
+		end)
+	else
+		warn("[EggsAfterDark] Remotes failed:", result)
+	end
+end
+
+-- Give WorldBoot a moment if it is racing us, then try the rich WorldBuilder.
+task.wait(0.15)
+do
+	local okMod, WorldBuilder = safeRequire(script:FindFirstChild("WorldBuilder"))
+	if okMod and WorldBuilder and WorldBuilder.Build then
+		local okBuild, err = pcall(function()
+			WorldBuilder.Build()
+		end)
+		if not okBuild then
+			warn("[EggsAfterDark] WorldBuilder.Build FAILED (WorldBoot city should remain):", err)
+		else
+			print("[EggsAfterDark] WorldBuilder.Build OK")
+		end
+	else
+		warn("[EggsAfterDark] WorldBuilder module unavailable:", WorldBuilder)
+	end
+
 	local world = workspace:FindFirstChild("EggsAfterDarkWorld")
 	local n = 0
 	if world then
@@ -1726,173 +1757,316 @@ do
 			end
 		end
 	end
-	print(string.format("[EggsAfterDark] workspace world parts=%d buildOk=%s", n, tostring(buildOk)))
+	print(string.format("[EggsAfterDark] workspace world parts=%d", n))
+	if n < 10 then
+		warn("[EggsAfterDark] World still too empty — check WorldBoot script in ServerScriptService")
+	end
 end
 
-CycleService.Start(WorldBuilder)
+local services: { [string]: any } = {}
 
-SecurityService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	DataService = DataService,
-})
+local function loadService(name: string): any?
+	local ok, mod = safeRequire(script:FindFirstChild(name))
+	if not ok then
+		warn("[EggsAfterDark] service load failed:", name, mod)
+		return nil
+	end
+	services[name] = mod
+	return mod
+end
 
-EventService.Init({
-	CycleService = CycleService,
-	WorldBuilder = WorldBuilder,
-	PlayerService = PlayerService,
-})
+local DataService = loadService("DataService")
+local PlayerService = loadService("PlayerService")
+local WorldBuilder = services.WorldBuilder or loadService("WorldBuilder")
+local CycleService = loadService("CycleService")
+local PlotService = loadService("PlotService")
+local EggService = loadService("EggService")
+local HatchService = loadService("HatchService")
+local StealService = loadService("StealService")
+local CombatService = loadService("CombatService")
+local SecurityService = loadService("SecurityService")
+local EventService = loadService("EventService")
+local QuestService = loadService("QuestService")
+local CollectionService = loadService("CollectionService")
+local RebirthService = loadService("RebirthService")
+local LeaderboardService = loadService("LeaderboardService")
+local TutorialService = loadService("TutorialService")
+local SecretsService = loadService("SecretsService")
+local BlackMarketService = loadService("BlackMarketService")
+local CitySystems = loadService("CitySystems")
+local WorldAttractions = loadService("WorldAttractions")
+local LabService = loadService("LabService")
+local CodeService = loadService("CodeService")
 
-CollectionService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
+local function tryInit(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("[EggsAfterDark] Init failed:", name, err)
+	end
+end
 
-EggService.Init({
-	PlotService = PlotService,
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EventService = EventService,
-	HatchService = HatchService,
-})
+if DataService then
+	tryInit("DataService", function()
+		DataService.Init()
+	end)
+end
+if PlayerService and DataService then
+	tryInit("PlayerService", function()
+		PlayerService.Init({ DataService = DataService })
+	end)
+end
+if PlotService then
+	tryInit("PlotService", function()
+		PlotService.Init()
+	end)
+end
+if CycleService and WorldBuilder then
+	tryInit("CycleService", function()
+		CycleService.Start(WorldBuilder)
+	end)
+end
+if SecurityService then
+	tryInit("SecurityService", function()
+		SecurityService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+if EventService then
+	tryInit("EventService", function()
+		EventService.Init({
+			CycleService = CycleService,
+			WorldBuilder = WorldBuilder,
+			PlayerService = PlayerService,
+		})
+	end)
+end
+if CollectionService then
+	tryInit("CollectionService", function()
+		CollectionService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if EggService then
+	tryInit("EggService", function()
+		EggService.Init({
+			PlotService = PlotService,
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EventService = EventService,
+			HatchService = HatchService,
+		})
+	end)
+end
+if HatchService then
+	tryInit("HatchService", function()
+		HatchService.Init({
+			EggService = EggService,
+			PlotService = PlotService,
+			PlayerService = PlayerService,
+			DataService = DataService,
+			CollectionService = CollectionService,
+		})
+	end)
+end
+if StealService then
+	tryInit("StealService", function()
+		StealService.Init({
+			PlotService = PlotService,
+			EggService = EggService,
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			EventService = EventService,
+			SecurityService = SecurityService,
+		})
+	end)
+end
+if CombatService then
+	tryInit("CombatService", function()
+		CombatService.Init({ StealService = StealService })
+	end)
+end
+if QuestService then
+	tryInit("QuestService", function()
+		QuestService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if RebirthService then
+	tryInit("RebirthService", function()
+		RebirthService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EggService = EggService,
+			PlotService = PlotService,
+		})
+	end)
+end
+if LeaderboardService then
+	tryInit("LeaderboardService", function()
+		LeaderboardService.Init({ PlayerService = PlayerService })
+	end)
+end
+if TutorialService then
+	tryInit("TutorialService", function()
+		TutorialService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+		})
+	end)
+end
+if SecretsService then
+	tryInit("SecretsService", function()
+		SecretsService.Init({
+			PlayerService = PlayerService,
+			DataService = DataService,
+			EggService = EggService,
+			PlotService = PlotService,
+		})
+	end)
+end
+if BlackMarketService then
+	tryInit("BlackMarketService", function()
+		BlackMarketService.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			EggService = EggService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+if CitySystems then
+	tryInit("CitySystems", function()
+		CitySystems.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			LeaderboardService = LeaderboardService,
+		})
+	end)
+end
+if WorldAttractions then
+	tryInit("WorldAttractions", function()
+		WorldAttractions.Init({
+			CycleService = CycleService,
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			QuestService = QuestService,
+			LeaderboardService = LeaderboardService,
+			DataService = DataService,
+		})
+	end)
+end
+if LabService then
+	tryInit("LabService", function()
+		LabService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			DataService = DataService,
+			EggService = EggService,
+		})
+	end)
+end
+if CodeService then
+	tryInit("CodeService", function()
+		CodeService.Init({
+			PlayerService = PlayerService,
+			PlotService = PlotService,
+			EggService = EggService,
+			DataService = DataService,
+		})
+	end)
+end
 
-HatchService.Init({
-	EggService = EggService,
-	PlotService = PlotService,
-	PlayerService = PlayerService,
-	DataService = DataService,
-	CollectionService = CollectionService,
-})
-
-StealService.Init({
-	PlotService = PlotService,
-	EggService = EggService,
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	EventService = EventService,
-	SecurityService = SecurityService,
-})
-
-CombatService.Init({ StealService = StealService })
-
-QuestService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
-
-RebirthService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EggService = EggService,
-	PlotService = PlotService,
-})
-
-LeaderboardService.Init({ PlayerService = PlayerService })
-TutorialService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-})
-
-local SecretsService = require(script:WaitForChild("SecretsService"))
-SecretsService.Init({
-	PlayerService = PlayerService,
-	DataService = DataService,
-	EggService = EggService,
-	PlotService = PlotService,
-})
-
-local BlackMarketService = require(script:WaitForChild("BlackMarketService"))
-BlackMarketService.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	EggService = EggService,
-	PlotService = PlotService,
-	DataService = DataService,
-})
-
-local CitySystems = require(script:WaitForChild("CitySystems"))
-CitySystems.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	LeaderboardService = LeaderboardService,
-})
-
-local WorldAttractions = require(script:WaitForChild("WorldAttractions"))
-WorldAttractions.Init({
-	CycleService = CycleService,
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	QuestService = QuestService,
-	LeaderboardService = LeaderboardService,
-	DataService = DataService,
-})
-
-local LabService = require(script:WaitForChild("LabService"))
-LabService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	DataService = DataService,
-	EggService = EggService,
-})
-
-local CodeService = require(script:WaitForChild("CodeService"))
-CodeService.Init({
-	PlayerService = PlayerService,
-	PlotService = PlotService,
-	EggService = EggService,
-	DataService = DataService,
-})
-
-Remotes.Function("GetState").OnServerInvoke = function(player)
-	local plot = PlotService.GetPlot(player)
-	return {
-		cycle = CycleService.GetSnapshot(),
-		plot = plot and plot.Name or nil,
-		carrying = StealService.GetCarry(player) ~= nil,
-		version = GameInfo.Version,
-		profile = PlayerService.PublicProfile(player),
-		event = EventService.GetActiveNightEvent() and {
-			id = EventService.GetActiveNightEvent().Id,
-			name = EventService.GetActiveNightEvent().DisplayName,
-			description = EventService.GetActiveNightEvent().Description,
-		} or nil,
-		quests = QuestService.Public(player),
-		rebirth = RebirthService.Preview(player),
-		upgrades = GameInfo.DefenseUpgrades,
-	}
+if Remotes and Remotes.Function then
+	pcall(function()
+		Remotes.Function("GetState").OnServerInvoke = function(player)
+			local plot = PlotService and PlotService.GetPlot(player)
+			return {
+				cycle = CycleService and CycleService.GetSnapshot() or { phase = "Day" },
+				plot = plot and plot.Name or nil,
+				carrying = StealService and StealService.GetCarry(player) ~= nil or false,
+				version = GameInfo.Version,
+				profile = PlayerService and PlayerService.PublicProfile(player) or nil,
+				event = EventService and EventService.GetActiveNightEvent() and {
+					id = EventService.GetActiveNightEvent().Id,
+					name = EventService.GetActiveNightEvent().DisplayName,
+					description = EventService.GetActiveNightEvent().Description,
+				} or nil,
+				quests = QuestService and QuestService.Public(player) or {},
+				rebirth = RebirthService and RebirthService.Preview(player) or nil,
+				upgrades = GameInfo.DefenseUpgrades,
+			}
+		end
+	end)
 end
 
 local function onPlayer(player: Player)
-	PlayerService.Setup(player)
-	QuestService.Ensure(player)
+	if not PlayerService then
+		return
+	end
+	pcall(function()
+		PlayerService.Setup(player)
+	end)
+	if QuestService then
+		pcall(function()
+			QuestService.Ensure(player)
+		end)
+	end
 
 	task.defer(function()
-		local plot = PlotService.Assign(player)
-		if plot then
-			EggService.RestoreFromProfile(player)
-			SecurityService.RefreshNestVisuals(player)
+		local plot = PlotService and PlotService.Assign(player)
+		if plot and EggService then
+			pcall(function()
+				EggService.RestoreFromProfile(player)
+			end)
+			if SecurityService then
+				pcall(function()
+					SecurityService.RefreshNestVisuals(player)
+				end)
+			end
 		end
-		Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
-		Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
-		TutorialService.Start(player)
-		Remotes.Event("Notify"):FireClient(player, {
-			kind = "info",
-			text = "Tap SHOP → buy a Common egg. Hatch it on your nest.",
-		})
+		if Remotes and Remotes.Event then
+			pcall(function()
+				if CycleService then
+					Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
+				end
+				if PlayerService then
+					Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
+				end
+				Remotes.Event("Notify"):FireClient(player, {
+					kind = "info",
+					text = "Walk to the cyan BUY pad → open Shop → buy a Common egg.",
+				})
+			end)
+		end
+		if TutorialService then
+			pcall(function()
+				TutorialService.Start(player)
+			end)
+		end
 		task.delay(1.2, function()
-			if player.Parent then
-				Remotes.Event("GuidePulse"):FireClient(player)
+			if player.Parent and Remotes and Remotes.Event then
+				pcall(function()
+					Remotes.Event("GuidePulse"):FireClient(player)
+				end)
 			end
 		end)
 	end)
 
 	player.CharacterAdded:Connect(function(character)
 		task.wait(0.35)
-		local plot = PlotService.GetPlot(player)
+		local plot = PlotService and PlotService.GetPlot(player)
 		local spawn = plot and plot:FindFirstChild("PlotSpawn")
 		local hrp = character:FindFirstChild("HumanoidRootPart")
 		if spawn and spawn:IsA("BasePart") and hrp and hrp:IsA("BasePart") then
@@ -1907,9 +2081,8 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	-- Persist eggs from world into profile before release
-	local plot = PlotService.GetPlot(player)
-	local profile = PlayerService.GetProfile(player)
+	local plot = PlotService and PlotService.GetPlot(player)
+	local profile = PlayerService and PlayerService.GetProfile(player)
 	if plot and profile then
 		local folder = plot:FindFirstChild("Eggs")
 		local list = {}
@@ -1927,16 +2100,31 @@ Players.PlayerRemoving:Connect(function(player)
 			end
 		end
 		profile.Eggs = list
-		DataService.MarkDirty(player)
+		if DataService then
+			DataService.MarkDirty(player)
+		end
 	end
-	LeaderboardService.UpdatePlayer(player)
-	DataService.Release(player)
-	PlotService.Release(player)
+	if LeaderboardService then
+		pcall(function()
+			LeaderboardService.UpdatePlayer(player)
+		end)
+	end
+	if DataService then
+		pcall(function()
+			DataService.Release(player)
+		end)
+	end
+	if PlotService then
+		pcall(function()
+			PlotService.Release(player)
+		end)
+	end
 end)
 
--- Building / pad prompts → open UI / sell
-local ProximityPromptService = game:GetService("ProximityPromptService")
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	if not Remotes or not Remotes.Event then
+		return
+	end
 	if prompt.Name == "OpenShopPrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Shop")
 	elseif prompt.Name == "OpenMuseumPrompt" then
@@ -1950,20 +2138,20 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	elseif prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
 	elseif prompt.Name == "SellPrompt" then
-		-- Direct sell (also handled in StealService — double-fire is ok / same result)
-		local ok, message = EggService.SellEggs(player)
-		Remotes.Event("Notify"):FireClient(player, {
-			kind = if ok then "success" else "error",
-			text = message or (ok and "Sold!" or "Nothing to sell"),
-		})
-		-- Also poke shop open so they see the Sell button next time
-		if not ok then
-			Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+		if EggService then
+			local ok, message = EggService.SellEggs(player)
+			Remotes.Event("Notify"):FireClient(player, {
+				kind = if ok then "success" else "error",
+				text = message or (ok and "Sold!" or "Nothing to sell"),
+			})
+			if not ok then
+				Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+			end
 		end
 	end
 end)
 
-print(string.format("[%s] server online — v%s (Egg City — The Neon Nest)", GameInfo.Name, GameInfo.Version))
+print(string.format("[%s] server online — v%s", GameInfo.Name or "Eggs After Dark", tostring(GameInfo.Version)))
 ]]></string>
       </Properties>
       <Item class="ModuleScript" referent="14">
@@ -12782,7 +12970,7 @@ function WorldBuilder.Build()
 	staging.Name = "EggsAfterDarkWorld_Staging"
 	staging.Parent = Workspace
 	staging:SetAttribute("MapName", "EggCity_TheNeonNest")
-	staging:SetAttribute("MapVersion", 10)
+	staging:SetAttribute("MapVersion", 11)
 
 	local roads = nil
 	local function phase(label: string, fn: () -> ())
@@ -13042,25 +13230,570 @@ return WorldBuilder
         </Properties>
       </Item>
     </Item>
+    <Item class="Script" referent="46">
+      <Properties>
+        <string name="Name">WorldBoot</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--[[
+	WorldBoot — runs as its own Script under ServerScriptService.
+	Zero ModuleScript requires. If the main Server stack fails to load,
+	this still leaves a playable Egg City in Workspace.
+]]
+
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+
+local MAP_VERSION = 11
+
+local function part(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = if props.CanCollide == nil then true else props.CanCollide
+	p.Material = props.Material or Enum.Material.SmoothPlastic
+	p.Color = props.Color or Color3.fromRGB(200, 200, 210)
+	p.Size = props.Size or Vector3.new(4, 1, 4)
+	p.CFrame = props.CFrame or CFrame.new()
+	p.Name = props.Name or "Part"
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if props.Shape then
+		p.Shape = props.Shape
+	end
+	if props.Transparency then
+		p.Transparency = props.Transparency
+	end
+	p.Parent = props.Parent
+	return p
+end
+
+local function label(adornee, text, color, height, sizeY)
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "Label"
+	bb.Size = UDim2.fromOffset(220, sizeY or 40)
+	bb.StudsOffset = Vector3.new(0, height or 4, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 400
+	bb.Parent = adornee
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.GothamBold
+	t.TextScaled = true
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0.4
+	t.Text = text
+	t.Parent = bb
+	return bb
+end
+
+local function prompt(parent, name, action, object, dist)
+	local pr = Instance.new("ProximityPrompt")
+	pr.Name = name
+	pr.ActionText = action
+	pr.ObjectText = object
+	pr.HoldDuration = 0
+	pr.MaxActivationDistance = dist or 18
+	pr.RequiresLineOfSight = false
+	pr.Parent = parent
+	return pr
+end
+
+local function light(parent, color, brightness, range)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Brightness = brightness
+	l.Range = range
+	l.Shadows = false
+	l.Parent = parent
+	return l
+end
+
+local function buildBoxBuilding(parent, name, cf, size, wallColor, accent)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+	part({
+		Name = "Floor",
+		Parent = model,
+		Size = Vector3.new(size.X, 1, size.Z),
+		CFrame = cf,
+		Color = Color3.fromRGB(45, 42, 55),
+		Material = Enum.Material.Slate,
+	})
+	local wallH = size.Y
+	local y = cf * CFrame.new(0, wallH / 2 + 0.5, 0)
+	part({
+		Name = "WallBack",
+		Parent = model,
+		Size = Vector3.new(size.X, wallH, 1.2),
+		CFrame = y * CFrame.new(0, 0, -size.Z / 2 + 0.6),
+		Color = wallColor,
+	})
+	part({
+		Name = "WallL",
+		Parent = model,
+		Size = Vector3.new(1.2, wallH, size.Z),
+		CFrame = y * CFrame.new(-size.X / 2 + 0.6, 0, 0),
+		Color = wallColor,
+	})
+	part({
+		Name = "WallR",
+		Parent = model,
+		Size = Vector3.new(1.2, wallH, size.Z),
+		CFrame = y * CFrame.new(size.X / 2 - 0.6, 0, 0),
+		Color = wallColor,
+	})
+	-- open front
+	part({
+		Name = "Roof",
+		Parent = model,
+		Size = Vector3.new(size.X + 2, 1.2, size.Z + 2),
+		CFrame = cf * CFrame.new(0, wallH + 1, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	part({
+		Name = "SignBar",
+		Parent = model,
+		Size = Vector3.new(size.X * 0.7, 2, 0.6),
+		CFrame = cf * CFrame.new(0, wallH - 1, size.Z / 2 + 0.5),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	return model
+end
+
+local function needsRebuild(world)
+	if not world then
+		return true
+	end
+	local ver = world:GetAttribute("MapVersion")
+	if typeof(ver) == "number" and ver >= MAP_VERSION then
+		return false
+	end
+	-- Preview-only folder from edit mode
+	if world:FindFirstChild("PressPlaySign") or world:FindFirstChild("PreviewEgg") then
+		return true
+	end
+	local parts = 0
+	for _, d in world:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			if parts >= 40 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function buildCity()
+	local existing = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if existing and not needsRebuild(existing) then
+		print("[EggsAfterDark] WorldBoot: city already present — skipping")
+		return existing
+	end
+
+	local staging = Instance.new("Folder")
+	staging.Name = "EggsAfterDarkWorld_BootStaging"
+	staging:SetAttribute("MapName", "EggCity_Boot")
+	staging:SetAttribute("MapVersion", MAP_VERSION)
+	staging.Parent = Workspace
+
+	-- Ground
+	local terrain = Instance.new("Folder")
+	terrain.Name = "Terrain"
+	terrain.Parent = staging
+	part({
+		Name = "CityPlate",
+		Parent = terrain,
+		Size = Vector3.new(520, 3, 520),
+		CFrame = CFrame.new(0, -0.5, 0),
+		Color = Color3.fromRGB(70, 160, 90),
+		Material = Enum.Material.Grass,
+	})
+	-- Ring road
+	local roads = Instance.new("Folder")
+	roads.Name = "Roads"
+	roads.Parent = staging
+	for i = 0, 23 do
+		local a = (i / 24) * math.pi * 2
+		local r = 120
+		part({
+			Name = "RingRoad",
+			Parent = roads,
+			Size = Vector3.new(28, 0.6, 18),
+			CFrame = CFrame.new(math.cos(a) * r, 0.9, math.sin(a) * r) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(55, 55, 65),
+			Material = Enum.Material.Asphalt,
+		})
+	end
+	-- Cross roads
+	part({
+		Name = "RoadNS",
+		Parent = roads,
+		Size = Vector3.new(18, 0.6, 240),
+		CFrame = CFrame.new(0, 0.9, 0),
+		Color = Color3.fromRGB(55, 55, 65),
+		Material = Enum.Material.Asphalt,
+	})
+	part({
+		Name = "RoadEW",
+		Parent = roads,
+		Size = Vector3.new(240, 0.6, 18),
+		CFrame = CFrame.new(0, 0.9, 0),
+		Color = Color3.fromRGB(55, 55, 65),
+		Material = Enum.Material.Asphalt,
+	})
+
+	-- Plaza
+	local plaza = Instance.new("Folder")
+	plaza.Name = "CentralPlaza"
+	plaza.Parent = staging
+	part({
+		Name = "PlazaFloor",
+		Parent = plaza,
+		Size = Vector3.new(100, 1.2, 100),
+		CFrame = CFrame.new(0, 1.2, 0),
+		Color = Color3.fromRGB(190, 185, 200),
+		Material = Enum.Material.Concrete,
+	})
+	local landmark = part({
+		Name = "LandmarkEgg",
+		Parent = plaza,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(28, 36, 28),
+		CFrame = CFrame.new(0, 22, 0),
+		Color = Color3.fromRGB(255, 210, 110),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	label(landmark, "EGG CITY — THE NEON NEST", Color3.fromRGB(255, 230, 140), 22, 52)
+	light(landmark, Color3.fromRGB(255, 210, 110), 2.5, 50)
+
+	-- Fountain ring
+	for i = 0, 7 do
+		local a = (i / 8) * math.pi * 2
+		part({
+			Name = "PlazaPillar",
+			Parent = plaza,
+			Size = Vector3.new(3, 10, 3),
+			CFrame = CFrame.new(math.cos(a) * 38, 6, math.sin(a) * 38),
+			Color = Color3.fromRGB(80, 200, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+
+	-- Buildings
+	local buildings = Instance.new("Folder")
+	buildings.Name = "Buildings"
+	buildings.Parent = staging
+	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -55), Vector3.new(36, 16, 28), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
+	buildBoxBuilding(buildings, "Museum", CFrame.new(-55, 1.5, 0), Vector3.new(32, 18, 28), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
+	buildBoxBuilding(buildings, "RebirthTower", CFrame.new(55, 1.5, 0), Vector3.new(28, 28, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
+	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 55), Vector3.new(40, 14, 30), Color3.fromRGB(30, 50, 40), Color3.fromRGB(100, 255, 140))
+	buildBoxBuilding(buildings, "MutationLab", CFrame.new(-70, 1.5, -70), Vector3.new(30, 16, 26), Color3.fromRGB(40, 40, 70), Color3.fromRGB(160, 100, 255))
+
+	-- Interactive pads
+	local interactive = Instance.new("Folder")
+	interactive.Name = "InteractiveObjects"
+	interactive.Parent = staging
+
+	local shop = part({
+		Name = "ShopPad",
+		Parent = interactive,
+		Size = Vector3.new(18, 1.2, 14),
+		CFrame = CFrame.new(0, 2.2, -40),
+		Color = Color3.fromRGB(80, 220, 255),
+		Material = Enum.Material.Neon,
+	})
+	label(shop, "BUY EGGS — OPEN SHOP", Color3.fromRGB(80, 220, 255), 4, 40)
+	prompt(shop, "OpenShopPrompt", "Open Shop", "Egg Emporium", 24)
+	light(shop, Color3.fromRGB(80, 220, 255), 2, 28)
+
+	local sell = part({
+		Name = "SellPad",
+		Parent = interactive,
+		Size = Vector3.new(16, 1.2, 12),
+		CFrame = CFrame.new(42, 2.2, 42),
+		Color = Color3.fromRGB(100, 255, 120),
+		Material = Enum.Material.Neon,
+	})
+	label(sell, "SELL EGGS HERE", Color3.fromRGB(100, 255, 120), 4, 40)
+	prompt(sell, "SellPrompt", "Sell All Eggs", "Market Stall", 20)
+	light(sell, Color3.fromRGB(100, 255, 120), 2, 24)
+
+	local museum = part({
+		Name = "MuseumPad",
+		Parent = interactive,
+		Size = Vector3.new(12, 1.2, 10),
+		CFrame = CFrame.new(-40, 2.2, 0),
+		Color = Color3.fromRGB(200, 120, 255),
+		Material = Enum.Material.Neon,
+	})
+	label(museum, "MUSEUM", Color3.fromRGB(200, 120, 255), 3, 32)
+	prompt(museum, "OpenMuseumPrompt", "Open Museum", "Collection", 18)
+
+	local rebirth = part({
+		Name = "RebirthPad",
+		Parent = interactive,
+		Size = Vector3.new(12, 1.2, 10),
+		CFrame = CFrame.new(40, 2.2, 0),
+		Color = Color3.fromRGB(255, 180, 60),
+		Material = Enum.Material.Neon,
+	})
+	label(rebirth, "REBIRTH", Color3.fromRGB(255, 180, 60), 3, 32)
+	prompt(rebirth, "OpenRebirthPrompt", "Rebirth", "Tower", 18)
+
+	local lab = part({
+		Name = "LabPad",
+		Parent = interactive,
+		Size = Vector3.new(12, 1.2, 10),
+		CFrame = CFrame.new(-55, 2.2, -55),
+		Color = Color3.fromRGB(160, 100, 255),
+		Material = Enum.Material.Neon,
+	})
+	label(lab, "MUTATION LAB", Color3.fromRGB(160, 100, 255), 3, 32)
+	prompt(lab, "OpenLabPrompt", "Open Lab", "Mutation Lab", 18)
+
+	local bm = part({
+		Name = "BlackMarketPad",
+		Parent = interactive,
+		Size = Vector3.new(12, 1.2, 10),
+		CFrame = CFrame.new(0, 2.2, 40),
+		Color = Color3.fromRGB(40, 200, 100),
+		Material = Enum.Material.Neon,
+	})
+	label(bm, "NIGHT MARKET", Color3.fromRGB(100, 255, 140), 3, 32)
+	prompt(bm, "OpenBlackMarketPrompt", "Night Market", "Black Market", 18)
+	bm:SetAttribute("NightOnly", true)
+
+	-- Plots / nests
+	local plots = Instance.new("Folder")
+	plots.Name = "Plots"
+	plots.Parent = staging
+	local plotDefs = {
+		{ 1, 0, -235 },
+		{ 2, 166, -166 },
+		{ 3, 235, 0 },
+		{ 4, 166, 166 },
+		{ 5, 0, 235 },
+		{ 6, -166, 166 },
+		{ 7, -235, 0 },
+		{ 8, -166, -166 },
+	}
+	for _, def in plotDefs do
+		local i, x, z = def[1], def[2], def[3]
+		local plot = Instance.new("Folder")
+		plot.Name = "Plot" .. i
+		plot:SetAttribute("PlotIndex", i)
+		plot.Parent = plots
+		local owner = Instance.new("ObjectValue")
+		owner.Name = "Owner"
+		owner.Parent = plot
+		Instance.new("Folder", plot).Name = "Eggs"
+		Instance.new("Folder", plot).Name = "Creatures"
+
+		local nest = part({
+			Name = "NestPad",
+			Parent = plot,
+			Size = Vector3.new(24, 1, 24),
+			CFrame = CFrame.new(x, 1.5, z),
+			Color = Color3.fromRGB(100, 70, 45),
+			Material = Enum.Material.WoodPlanks,
+		})
+		label(nest, "NEST " .. i, Color3.fromRGB(255, 220, 160), 3, 30)
+		-- nest rim
+		for ang = 0, 5 do
+			local a = (ang / 6) * math.pi * 2
+			part({
+				Name = "NestRim",
+				Parent = plot,
+				Size = Vector3.new(4, 2, 2),
+				CFrame = CFrame.new(x + math.cos(a) * 10, 2.5, z + math.sin(a) * 10),
+				Color = Color3.fromRGB(80, 55, 35),
+				Material = Enum.Material.Wood,
+				CanCollide = false,
+			})
+		end
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "PlotSpawn"
+		spawn.Anchored = true
+		spawn.Duration = 0
+		spawn.Neutral = true
+		spawn.Size = Vector3.new(6, 1, 6)
+		spawn.CFrame = CFrame.new(x, 3.2, z + 14)
+		spawn.Transparency = 0.4
+		spawn.Parent = plot
+
+		local sign = part({
+			Name = "OwnerSign",
+			Parent = plot,
+			Size = Vector3.new(8, 4, 0.4),
+			CFrame = CFrame.new(x, 6, z - 14),
+			Color = Color3.fromRGB(40, 40, 55),
+			CanCollide = false,
+		})
+		label(sign, "Empty Nest", Color3.fromRGB(200, 180, 255), 2, 28)
+	end
+
+	-- Decorations / gate
+	local deco = Instance.new("Folder")
+	deco.Name = "Decorations"
+	deco.Parent = staging
+	for i = 1, 20 do
+		local a = (i / 20) * math.pi * 2
+		local r = 90 + (i % 3) * 8
+		part({
+			Name = "Lamp",
+			Parent = deco,
+			Size = Vector3.new(1.2, 12, 1.2),
+			CFrame = CFrame.new(math.cos(a) * r, 7, math.sin(a) * r),
+			Color = Color3.fromRGB(50, 55, 70),
+		})
+		local bulb = part({
+			Name = "LampBulb",
+			Parent = deco,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.5, 2.5, 2.5),
+			CFrame = CFrame.new(math.cos(a) * r, 14, math.sin(a) * r),
+			Color = Color3.fromRGB(255, 230, 140),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		light(bulb, Color3.fromRGB(255, 230, 140), 1.5, 30)
+		bulb:SetAttribute("NightLight", true)
+	end
+
+	local gate = Instance.new("Folder")
+	gate.Name = "SouthernGate"
+	gate.Parent = staging
+	for _, side in { -1, 1 } do
+		part({
+			Name = "GateTower",
+			Parent = gate,
+			Size = Vector3.new(10, 32, 10),
+			CFrame = CFrame.new(side * 24, 17, 175),
+			Color = Color3.fromRGB(50, 55, 80),
+			Material = Enum.Material.Brick,
+		})
+	end
+	local arch = part({
+		Name = "GateArch",
+		Parent = gate,
+		Size = Vector3.new(52, 5, 6),
+		CFrame = CFrame.new(0, 28, 175),
+		Color = Color3.fromRGB(80, 220, 255),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	label(arch, "WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 5, 44)
+	part({
+		Name = "GateRoad",
+		Parent = gate,
+		Size = Vector3.new(26, 0.6, 50),
+		CFrame = CFrame.new(0, 0.9, 150),
+		Color = Color3.fromRGB(55, 55, 65),
+		Material = Enum.Material.Asphalt,
+	})
+
+	local citySpawn = Instance.new("SpawnLocation")
+	citySpawn.Name = "CitySpawn"
+	citySpawn.Anchored = true
+	citySpawn.Duration = 0
+	citySpawn.Neutral = true
+	citySpawn.Enabled = true
+	citySpawn.Size = Vector3.new(14, 1, 14)
+	citySpawn.CFrame = CFrame.new(0, 2.5, 130)
+	citySpawn.Color = Color3.fromRGB(80, 200, 255)
+	citySpawn.Parent = gate
+	label(citySpawn, "SPAWN", Color3.fromRGB(120, 220, 255), 3, 28)
+
+	-- Lighting
+	Lighting.Brightness = 2.4
+	Lighting.ClockTime = 14
+	Lighting.Ambient = Color3.fromRGB(90, 95, 110)
+	Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
+	pcall(function()
+		Lighting.Technology = Enum.Technology.Future
+	end)
+
+	-- Unhide / fix baseplate
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if baseplate and baseplate:IsA("BasePart") then
+		baseplate.Transparency = 0
+		baseplate.CanCollide = true
+		baseplate.Position = Vector3.new(0, -10, 0)
+	end
+
+	if existing then
+		existing:Destroy()
+	end
+	staging.Name = "EggsAfterDarkWorld"
+
+	local n = 0
+	for _, d in staging:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	print(string.format("[EggsAfterDark] WorldBoot ready — %d parts (v%d)", n, MAP_VERSION))
+	return staging
+end
+
+local ok, err = pcall(buildCity)
+if not ok then
+	warn("[EggsAfterDark] WorldBoot FAILED:", err)
+	-- Absolute last resort: one giant plate + egg so Play is never empty
+	local f = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "EggsAfterDarkWorld"
+		f.Parent = Workspace
+	end
+	part({
+		Name = "EmergencyPlate",
+		Parent = f,
+		Size = Vector3.new(200, 2, 200),
+		CFrame = CFrame.new(0, 1, 0),
+		Color = Color3.fromRGB(70, 160, 90),
+		Material = Enum.Material.Grass,
+	})
+	local egg = part({
+		Name = "LandmarkEgg",
+		Parent = f,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(20, 26, 20),
+		CFrame = CFrame.new(0, 16, 0),
+		Color = Color3.fromRGB(255, 210, 110),
+		CanCollide = false,
+	})
+	label(egg, "EGG CITY (safe mode)", Color3.fromRGB(255, 230, 140), 16, 40)
+end
+]]></string>
+      </Properties>
+    </Item>
   </Item>
-  <Item class="SoundService" referent="46">
+  <Item class="SoundService" referent="47">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="47">
+  <Item class="StarterPlayer" referent="48">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="48">
+    <Item class="StarterPlayerScripts" referent="49">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="49">
+      <Item class="LocalScript" referent="50">
         <Properties>
           <string name="Name">Client</string>
-          <token name="RunContext">2</token>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -13148,7 +13881,7 @@ end)
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">CombatController</string>
             <string name="Source"><![CDATA[-- Client helper: when swinging FryingPan, find nearest carrying thief and ask server.
@@ -13233,7 +13966,7 @@ return CombatController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[local Lighting = game:GetService("Lighting")
@@ -13380,7 +14113,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -13897,7 +14630,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">InteractController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13962,7 +14695,7 @@ return InteractController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14224,7 +14957,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--[[
@@ -14302,7 +15035,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">UIController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14655,13 +15388,13 @@ return UIController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="57">
+  <Item class="Workspace" referent="58">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="58">
+    <Item class="Part" referent="59">
       <Properties>
         <string name="Name">Baseplate</string>
         <bool name="Anchored">true</bool>
@@ -14680,11 +15413,30 @@ return UIController
         </Vector3>
       </Properties>
     </Item>
-    <Item class="Folder" referent="59">
+    <Item class="Folder" referent="60">
       <Properties>
         <string name="Name">EggsAfterDarkWorld</string>
+        <BinaryString name="AttributesSerialize">AgAAAAcAAABNYXBOYW1lAhMAAABFZ2dDaXR5X0VkaXRQcmV2aWV3CgAAAE1hcFZlcnNpb24GAAAAAAAAAAA=</BinaryString>
       </Properties>
-      <Item class="SpawnLocation" referent="60">
+      <Item class="Part" referent="61">
+        <Properties>
+          <string name="Name">CityPlate</string>
+          <bool name="Anchored">true</bool>
+          <Color3uint8 name="Color3uint8">4563289</Color3uint8>
+          <token name="Material">1280</token>
+          <Vector3 name="Position">
+            <X>0</X>
+            <Y>0</Y>
+            <Z>0</Z>
+          </Vector3>
+          <Vector3 name="size">
+            <X>400</X>
+            <Y>2</Y>
+            <Z>400</Z>
+          </Vector3>
+        </Properties>
+      </Item>
+      <Item class="SpawnLocation" referent="62">
         <Properties>
           <string name="Name">CitySpawn</string>
           <bool name="Anchored">true</bool>
@@ -14695,7 +15447,7 @@ return UIController
           <Vector3 name="Position">
             <X>0</X>
             <Y>3</Y>
-            <Z>40</Z>
+            <Z>50</Z>
           </Vector3>
           <Vector3 name="size">
             <X>12</X>
@@ -14704,41 +15456,42 @@ return UIController
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="61">
+      <Item class="Part" referent="63">
         <Properties>
-          <string name="Name">PressPlaySign</string>
+          <string name="Name">LandmarkEgg</string>
           <bool name="Anchored">true</bool>
           <bool name="CanCollide">false</bool>
-          <Color3uint8 name="Color3uint8">2526425</Color3uint8>
-          <token name="Material">288</token>
+          <Color3uint8 name="Color3uint8">16765286</Color3uint8>
+          <token name="Material">272</token>
           <Vector3 name="Position">
             <X>0</X>
-            <Y>30</Y>
-            <Z>-40</Z>
+            <Y>18</Y>
+            <Z>0</Z>
           </Vector3>
+          <token name="shape">0</token>
           <Vector3 name="size">
-            <X>80</X>
-            <Y>20</Y>
-            <Z>4</Z>
+            <X>24</X>
+            <Y>30</Y>
+            <Z>24</Z>
           </Vector3>
         </Properties>
-        <Item class="BillboardGui" referent="62">
+        <Item class="BillboardGui" referent="64">
           <Properties>
             <string name="Name">Billboard</string>
             <bool name="AlwaysOnTop">true</bool>
             <UDim2 name="Size">
               <XS>0</XS>
-              <XO>500</XO>
+              <XO>480</XO>
               <YS>0</YS>
-              <YO>120</YO>
+              <YO>100</YO>
             </UDim2>
             <Vector3 name="StudsOffset">
               <X>0</X>
-              <Y>8</Y>
+              <Y>20</Y>
               <Z>0</Z>
             </Vector3>
           </Properties>
-          <Item class="TextLabel" referent="63">
+          <Item class="TextLabel" referent="65">
             <Properties>
               <string name="Name">Text</string>
               <float name="BackgroundTransparency">1</float>
@@ -14755,53 +15508,68 @@ return UIController
                 <YS>1</YS>
                 <YO>0</YO>
               </UDim2>
-              <string name="Text">EGG CITY — PRESS PLAY (F5)</string>
+              <string name="Text">EGG CITY — THE NEON NEST</string>
               <Color3 name="TextColor3">
                 <R>1</R>
                 <G>0.92</G>
-                <B>0.45</B>
+                <B>0.5</B>
               </Color3>
               <bool name="TextScaled">true</bool>
             </Properties>
           </Item>
         </Item>
       </Item>
-      <Item class="Part" referent="64">
+      <Item class="Part" referent="66">
         <Properties>
-          <string name="Name">PreviewEgg</string>
+          <string name="Name">PlazaFloor</string>
           <bool name="Anchored">true</bool>
-          <bool name="CanCollide">false</bool>
-          <Color3uint8 name="Color3uint8">16767334</Color3uint8>
-          <token name="Material">272</token>
-          <Vector3 name="Position">
-            <X>0</X>
-            <Y>18</Y>
-            <Z>0</Z>
-          </Vector3>
-          <token name="shape">0</token>
-          <Vector3 name="size">
-            <X>24</X>
-            <Y>30</Y>
-            <Z>24</Z>
-          </Vector3>
-        </Properties>
-      </Item>
-      <Item class="Part" referent="65">
-        <Properties>
-          <string name="Name">PreviewPlaza</string>
-          <bool name="Anchored">true</bool>
-          <bool name="CanCollide">true</bool>
-          <Color3uint8 name="Color3uint8">12566476</Color3uint8>
+          <Color3uint8 name="Color3uint8">12565191</Color3uint8>
           <token name="Material">816</token>
           <Vector3 name="Position">
             <X>0</X>
-            <Y>1</Y>
+            <Y>1.5</Y>
             <Z>0</Z>
           </Vector3>
           <Vector3 name="size">
-            <X>120</X>
-            <Y>2</Y>
-            <Z>120</Z>
+            <X>90</X>
+            <Y>1.2</Y>
+            <Z>90</Z>
+          </Vector3>
+        </Properties>
+      </Item>
+      <Item class="Part" referent="67">
+        <Properties>
+          <string name="Name">SellPad</string>
+          <bool name="Anchored">true</bool>
+          <Color3uint8 name="Color3uint8">6750067</Color3uint8>
+          <token name="Material">288</token>
+          <Vector3 name="Position">
+            <X>40</X>
+            <Y>2.2</Y>
+            <Z>40</Z>
+          </Vector3>
+          <Vector3 name="size">
+            <X>14</X>
+            <Y>1.2</Y>
+            <Z>10</Z>
+          </Vector3>
+        </Properties>
+      </Item>
+      <Item class="Part" referent="68">
+        <Properties>
+          <string name="Name">ShopPad</string>
+          <bool name="Anchored">true</bool>
+          <Color3uint8 name="Color3uint8">5102079</Color3uint8>
+          <token name="Material">288</token>
+          <Vector3 name="Position">
+            <X>0</X>
+            <Y>2.2</Y>
+            <Z>-40</Z>
+          </Vector3>
+          <Vector3 name="size">
+            <X>16</X>
+            <Y>1.2</Y>
+            <Z>12</Z>
           </Vector3>
         </Properties>
       </Item>

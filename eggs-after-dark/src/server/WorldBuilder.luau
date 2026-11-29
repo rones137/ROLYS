@@ -222,7 +222,7 @@ function WorldBuilder.Build()
 	staging.Name = "EggsAfterDarkWorld_Staging"
 	staging.Parent = Workspace
 	staging:SetAttribute("MapName", "EggCity_TheNeonNest")
-	staging:SetAttribute("MapVersion", 10)
+	staging:SetAttribute("MapVersion", 11)
 
 	local roads = nil
 	local function phase(label: string, fn: () -> ())
