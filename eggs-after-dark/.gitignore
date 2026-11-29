@@ -10,3 +10,6 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Allow the one-click playable place
+!EggsAfterDark.rbxlx

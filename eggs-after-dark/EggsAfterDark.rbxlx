@@ -1,0 +1,1971 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0</R>
+        <G>0</G>
+        <B>0</B>
+      </Color3>
+      <float name="Brightness">2</float>
+      <bool name="GlobalShadows">true</bool>
+      <bool name="Outlines">false</bool>
+      <token name="Technology">1</token>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">GameInfo</string>
+          <string name="Source"><![CDATA[-- Shared constants for Eggs After Dark.
+-- Keep gameplay numbers here so server and client stay in sync.
+
+local GameInfo = {
+	Name = "Eggs After Dark",
+	Version = "0.2.0",
+	DayLengthSeconds = 90,
+	NightLengthSeconds = 60,
+	StartingCash = 150,
+	MaxEggsPerPlot = 6,
+	EggGrowInterval = 1,
+	StealHoldSeconds = 1.2,
+	BustTouchDistance = 6,
+	PlotCount = 8,
+	PlotRadius = 70,
+	SpawnCashBonus = 0,
+
+	Phases = {
+		Day = "Day",
+		Night = "Night",
+	},
+
+	-- Shop catalog + hatch weights (weights used if BuyRandom)
+	Rarities = {
+		{
+			Id = "Common",
+			DisplayName = "Common Egg",
+			Price = 25,
+			BaseValue = 30,
+			GrowPerSecond = 1,
+			Color = Color3.fromRGB(190, 190, 200),
+			Weight = 50,
+		},
+		{
+			Id = "Rare",
+			DisplayName = "Rare Egg",
+			Price = 75,
+			BaseValue = 95,
+			GrowPerSecond = 2,
+			Color = Color3.fromRGB(80, 170, 255),
+			Weight = 28,
+		},
+		{
+			Id = "Epic",
+			DisplayName = "Epic Egg",
+			Price = 200,
+			BaseValue = 260,
+			GrowPerSecond = 4,
+			Color = Color3.fromRGB(190, 90, 255),
+			Weight = 14,
+		},
+		{
+			Id = "Legendary",
+			DisplayName = "Legendary Egg",
+			Price = 500,
+			BaseValue = 700,
+			GrowPerSecond = 8,
+			Color = Color3.fromRGB(255, 190, 60),
+			Weight = 6,
+		},
+		{
+			Id = "Mythic",
+			DisplayName = "Mythic Egg",
+			Price = 1200,
+			BaseValue = 1800,
+			GrowPerSecond = 15,
+			Color = Color3.fromRGB(255, 70, 130),
+			Weight = 2,
+		},
+	},
+}
+
+function GameInfo.GetRarity(id: string)
+	for _, rarity in GameInfo.Rarities do
+		if rarity.Id == id then
+			return rarity
+		end
+	end
+	return GameInfo.Rarities[1]
+end
+
+return GameInfo
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[-- Remotes folder bootstrap.
+-- Server calls Ensure() once; clients WaitForChild the same names.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FOLDER_NAME = "EggsAfterDarkRemotes"
+
+local REMOTE_EVENTS = {
+	"CycleChanged",
+	"Notify",
+	"EggUpdate",
+	"PlotAssigned",
+	"PhaseFlash",
+}
+
+local REMOTE_FUNCTIONS = {
+	"BuyEgg",
+	"SellEggs",
+	"GetState",
+}
+
+local Remotes = {}
+
+local function getFolder(): Folder
+	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+	if folder and folder:IsA("Folder") then
+		return folder
+	end
+
+	if RunService:IsServer() then
+		folder = Instance.new("Folder")
+		folder.Name = FOLDER_NAME
+		folder.Parent = ReplicatedStorage
+		return folder
+	end
+
+	return ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+end
+
+function Remotes.Ensure()
+	local folder = getFolder()
+
+	if RunService:IsServer() then
+		for _, name in REMOTE_EVENTS do
+			if not folder:FindFirstChild(name) then
+				local remote = Instance.new("RemoteEvent")
+				remote.Name = name
+				remote.Parent = folder
+			end
+		end
+		for _, name in REMOTE_FUNCTIONS do
+			if not folder:FindFirstChild(name) then
+				local remote = Instance.new("RemoteFunction")
+				remote.Name = name
+				remote.Parent = folder
+			end
+		end
+	end
+
+	return folder
+end
+
+function Remotes.Get(name: string): Instance
+	local folder = Remotes.Ensure()
+	local remote = folder:FindFirstChild(name)
+	if remote then
+		return remote
+	end
+	return folder:WaitForChild(name)
+end
+
+function Remotes.Event(name: string): RemoteEvent
+	return Remotes.Get(name) :: RemoteEvent
+end
+
+function Remotes.Function(name: string): RemoteFunction
+	return Remotes.Get(name) :: RemoteFunction
+end
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="5">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="6">
+      <Properties>
+        <string name="Name">Server</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local WorldBuilder = require(script:WaitForChild("WorldBuilder"))
+local CycleService = require(script:WaitForChild("CycleService"))
+local PlotService = require(script:WaitForChild("PlotService"))
+local EggService = require(script:WaitForChild("EggService"))
+local StealService = require(script:WaitForChild("StealService"))
+local CombatLight = require(script:WaitForChild("CombatLight"))
+
+Remotes.Ensure()
+WorldBuilder.Build()
+PlotService.Init()
+CycleService.Start(WorldBuilder)
+
+EggService.Init({
+	PlotService = PlotService,
+	CycleService = CycleService,
+})
+
+StealService.Init({
+	PlotService = PlotService,
+	EggService = EggService,
+	CycleService = CycleService,
+})
+
+CombatLight.Init({
+	PlotService = PlotService,
+	StealService = StealService,
+	CycleService = CycleService,
+})
+
+Remotes.Function("GetState").OnServerInvoke = function(player)
+	local plot = PlotService.GetPlot(player)
+	return {
+		cycle = CycleService.GetSnapshot(),
+		plot = plot and plot.Name or nil,
+		carrying = StealService.GetCarry(player) ~= nil,
+		version = GameInfo.Version,
+	}
+end
+
+local function onPlayer(player: Player)
+	EggService.SetupPlayer(player)
+	task.defer(function()
+		PlotService.Assign(player)
+		Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = "info",
+			text = "Day = hatch & grow. Night = steal. Sell at the green pad.",
+		})
+	end)
+
+	player.CharacterAdded:Connect(function(character)
+		task.wait(0.3)
+		local plot = PlotService.GetPlot(player)
+		local spawn = plot and plot:FindFirstChild("PlotSpawn")
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if spawn and spawn:IsA("BasePart") and hrp and hrp:IsA("BasePart") then
+			hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	onPlayer(player)
+end
+
+print(string.format("[%s] server online — v%s (neon heist)", GameInfo.Name, GameInfo.Version))
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">CombatLight</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+
+local CombatLight = {}
+
+local StealService
+local CycleService
+
+local function getHrp(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		return hrp
+	end
+	return nil
+end
+
+function CombatLight.Init(deps)
+	StealService = deps.StealService
+	CycleService = deps.CycleService
+
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			if not CycleService.IsNight() then
+				continue
+			end
+
+			for _, thief in Players:GetPlayers() do
+				if not StealService.GetCarry(thief) then
+					continue
+				end
+				local thiefHrp = getHrp(thief)
+				if not thiefHrp then
+					continue
+				end
+
+				for _, other in Players:GetPlayers() do
+					if other ~= thief then
+						local otherHrp = getHrp(other)
+						if otherHrp and (thiefHrp.Position - otherHrp.Position).Magnitude <= GameInfo.BustTouchDistance then
+							StealService.ReturnCarryToVictim(thief)
+							break
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+return CombatLight
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">CycleService</string>
+          <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local CycleService = {}
+
+local phase = GameInfo.Phases.Day
+local phaseEndsAt = 0
+local running = false
+local WorldBuilder
+
+function CycleService.GetPhase(): string
+	return phase
+end
+
+function CycleService.GetEndsAt(): number
+	return phaseEndsAt
+end
+
+function CycleService.IsNight(): boolean
+	return phase == GameInfo.Phases.Night
+end
+
+function CycleService.GetSnapshot()
+	return {
+		phase = phase,
+		endsAt = phaseEndsAt,
+		serverTime = workspace:GetServerTimeNow(),
+	}
+end
+
+local function broadcast()
+	Remotes.Event("CycleChanged"):FireAllClients(CycleService.GetSnapshot())
+	Remotes.Event("PhaseFlash"):FireAllClients(phase)
+end
+
+local function setPhase(nextPhase: string, duration: number)
+	phase = nextPhase
+	phaseEndsAt = workspace:GetServerTimeNow() + duration
+	if WorldBuilder then
+		WorldBuilder.ApplyPhaseLighting(phase)
+	end
+	broadcast()
+	print(string.format("[%s] phase → %s (%ds)", GameInfo.Name, phase, duration))
+end
+
+function CycleService.Start(worldBuilderModule)
+	if running then
+		return
+	end
+	running = true
+	WorldBuilder = worldBuilderModule
+
+	setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
+
+	task.spawn(function()
+		while running do
+			local remaining = phaseEndsAt - workspace:GetServerTimeNow()
+			if remaining <= 0 then
+				if phase == GameInfo.Phases.Day then
+					setPhase(GameInfo.Phases.Night, GameInfo.NightLengthSeconds)
+				else
+					setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
+				end
+			else
+				task.wait(math.min(0.5, remaining))
+			end
+		end
+	end)
+end
+
+return CycleService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">EggService</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local PlotService
+local CycleService
+
+local EggService = {}
+
+local function ensureLeaderstats(player: Player)
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+
+	local cash = stats:FindFirstChild("Cash")
+	if not cash then
+		cash = Instance.new("IntValue")
+		cash.Name = "Cash"
+		cash.Value = GameInfo.StartingCash
+		cash.Parent = stats
+	end
+
+	local eggs = stats:FindFirstChild("Eggs")
+	if not eggs then
+		eggs = Instance.new("IntValue")
+		eggs.Name = "Eggs"
+		eggs.Value = 0
+		eggs.Parent = stats
+	end
+
+	local stolen = stats:FindFirstChild("Stolen")
+	if not stolen then
+		stolen = Instance.new("IntValue")
+		stolen.Name = "Stolen"
+		stolen.Value = 0
+		stolen.Parent = stats
+	end
+
+	return stats
+end
+
+local function getCash(player: Player): IntValue
+	return ensureLeaderstats(player):FindFirstChild("Cash") :: IntValue
+end
+
+local function getEggsStat(player: Player): IntValue
+	return ensureLeaderstats(player):FindFirstChild("Eggs") :: IntValue
+end
+
+local function recountEggs(player: Player)
+	local plot = PlotService.GetPlot(player)
+	local count = 0
+	if plot then
+		local folder = plot:FindFirstChild("Eggs")
+		if folder then
+			count = #folder:GetChildren()
+		end
+	end
+	getEggsStat(player).Value = count
+end
+
+local function refreshEggBillboard(egg: BasePart)
+	local rarityId = egg:GetAttribute("Rarity") or "Common"
+	local value = egg:GetAttribute("Value") or 0
+	local rarity = GameInfo.GetRarity(rarityId)
+
+	local bb = egg:FindFirstChild("EggBillboard")
+	if not bb then
+		bb = Instance.new("BillboardGui")
+		bb.Name = "EggBillboard"
+		bb.Size = UDim2.fromOffset(160, 50)
+		bb.StudsOffset = Vector3.new(0, 2.2, 0)
+		bb.AlwaysOnTop = true
+		bb.Parent = egg
+
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0.4
+		label.Parent = bb
+	end
+
+	local label = bb:FindFirstChild("Text")
+	if label and label:IsA("TextLabel") then
+		label.Text = string.format("%s\n$%d", rarity.DisplayName, value)
+		label.TextColor3 = rarity.Color
+	end
+end
+
+local function eggSlots(plot: Folder): { CFrame }
+	local pad = plot:FindFirstChild("NestPad")
+	if not pad or not pad:IsA("BasePart") then
+		return { CFrame.new(0, 3, 0) }
+	end
+	local origin = pad.CFrame
+	local slots = {}
+	local cols = 3
+	for i = 0, GameInfo.MaxEggsPerPlot - 1 do
+		local row = math.floor(i / cols)
+		local col = i % cols
+		local offset = Vector3.new((col - 1) * 4, 2.2, (row - 0.5) * 4)
+		table.insert(slots, origin * CFrame.new(offset))
+	end
+	return slots
+end
+
+local function createEggModel(plot: Folder, rarityId: string, value: number?): BasePart?
+	local folder = plot:FindFirstChild("Eggs")
+	if not folder then
+		return nil
+	end
+	if #folder:GetChildren() >= GameInfo.MaxEggsPerPlot then
+		return nil
+	end
+
+	local rarity = GameInfo.GetRarity(rarityId)
+	local slots = eggSlots(plot)
+	local index = #folder:GetChildren() + 1
+	local cf = slots[index] or slots[#slots]
+
+	local egg = Instance.new("Part")
+	egg.Name = rarity.Id .. "Egg"
+	egg.Shape = Enum.PartType.Ball
+	egg.Material = Enum.Material.SmoothPlastic
+	egg.Color = rarity.Color
+	egg.Size = Vector3.new(2.4, 3, 2.4)
+	egg.Anchored = true
+	egg.CanCollide = false
+	egg.CFrame = cf
+	egg:SetAttribute("Rarity", rarity.Id)
+	egg:SetAttribute("Value", value or rarity.BaseValue)
+	egg:SetAttribute("GrowPerSecond", rarity.GrowPerSecond)
+	egg.Parent = folder
+
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = rarity.Color
+	highlight.OutlineColor = Color3.new(1, 1, 1)
+	highlight.FillTransparency = 0.7
+	highlight.OutlineTransparency = 0.2
+	highlight.Parent = egg
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "StealPrompt"
+	prompt.ActionText = "Steal"
+	prompt.ObjectText = rarity.DisplayName
+	prompt.HoldDuration = GameInfo.StealHoldSeconds
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = egg
+
+	refreshEggBillboard(egg)
+	return egg
+end
+
+function EggService.SyncStealPrompts()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return
+	end
+	local plots = world:FindFirstChild("Plots")
+	if not plots then
+		return
+	end
+	local isNight = CycleService.IsNight()
+	for _, plot in plots:GetChildren() do
+		local eggs = plot:FindFirstChild("Eggs")
+		if eggs then
+			for _, egg in eggs:GetChildren() do
+				local prompt = egg:FindFirstChild("StealPrompt")
+				if prompt and prompt:IsA("ProximityPrompt") then
+					prompt.Enabled = isNight
+				end
+			end
+		end
+	end
+end
+
+function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
+	local rarity = nil
+	for _, r in GameInfo.Rarities do
+		if r.Id == rarityId then
+			rarity = r
+			break
+		end
+	end
+	if not rarity then
+		return false, "Unknown egg type"
+	end
+
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "Claim a nest first"
+	end
+
+	local folder = plot:FindFirstChild("Eggs")
+	if folder and #folder:GetChildren() >= GameInfo.MaxEggsPerPlot then
+		return false, "Nest is full (max " .. GameInfo.MaxEggsPerPlot .. ")"
+	end
+
+	local cash = getCash(player)
+	if cash.Value < rarity.Price then
+		return false, "Need $" .. rarity.Price
+	end
+
+	cash.Value -= rarity.Price
+	local egg = createEggModel(plot, rarity.Id)
+	if not egg then
+		cash.Value += rarity.Price
+		return false, "Could not place egg"
+	end
+
+	recountEggs(player)
+	EggService.SyncStealPrompts()
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id })
+	return true, "Hatched " .. rarity.DisplayName .. "!"
+end
+
+function EggService.SellEggs(player: Player): (boolean, string?, number?)
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "No nest", 0
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	if not folder or #folder:GetChildren() == 0 then
+		return false, "No eggs to sell", 0
+	end
+
+	local total = 0
+	for _, egg in folder:GetChildren() do
+		if egg:IsA("BasePart") then
+			total += (egg:GetAttribute("Value") :: number) or 0
+		end
+	end
+	folder:ClearAllChildren()
+	getCash(player).Value += total
+	recountEggs(player)
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "sold", amount = total })
+	return true, "Sold eggs for $" .. total, total
+end
+
+function EggService.TakeEggFromPlot(egg: BasePart): (Folder?, string?, number?)
+	local folder = egg.Parent
+	if not folder or not folder:IsA("Folder") or folder.Name ~= "Eggs" then
+		return nil
+	end
+	local plot = folder.Parent
+	if not plot or not plot:IsA("Folder") then
+		return nil
+	end
+	local rarityId = egg:GetAttribute("Rarity") or "Common"
+	local value = egg:GetAttribute("Value") or GameInfo.GetRarity(rarityId).BaseValue
+	egg:Destroy()
+	local owner = PlotService.GetOwner(plot)
+	if owner then
+		recountEggs(owner)
+	end
+	return plot, rarityId, value
+end
+
+function EggService.PlaceEggOnPlot(plot: Folder, rarityId: string, value: number): BasePart?
+	local egg = createEggModel(plot, rarityId, value)
+	local owner = PlotService.GetOwner(plot)
+	if owner then
+		recountEggs(owner)
+	end
+	EggService.SyncStealPrompts()
+	return egg
+end
+
+function EggService.SetupPlayer(player: Player)
+	ensureLeaderstats(player)
+end
+
+function EggService.Init(deps)
+	PlotService = deps.PlotService
+	CycleService = deps.CycleService
+
+	Remotes.Function("BuyEgg").OnServerInvoke = function(player, rarityId)
+		if typeof(rarityId) ~= "string" then
+			return { ok = false, message = "Bad request" }
+		end
+		local ok, message = EggService.BuyEgg(player, rarityId)
+		return { ok = ok, message = message }
+	end
+
+	Remotes.Function("SellEggs").OnServerInvoke = function(player)
+		local ok, message, amount = EggService.SellEggs(player)
+		return { ok = ok, message = message, amount = amount }
+	end
+
+	-- Growth loop
+	task.spawn(function()
+		while true do
+			task.wait(GameInfo.EggGrowInterval)
+			local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+			if not world then
+				continue
+			end
+			local plots = world:FindFirstChild("Plots")
+			if not plots then
+				continue
+			end
+			for _, plot in plots:GetChildren() do
+				local folder = plot:FindFirstChild("Eggs")
+				if folder then
+					for _, egg in folder:GetChildren() do
+						if egg:IsA("BasePart") then
+							local grow = egg:GetAttribute("GrowPerSecond") or 1
+							local value = egg:GetAttribute("Value") or 0
+							egg:SetAttribute("Value", value + grow)
+							refreshEggBillboard(egg)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	-- Keep steal prompts in sync with phase
+	task.spawn(function()
+		local last = nil
+		while true do
+			task.wait(0.5)
+			local now = CycleService.GetPhase()
+			if now ~= last then
+				last = now
+				EggService.SyncStealPrompts()
+			end
+		end
+	end)
+
+	Players.PlayerAdded:Connect(function(player)
+		EggService.SetupPlayer(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		EggService.SetupPlayer(player)
+	end
+end
+
+return EggService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">PlotService</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local PlotService = {}
+
+local playerToPlot: { [Player]: Folder } = {}
+
+local function plotsFolder(): Folder?
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return nil
+	end
+	return world:FindFirstChild("Plots") :: Folder?
+end
+
+local function updateNestLabel(plot: Folder, player: Player?)
+	local marker = plot:FindFirstChild("NestMarker")
+	if not marker then
+		return
+	end
+	local bb = marker:FindFirstChild("Label")
+	if not bb then
+		return
+	end
+	local label = bb:FindFirstChildOfClass("TextLabel")
+	if label then
+		if player then
+			label.Text = player.DisplayName .. "'s Nest"
+			label.TextColor3 = Color3.fromRGB(120, 255, 180)
+		else
+			label.Text = plot.Name
+			label.TextColor3 = Color3.fromRGB(255, 200, 160)
+		end
+	end
+end
+
+function PlotService.GetPlot(player: Player): Folder?
+	return playerToPlot[player]
+end
+
+function PlotService.GetOwner(plot: Folder): Player?
+	local ownerValue = plot:FindFirstChild("Owner")
+	if ownerValue and ownerValue:IsA("ObjectValue") then
+		local owner = ownerValue.Value
+		if owner and owner:IsA("Player") then
+			return owner
+		end
+	end
+	return nil
+end
+
+function PlotService.Assign(player: Player): Folder?
+	if playerToPlot[player] then
+		return playerToPlot[player]
+	end
+
+	local plots = plotsFolder()
+	if not plots then
+		return nil
+	end
+
+	for _, plot in plots:GetChildren() do
+		if plot:IsA("Folder") then
+			local ownerValue = plot:FindFirstChild("Owner")
+			if ownerValue and ownerValue:IsA("ObjectValue") and ownerValue.Value == nil then
+				ownerValue.Value = player
+				playerToPlot[player] = plot
+				updateNestLabel(plot, player)
+
+				local spawn = plot:FindFirstChild("PlotSpawn")
+				if spawn and spawn:IsA("SpawnLocation") and player.Character then
+					local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+					if hrp and hrp:IsA("BasePart") then
+						hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
+					end
+				end
+
+				Remotes.Event("PlotAssigned"):FireClient(player, plot.Name)
+				Remotes.Event("Notify"):FireClient(player, {
+					kind = "info",
+					text = "Nest claimed: " .. plot.Name,
+				})
+				return plot
+			end
+		end
+	end
+
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "error",
+		text = "No free nests — server is full!",
+	})
+	return nil
+end
+
+function PlotService.Release(player: Player)
+	local plot = playerToPlot[player]
+	if not plot then
+		return
+	end
+
+	local eggs = plot:FindFirstChild("Eggs")
+	if eggs then
+		eggs:ClearAllChildren()
+	end
+
+	local ownerValue = plot:FindFirstChild("Owner")
+	if ownerValue and ownerValue:IsA("ObjectValue") then
+		ownerValue.Value = nil
+	end
+	updateNestLabel(plot, nil)
+	playerToPlot[player] = nil
+end
+
+function PlotService.Init()
+	Players.PlayerRemoving:Connect(function(player)
+		PlotService.Release(player)
+	end)
+end
+
+return PlotService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">StealService</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local StealService = {}
+
+local PlotService
+local EggService
+local CycleService
+
+-- thief userId -> carried egg data
+local carrying: { [number]: { rarityId: string, value: number, fromPlot: string } } = {}
+local carryParts: { [number]: BasePart } = {}
+local lastStealAt: { [number]: number } = {}
+
+local function clearCarryVisual(userId: number)
+	local part = carryParts[userId]
+	if part then
+		part:Destroy()
+		carryParts[userId] = nil
+	end
+end
+
+local function attachCarryVisual(player: Player, rarityId: string, value: number)
+	clearCarryVisual(player.UserId)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not hrp or not hrp:IsA("BasePart") then
+		return
+	end
+
+	local rarity = GameInfo.GetRarity(rarityId)
+	local egg = Instance.new("Part")
+	egg.Name = "CarriedEgg"
+	egg.Shape = Enum.PartType.Ball
+	egg.Size = Vector3.new(1.8, 2.2, 1.8)
+	egg.Color = rarity.Color
+	egg.Material = Enum.Material.Neon
+	egg.CanCollide = false
+	egg.Massless = true
+	egg.CFrame = hrp.CFrame * CFrame.new(0, 2.5, 0)
+	egg.Parent = character
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hrp
+	weld.Part1 = egg
+	weld.Parent = egg
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(120, 36)
+	bb.StudsOffset = Vector3.new(0, 1.8, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = egg
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = rarity.Color
+	label.Text = "STOLEN $" .. tostring(value)
+	label.Parent = bb
+
+	carryParts[player.UserId] = egg
+end
+
+function StealService.GetCarry(player: Player)
+	return carrying[player.UserId]
+end
+
+function StealService.ClearCarry(player: Player, silent: boolean?)
+	carrying[player.UserId] = nil
+	clearCarryVisual(player.UserId)
+	if not silent then
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = "info",
+			text = "You dropped the stolen egg",
+		})
+	end
+end
+
+function StealService.ReturnCarryToVictim(thief: Player)
+	local data = carrying[thief.UserId]
+	if not data then
+		return false
+	end
+
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local plots = world and world:FindFirstChild("Plots")
+	local plot = plots and plots:FindFirstChild(data.fromPlot)
+	if plot and plot:IsA("Folder") then
+		EggService.PlaceEggOnPlot(plot, data.rarityId, data.value)
+		local owner = PlotService.GetOwner(plot)
+		if owner then
+			Remotes.Event("Notify"):FireClient(owner, {
+				kind = "success",
+				text = "You busted a thief — egg returned!",
+			})
+		end
+	end
+
+	StealService.ClearCarry(thief, true)
+	Remotes.Event("Notify"):FireClient(thief, {
+		kind = "error",
+		text = "BUSTED! Egg returned to the nest",
+	})
+	return true
+end
+
+function StealService.DepositCarry(player: Player)
+	local data = carrying[player.UserId]
+	if not data then
+		return false, "You are not carrying an egg"
+	end
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "No nest"
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	if folder and #folder:GetChildren() >= GameInfo.MaxEggsPerPlot then
+		return false, "Your nest is full"
+	end
+
+	EggService.PlaceEggOnPlot(plot, data.rarityId, data.value)
+	local stats = player:FindFirstChild("leaderstats")
+	local stolen = stats and stats:FindFirstChild("Stolen")
+	if stolen and stolen:IsA("IntValue") then
+		stolen.Value += 1
+	end
+
+	StealService.ClearCarry(player, true)
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = "Stashed stolen " .. GameInfo.GetRarity(data.rarityId).DisplayName .. "!",
+	})
+	return true, "Stashed"
+end
+
+local function trySteal(player: Player, egg: BasePart)
+	if not CycleService.IsNight() then
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = "error",
+			text = "Stealing is only allowed at NIGHT",
+		})
+		return
+	end
+
+	if carrying[player.UserId] then
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = "error",
+			text = "Already carrying an egg — stash it at your nest!",
+		})
+		return
+	end
+
+	local now = os.clock()
+	if (lastStealAt[player.UserId] or 0) + 1.5 > now then
+		return
+	end
+
+	local folder = egg.Parent
+	local plot = folder and folder.Parent
+	if not plot or not plot:IsA("Folder") then
+		return
+	end
+
+	local owner = PlotService.GetOwner(plot)
+	if owner == player then
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = "info",
+			text = "That's your own egg",
+		})
+		return
+	end
+
+	local plotName = plot.Name
+	local _, rarityId, value = EggService.TakeEggFromPlot(egg)
+	if not rarityId or not value then
+		return
+	end
+
+	lastStealAt[player.UserId] = now
+	carrying[player.UserId] = {
+		rarityId = rarityId,
+		value = value,
+		fromPlot = plotName,
+	}
+	attachCarryVisual(player, rarityId, value)
+
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = "Stolen! Run home and touch your nest marker to stash",
+	})
+	if owner then
+		Remotes.Event("Notify"):FireClient(owner, {
+			kind = "error",
+			text = player.DisplayName .. " stole your " .. GameInfo.GetRarity(rarityId).DisplayName .. "!",
+		})
+	end
+end
+
+function StealService.Init(deps)
+	PlotService = deps.PlotService
+	EggService = deps.EggService
+	CycleService = deps.CycleService
+
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		if prompt.Name == "StealPrompt" then
+			local egg = prompt.Parent
+			if egg and egg:IsA("BasePart") then
+				trySteal(player, egg)
+			end
+		elseif prompt.Name == "SellPrompt" then
+			local ok, message = EggService.SellEggs(player)
+			Remotes.Event("Notify"):FireClient(player, {
+				kind = ok and "success" or "error",
+				text = message or (ok and "Sold" or "Failed"),
+			})
+		end
+	end)
+
+	-- Stash when thief touches their nest marker while carrying
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in Players:GetPlayers() do
+				if not carrying[player.UserId] then
+					continue
+				end
+				local plot = PlotService.GetPlot(player)
+				local character = player.Character
+				local hrp = character and character:FindFirstChild("HumanoidRootPart")
+				local marker = plot and plot:FindFirstChild("NestMarker")
+				if hrp and marker and marker:IsA("BasePart") and hrp:IsA("BasePart") then
+					if (hrp.Position - marker.Position).Magnitude <= 8 then
+						StealService.DepositCarry(player)
+					end
+				end
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local data = carrying[player.UserId]
+		if data then
+			-- return egg to original nest if possible
+			local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+			local plots = world and world:FindFirstChild("Plots")
+			local plot = plots and plots:FindFirstChild(data.fromPlot)
+			if plot and plot:IsA("Folder") then
+				EggService.PlaceEggOnPlot(plot, data.rarityId, data.value)
+			end
+		end
+		carrying[player.UserId] = nil
+		clearCarryVisual(player.UserId)
+		lastStealAt[player.UserId] = nil
+	end)
+
+	Players.PlayerAdded:Connect(function(player)
+		player.CharacterAdded:Connect(function()
+			local data = carrying[player.UserId]
+			if data then
+				task.wait(0.5)
+				attachCarryVisual(player, data.rarityId, data.value)
+			end
+		end)
+	end)
+end
+
+return StealService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">WorldBuilder</string>
+          <string name="Source"><![CDATA[local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+
+local WorldBuilder = {}
+
+local function part(props): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = props.CanCollide ~= false
+	p.Material = props.Material or Enum.Material.SmoothPlastic
+	p.Color = props.Color or Color3.fromRGB(60, 60, 70)
+	p.Size = props.Size or Vector3.new(4, 1, 4)
+	p.CFrame = props.CFrame or CFrame.new()
+	p.Name = props.Name or "Part"
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if props.Transparency then
+		p.Transparency = props.Transparency
+	end
+	p.Parent = props.Parent
+	return p
+end
+
+local function billboard(parent: Instance, text: string, color: Color3, sizeY: number?)
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "Label"
+	bb.Size = UDim2.fromOffset(200, sizeY or 40)
+	bb.StudsOffset = Vector3.new(0, 3, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = parent
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.5
+	label.Text = text
+	label.Parent = bb
+	return bb
+end
+
+function WorldBuilder.Build()
+	local existing = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if existing then
+		existing:Destroy()
+	end
+
+	local world = Instance.new("Folder")
+	world.Name = "EggsAfterDarkWorld"
+	world.Parent = Workspace
+
+	part({
+		Name = "PlazaFloor",
+		Parent = world,
+		Size = Vector3.new(80, 1, 80),
+		CFrame = CFrame.new(0, 0.5, 0),
+		Color = Color3.fromRGB(35, 30, 55),
+		Material = Enum.Material.Asphalt,
+	})
+
+	local plaza = part({
+		Name = "PlazaCenter",
+		Parent = world,
+		Size = Vector3.new(24, 1.2, 24),
+		CFrame = CFrame.new(0, 1.1, 0),
+		Color = Color3.fromRGB(70, 40, 120),
+		Material = Enum.Material.Neon,
+	})
+	billboard(plaza, "EGGS AFTER DARK", Color3.fromRGB(255, 230, 120), 48)
+
+	local shop = part({
+		Name = "ShopPad",
+		Parent = world,
+		Size = Vector3.new(18, 1.2, 12),
+		CFrame = CFrame.new(0, 1.1, -28),
+		Color = Color3.fromRGB(40, 90, 140),
+		Material = Enum.Material.Neon,
+	})
+	billboard(shop, "EGG SHOP — open HUD to buy", Color3.fromRGB(120, 220, 255))
+
+	local sellPad = part({
+		Name = "SellPad",
+		Parent = world,
+		Size = Vector3.new(14, 1.2, 10),
+		CFrame = CFrame.new(0, 1.1, 28),
+		Color = Color3.fromRGB(40, 140, 80),
+		Material = Enum.Material.Neon,
+	})
+	billboard(sellPad, "SELL EGGS", Color3.fromRGB(140, 255, 170))
+
+	local sellPrompt = Instance.new("ProximityPrompt")
+	sellPrompt.Name = "SellPrompt"
+	sellPrompt.ActionText = "Sell All Eggs"
+	sellPrompt.ObjectText = "Market"
+	sellPrompt.HoldDuration = 0.4
+	sellPrompt.MaxActivationDistance = 14
+	sellPrompt.RequiresLineOfSight = false
+	sellPrompt.Parent = sellPad
+
+	local plotsFolder = Instance.new("Folder")
+	plotsFolder.Name = "Plots"
+	plotsFolder.Parent = world
+
+	local plotCount = GameInfo.PlotCount
+	local radius = GameInfo.PlotRadius
+	for i = 1, plotCount do
+		local angle = ((i - 1) / plotCount) * math.pi * 2
+		local x = math.cos(angle) * radius
+		local z = math.sin(angle) * radius
+
+		local plot = Instance.new("Folder")
+		plot.Name = "Plot" .. i
+		plot.Parent = plotsFolder
+
+		local pad = part({
+			Name = "NestPad",
+			Parent = plot,
+			Size = Vector3.new(22, 1, 22),
+			CFrame = CFrame.new(x, 1, z),
+			Color = Color3.fromRGB(45, 45, 60),
+			Material = Enum.Material.Slate,
+		})
+		pad:SetAttribute("PlotIndex", i)
+
+		local marker = part({
+			Name = "NestMarker",
+			Parent = plot,
+			Size = Vector3.new(4, 0.6, 4),
+			CFrame = CFrame.new(x, 1.6, z),
+			Color = Color3.fromRGB(255, 120, 80),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		marker:SetAttribute("PlotIndex", i)
+
+		local ownerValue = Instance.new("ObjectValue")
+		ownerValue.Name = "Owner"
+		ownerValue.Parent = plot
+
+		local eggsFolder = Instance.new("Folder")
+		eggsFolder.Name = "Eggs"
+		eggsFolder.Parent = plot
+
+		local spawn = Instance.new("SpawnLocation")
+		spawn.Name = "PlotSpawn"
+		spawn.Anchored = true
+		spawn.Duration = 0
+		spawn.Neutral = true
+		spawn.Size = Vector3.new(6, 1, 6)
+		spawn.CFrame = CFrame.new(x, 2.2, z - 8)
+		spawn.Color = Color3.fromRGB(90, 90, 110)
+		spawn.Transparency = 0.35
+		spawn.Parent = plot
+
+		billboard(marker, "Nest " .. i, Color3.fromRGB(255, 200, 160), 32)
+	end
+
+	Lighting.ClockTime = 14
+	Lighting.Brightness = 2
+	Lighting.Ambient = Color3.fromRGB(80, 80, 90)
+	Lighting.OutdoorAmbient = Color3.fromRGB(90, 90, 100)
+
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not atmosphere then
+		atmosphere = Instance.new("Atmosphere")
+		atmosphere.Parent = Lighting
+	end
+	atmosphere.Density = 0.25
+	atmosphere.Color = Color3.fromRGB(200, 200, 220)
+
+	local cc = Lighting:FindFirstChild("EggsAfterDarkCC")
+	if not cc then
+		cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "EggsAfterDarkCC"
+		cc.Parent = Lighting
+	end
+	;(cc :: ColorCorrectionEffect).Saturation = 0.1
+	;(cc :: ColorCorrectionEffect).Contrast = 0.05
+	;(cc :: ColorCorrectionEffect).TintColor = Color3.fromRGB(255, 255, 255)
+
+	return world
+end
+
+function WorldBuilder.ApplyPhaseLighting(phase: string)
+	local cc = Lighting:FindFirstChild("EggsAfterDarkCC")
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+
+	if phase == GameInfo.Phases.Night then
+		Lighting.ClockTime = 0
+		Lighting.Brightness = 0.6
+		Lighting.Ambient = Color3.fromRGB(20, 10, 40)
+		Lighting.OutdoorAmbient = Color3.fromRGB(30, 15, 55)
+		if atmosphere then
+			atmosphere.Density = 0.45
+			atmosphere.Color = Color3.fromRGB(40, 20, 80)
+			atmosphere.Haze = 2
+		end
+		if cc and cc:IsA("ColorCorrectionEffect") then
+			cc.Saturation = 0.35
+			cc.Contrast = 0.2
+			cc.TintColor = Color3.fromRGB(180, 140, 255)
+		end
+	else
+		Lighting.ClockTime = 14
+		Lighting.Brightness = 2.2
+		Lighting.Ambient = Color3.fromRGB(90, 90, 100)
+		Lighting.OutdoorAmbient = Color3.fromRGB(110, 110, 120)
+		if atmosphere then
+			atmosphere.Density = 0.2
+			atmosphere.Color = Color3.fromRGB(210, 210, 230)
+			atmosphere.Haze = 0
+		end
+		if cc and cc:IsA("ColorCorrectionEffect") then
+			cc.Saturation = 0.15
+			cc.Contrast = 0.05
+			cc.TintColor = Color3.fromRGB(255, 255, 255)
+		end
+	end
+end
+
+return WorldBuilder
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="13">
+    <Properties>
+      <string name="Name">SoundService</string>
+      <bool name="RespectFilteringEnabled">true</bool>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="14">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="15">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="16">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local Hud = require(script:WaitForChild("Hud"))
+local ShopUI = require(script:WaitForChild("ShopUI"))
+local Effects = require(script:WaitForChild("Effects"))
+
+Remotes.Ensure()
+Hud.Start()
+ShopUI.Start(Hud.GetGui())
+Effects.Start()
+
+print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
+]]></string>
+        </Properties>
+        <Item class="ModuleScript" referent="17">
+          <Properties>
+            <string name="Name">Effects</string>
+            <string name="Source"><![CDATA[local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local Effects = {}
+
+local function ensureSound(name: string, id: string, volume: number): Sound
+	local existing = SoundService:FindFirstChild(name)
+	if existing and existing:IsA("Sound") then
+		return existing
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.Parent = SoundService
+	return sound
+end
+
+function Effects.Start()
+	-- Soft UI blips using built-in Roblox sounds
+	local nightSound = ensureSound("EAD_Night", "rbxassetid://6026984224", 0.35)
+	local daySound = ensureSound("EAD_Day", "rbxassetid://6026984224", 0.25)
+
+	Remotes.Event("PhaseFlash").OnClientEvent:Connect(function(phase)
+		local cc = Lighting:FindFirstChild("EggsAfterDarkCC")
+		if cc and cc:IsA("ColorCorrectionEffect") then
+			local targetTint = if phase == GameInfo.Phases.Night
+				then Color3.fromRGB(180, 140, 255)
+				else Color3.fromRGB(255, 255, 255)
+			TweenService:Create(cc, TweenInfo.new(0.6), { TintColor = targetTint }):Play()
+		end
+
+		if phase == GameInfo.Phases.Night then
+			nightSound:Play()
+		else
+			daySound:Play()
+		end
+	end)
+
+	Remotes.Event("EggUpdate").OnClientEvent:Connect(function(payload)
+		if typeof(payload) ~= "table" then
+			return
+		end
+		-- tiny camera punch via FOV tween
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local original = cam.FieldOfView
+		TweenService:Create(cam, TweenInfo.new(0.08), { FieldOfView = original + 3 }):Play()
+		task.delay(0.1, function()
+			TweenService:Create(cam, TweenInfo.new(0.15), { FieldOfView = original }):Play()
+		end)
+	end)
+end
+
+return Effects
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="18">
+          <Properties>
+            <string name="Name">Hud</string>
+            <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local Hud = {}
+
+local player = Players.LocalPlayer
+local phase = GameInfo.Phases.Day
+local endsAt = 0
+
+local gui: ScreenGui
+local phaseLabel: TextLabel
+local timerLabel: TextLabel
+local cashLabel: TextLabel
+local eggsLabel: TextLabel
+local toastLabel: TextLabel
+local flashFrame: Frame
+
+local function formatTime(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+local function setPhaseVisual()
+	if phase == GameInfo.Phases.Night then
+		phaseLabel.Text = "NIGHT — STEAL"
+		phaseLabel.TextColor3 = Color3.fromRGB(220, 140, 255)
+		timerLabel.TextColor3 = Color3.fromRGB(255, 180, 255)
+	else
+		phaseLabel.Text = "DAY — HATCH & GROW"
+		phaseLabel.TextColor3 = Color3.fromRGB(255, 230, 120)
+		timerLabel.TextColor3 = Color3.fromRGB(230, 240, 255)
+	end
+end
+
+local function toast(text: string, kind: string?)
+	toastLabel.Text = text
+	if kind == "error" then
+		toastLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+	elseif kind == "success" then
+		toastLabel.TextColor3 = Color3.fromRGB(120, 255, 170)
+	else
+		toastLabel.TextColor3 = Color3.fromRGB(230, 230, 255)
+	end
+	toastLabel.TextTransparency = 0
+	task.delay(3, function()
+		if toastLabel.Text == text then
+			TweenService:Create(toastLabel, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		end
+	end)
+end
+
+local function flashPhase()
+	flashFrame.BackgroundTransparency = 0.35
+	if phase == GameInfo.Phases.Night then
+		flashFrame.BackgroundColor3 = Color3.fromRGB(80, 20, 120)
+	else
+		flashFrame.BackgroundColor3 = Color3.fromRGB(255, 210, 80)
+	end
+	TweenService:Create(flashFrame, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
+end
+
+local function bindStats()
+	local function hook()
+		local stats = player:FindFirstChild("leaderstats")
+		if not stats then
+			return
+		end
+		local cash = stats:FindFirstChild("Cash")
+		local eggs = stats:FindFirstChild("Eggs")
+		local function refresh()
+			if cash and cash:IsA("IntValue") then
+				cashLabel.Text = "$" .. tostring(cash.Value)
+			end
+			if eggs and eggs:IsA("IntValue") then
+				eggsLabel.Text = "Eggs: " .. tostring(eggs.Value)
+			end
+		end
+		refresh()
+		if cash then
+			cash:GetPropertyChangedSignal("Value"):Connect(refresh)
+		end
+		if eggs then
+			eggs:GetPropertyChangedSignal("Value"):Connect(refresh)
+		end
+	end
+
+	if player:FindFirstChild("leaderstats") then
+		hook()
+	end
+	player.ChildAdded:Connect(function(child)
+		if child.Name == "leaderstats" then
+			task.wait()
+			hook()
+		end
+	end)
+end
+
+function Hud.GetGui(): ScreenGui
+	return gui
+end
+
+function Hud.Toast(text: string, kind: string?)
+	toast(text, kind)
+end
+
+function Hud.Start()
+	local playerGui = player:WaitForChild("PlayerGui")
+
+	local existing = playerGui:FindFirstChild("EggsAfterDarkHud")
+	if existing then
+		existing:Destroy()
+	end
+
+	gui = Instance.new("ScreenGui")
+	gui.Name = "EggsAfterDarkHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	flashFrame = Instance.new("Frame")
+	flashFrame.Name = "Flash"
+	flashFrame.Size = UDim2.fromScale(1, 1)
+	flashFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+	flashFrame.BackgroundTransparency = 1
+	flashFrame.BorderSizePixel = 0
+	flashFrame.ZIndex = 10
+	flashFrame.Parent = gui
+
+	local top = Instance.new("Frame")
+	top.Name = "TopBar"
+	top.Size = UDim2.new(1, 0, 0, 78)
+	top.BackgroundColor3 = Color3.fromRGB(12, 10, 24)
+	top.BackgroundTransparency = 0.25
+	top.BorderSizePixel = 0
+	top.Parent = gui
+
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 20, 70)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 10, 20)),
+	})
+	grad.Parent = top
+
+	phaseLabel = Instance.new("TextLabel")
+	phaseLabel.Name = "Phase"
+	phaseLabel.BackgroundTransparency = 1
+	phaseLabel.Position = UDim2.new(0, 16, 0, 8)
+	phaseLabel.Size = UDim2.new(0.55, 0, 0, 34)
+	phaseLabel.Font = Enum.Font.GothamBlack
+	phaseLabel.TextXAlignment = Enum.TextXAlignment.Left
+	phaseLabel.TextScaled = true
+	phaseLabel.Parent = top
+
+	timerLabel = Instance.new("TextLabel")
+	timerLabel.Name = "Timer"
+	timerLabel.BackgroundTransparency = 1
+	timerLabel.Position = UDim2.new(0, 16, 0, 40)
+	timerLabel.Size = UDim2.new(0.4, 0, 0, 28)
+	timerLabel.Font = Enum.Font.GothamBold
+	timerLabel.TextXAlignment = Enum.TextXAlignment.Left
+	timerLabel.TextScaled = true
+	timerLabel.Text = "0:00"
+	timerLabel.Parent = top
+
+	cashLabel = Instance.new("TextLabel")
+	cashLabel.Name = "Cash"
+	cashLabel.BackgroundTransparency = 1
+	cashLabel.AnchorPoint = Vector2.new(1, 0)
+	cashLabel.Position = UDim2.new(1, -16, 0, 8)
+	cashLabel.Size = UDim2.new(0.3, 0, 0, 34)
+	cashLabel.Font = Enum.Font.GothamBlack
+	cashLabel.TextXAlignment = Enum.TextXAlignment.Right
+	cashLabel.TextColor3 = Color3.fromRGB(120, 255, 170)
+	cashLabel.TextScaled = true
+	cashLabel.Text = "$0"
+	cashLabel.Parent = top
+
+	eggsLabel = Instance.new("TextLabel")
+	eggsLabel.Name = "Eggs"
+	eggsLabel.BackgroundTransparency = 1
+	eggsLabel.AnchorPoint = Vector2.new(1, 0)
+	eggsLabel.Position = UDim2.new(1, -16, 0, 40)
+	eggsLabel.Size = UDim2.new(0.3, 0, 0, 28)
+	eggsLabel.Font = Enum.Font.GothamBold
+	eggsLabel.TextXAlignment = Enum.TextXAlignment.Right
+	eggsLabel.TextColor3 = Color3.fromRGB(200, 210, 255)
+	eggsLabel.TextScaled = true
+	eggsLabel.Text = "Eggs: 0"
+	eggsLabel.Parent = top
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.AnchorPoint = Vector2.new(0.5, 0)
+	title.Position = UDim2.new(0.5, 0, 0, 10)
+	title.Size = UDim2.new(0.3, 0, 0, 28)
+	title.Font = Enum.Font.GothamBold
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 230, 140)
+	title.Text = GameInfo.Name
+	title.Parent = top
+
+	toastLabel = Instance.new("TextLabel")
+	toastLabel.Name = "Toast"
+	toastLabel.AnchorPoint = Vector2.new(0.5, 0)
+	toastLabel.Position = UDim2.new(0.5, 0, 0, 96)
+	toastLabel.Size = UDim2.new(0.7, 0, 0, 36)
+	toastLabel.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+	toastLabel.BackgroundTransparency = 0.35
+	toastLabel.Font = Enum.Font.GothamBold
+	toastLabel.TextScaled = true
+	toastLabel.TextTransparency = 1
+	toastLabel.Text = ""
+	toastLabel.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = toastLabel
+
+	setPhaseVisual()
+	bindStats()
+
+	Remotes.Event("CycleChanged").OnClientEvent:Connect(function(snapshot)
+		if typeof(snapshot) ~= "table" then
+			return
+		end
+		phase = snapshot.phase or phase
+		endsAt = snapshot.endsAt or endsAt
+		setPhaseVisual()
+	end)
+
+	Remotes.Event("PhaseFlash").OnClientEvent:Connect(function(newPhase)
+		phase = newPhase
+		setPhaseVisual()
+		flashPhase()
+		if newPhase == GameInfo.Phases.Night then
+			toast("NIGHT FALLS — STEAL NOW", "error")
+		else
+			toast("SUNRISE — hatch, grow, sell", "success")
+		end
+	end)
+
+	Remotes.Event("Notify").OnClientEvent:Connect(function(payload)
+		if typeof(payload) == "table" and payload.text then
+			toast(tostring(payload.text), payload.kind)
+		elseif typeof(payload) == "string" then
+			toast(payload)
+		end
+	end)
+
+	task.spawn(function()
+		while gui.Parent do
+			local left = endsAt - workspace:GetServerTimeNow()
+			timerLabel.Text = "Time left: " .. formatTime(left)
+			task.wait(0.2)
+		end
+	end)
+
+	-- Pull initial state
+	task.spawn(function()
+		local ok, state = pcall(function()
+			return Remotes.Function("GetState"):InvokeServer()
+		end)
+		if ok and typeof(state) == "table" and state.cycle then
+			phase = state.cycle.phase or phase
+			endsAt = state.cycle.endsAt or endsAt
+			setPhaseVisual()
+		end
+	end)
+end
+
+return Hud
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="19">
+          <Properties>
+            <string name="Name">ShopUI</string>
+            <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local ShopUI = {}
+
+local function notify(text: string, kind: string?)
+	local Hud = require(script.Parent:WaitForChild("Hud"))
+	Hud.Toast(text, kind)
+end
+
+function ShopUI.Start(parentGui: ScreenGui)
+	local panel = Instance.new("Frame")
+	panel.Name = "ShopPanel"
+	panel.AnchorPoint = Vector2.new(0, 1)
+	panel.Position = UDim2.new(0, 16, 1, -16)
+	panel.Size = UDim2.new(0, 280, 0, 320)
+	panel.BackgroundColor3 = Color3.fromRGB(16, 12, 28)
+	panel.BackgroundTransparency = 0.15
+	panel.BorderSizePixel = 0
+	panel.Parent = parentGui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = panel
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(140, 90, 255)
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.3
+	stroke.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, -16, 0, 32)
+	title.Position = UDim2.new(0, 8, 0, 8)
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(200, 180, 255)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = "EGG SHOP"
+	title.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.Position = UDim2.new(0, 8, 0, 44)
+	list.Size = UDim2.new(1, -16, 1, -92)
+	list.ScrollBarThickness = 4
+	list.CanvasSize = UDim2.new(0, 0, 0, 0)
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.Parent = panel
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	for i, rarity in GameInfo.Rarities do
+		local btn = Instance.new("TextButton")
+		btn.Name = rarity.Id
+		btn.Size = UDim2.new(1, 0, 0, 44)
+		btn.BackgroundColor3 = Color3.fromRGB(30, 24, 48)
+		btn.AutoButtonColor = true
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.TextColor3 = rarity.Color
+		btn.Text = string.format("%s  —  $%d", rarity.DisplayName, rarity.Price)
+		btn.LayoutOrder = i
+		btn.Parent = list
+
+		local btnCorner = Instance.new("UICorner")
+		btnCorner.CornerRadius = UDim.new(0, 8)
+		btnCorner.Parent = btn
+
+		local accent = Instance.new("UIStroke")
+		accent.Color = rarity.Color
+		accent.Thickness = 1
+		accent.Transparency = 0.4
+		accent.Parent = btn
+
+		btn.MouseButton1Click:Connect(function()
+			btn.Active = false
+			local ok, result = pcall(function()
+				return Remotes.Function("BuyEgg"):InvokeServer(rarity.Id)
+			end)
+			btn.Active = true
+			if ok and typeof(result) == "table" then
+				notify(result.message or (result.ok and "Bought!" or "Failed"), result.ok and "success" or "error")
+			else
+				notify("Buy failed", "error")
+			end
+		end)
+	end
+
+	local sellBtn = Instance.new("TextButton")
+	sellBtn.Name = "SellAll"
+	sellBtn.AnchorPoint = Vector2.new(0.5, 1)
+	sellBtn.Position = UDim2.new(0.5, 0, 1, -10)
+	sellBtn.Size = UDim2.new(1, -20, 0, 36)
+	sellBtn.BackgroundColor3 = Color3.fromRGB(30, 100, 60)
+	sellBtn.Font = Enum.Font.GothamBlack
+	sellBtn.TextScaled = true
+	sellBtn.TextColor3 = Color3.fromRGB(180, 255, 200)
+	sellBtn.Text = "SELL ALL EGGS"
+	sellBtn.Parent = panel
+
+	local sellCorner = Instance.new("UICorner")
+	sellCorner.CornerRadius = UDim.new(0, 8)
+	sellCorner.Parent = sellBtn
+
+	sellBtn.MouseButton1Click:Connect(function()
+		local ok, result = pcall(function()
+			return Remotes.Function("SellEggs"):InvokeServer()
+		end)
+		if ok and typeof(result) == "table" then
+			notify(result.message or (result.ok and "Sold!" or "Nothing to sell"), result.ok and "success" or "error")
+		else
+			notify("Sell failed", "error")
+		end
+	end)
+end
+
+return ShopUI
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="20">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="FilteringEnabled">true</bool>
+      <bool name="NeedsPivotMigration">false</bool>
+    </Properties>
+    <Item class="Part" referent="21">
+      <Properties>
+        <string name="Name">Baseplate</string>
+        <bool name="Anchored">true</bool>
+        <Color3uint8 name="Color3uint8">6512483</Color3uint8>
+        <bool name="Locked">true</bool>
+        <Vector3 name="Position">
+          <X>0</X>
+          <Y>-10</Y>
+          <Z>0</Z>
+        </Vector3>
+        <Vector3 name="size">
+          <X>512</X>
+          <Y>20</Y>
+          <Z>512</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
