@@ -148,13 +148,22 @@ function MapBlackMarket.Build(world: Folder, interactive: Folder?)
 	})
 	MapUtil.Label(torso, "Vex — Don't Ask Questions", MAGENTA, 3.5, 32)
 
-	-- Underground vault (high-risk secret)
+	-- Underground vault (high-risk secret) — hollow room
 	MapUtil.Part({
-		Name = "UndergroundVault",
+		Name = "UndergroundVaultShell",
 		Parent = folder,
 		Size = Vector3.new(16, 8, 14),
 		CFrame = CFrame.new(cx + 28, y + 4, cz + 14),
 		Color = Color3.fromRGB(30, 10, 20),
+		CanCollide = false,
+		Transparency = 0.15,
+	})
+	MapUtil.Part({
+		Name = "UndergroundVault",
+		Parent = folder,
+		Size = Vector3.new(14, 1, 12),
+		CFrame = CFrame.new(cx + 28, y + 0.5, cz + 14),
+		Color = Color3.fromRGB(25, 8, 18),
 		CanCollide = true,
 	})
 	local vaultChest = MapUtil.Part({

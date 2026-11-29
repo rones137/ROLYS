@@ -155,7 +155,7 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		})
 	end
 
-	-- Giant tree + secret room
+	-- Giant tree + secret room (trunk visual; hollow core so doorway works)
 	local giant = MapUtil.Part({
 		Name = "GiantTrunk",
 		Parent = folder,
@@ -163,6 +163,28 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		CFrame = CFrame.new(cx - 50, 21, cz - 40),
 		Color = Color3.fromRGB(90, 55, 30),
 		Material = Enum.Material.Wood,
+		CanCollide = false,
+		Transparency = 0.05,
+	})
+	-- Outer bark ring (collidable walls with south doorway gap)
+	for i = 1, 7 do
+		local a = (i / 8) * math.pi * 2 -- skip south sector for door
+		MapUtil.Part({
+			Name = "TrunkBark",
+			Parent = folder,
+			Size = Vector3.new(4, 12, 3),
+			CFrame = CFrame.new(cx - 50 + math.cos(a) * 7, 6, cz - 40 + math.sin(a) * 7) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(80, 50, 25),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "TrunkFloor",
+		Parent = folder,
+		Size = Vector3.new(12, 1, 12),
+		CFrame = CFrame.new(cx - 50, 0.8, cz - 40),
+		Color = Color3.fromRGB(70, 45, 25),
 		CanCollide = true,
 	})
 	MapUtil.Part({
@@ -203,22 +225,40 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 		Vector3.new(cx - 50, 1.3, cz - 38),
 	}, GOLD, "inside")
 
-	-- Small cave
+	-- Small cave (hollow — walkable floors/walls)
 	MapUtil.Part({
-		Name = "CaveMouth",
+		Name = "CaveMouthShell",
 		Parent = folder,
 		Size = Vector3.new(12, 8, 10),
 		CFrame = CFrame.new(cx + 60, 4, cz - 50),
 		Color = ROCK,
 		Material = Enum.Material.Rock,
+		CanCollide = false,
+		Transparency = 0.2,
+	})
+	MapUtil.Part({
+		Name = "CaveMouthFloor",
+		Parent = folder,
+		Size = Vector3.new(10, 1, 10),
+		CFrame = CFrame.new(cx + 60, 0.5, cz - 50),
+		Color = ROCK,
 		CanCollide = true,
 	})
 	MapUtil.Part({
-		Name = "CaveInterior",
+		Name = "CaveInteriorShell",
 		Parent = folder,
 		Size = Vector3.new(16, 8, 20),
 		CFrame = CFrame.new(cx + 60, 4, cz - 65),
 		Color = Color3.fromRGB(50, 50, 55),
+		CanCollide = false,
+		Transparency = 0.2,
+	})
+	MapUtil.Part({
+		Name = "CaveInteriorFloor",
+		Parent = folder,
+		Size = Vector3.new(14, 1, 18),
+		CFrame = CFrame.new(cx + 60, 0.5, cz - 65),
+		Color = Color3.fromRGB(45, 45, 50),
 		CanCollide = true,
 	})
 	MapUtil.EggShape(folder, CFrame.new(cx + 60, 3, cz - 70), 1.2, PURPLE).Name = "HiddenEgg_Cave"
@@ -311,16 +351,35 @@ function MapDistricts.BuildHarbor(world: Folder)
 	MapUtil.Light(lamp, GOLD, 4, 60)
 	MapUtil.Label(lh, "LIGHTHOUSE", GOLD, 28, 40)
 
-	-- Hidden vault under lighthouse
+	-- Hidden vault under lighthouse (hollow + ladder down)
 	MapUtil.Part({
-		Name = "LighthouseVault",
+		Name = "LighthouseVaultShell",
 		Parent = folder,
 		Size = Vector3.new(8, 6, 8),
 		CFrame = CFrame.new(cx + 50, -2, cz + 20),
 		Color = Color3.fromRGB(40, 40, 50),
+		CanCollide = false,
+		Transparency = 0.2,
+	})
+	MapUtil.Part({
+		Name = "LighthouseVault",
+		Parent = folder,
+		Size = Vector3.new(7, 1, 7),
+		CFrame = CFrame.new(cx + 50, -4.5, cz + 20),
+		Color = Color3.fromRGB(35, 35, 45),
 		CanCollide = true,
 	})
-	MapUtil.EggShape(folder, CFrame.new(cx + 50, -1, cz + 20), 1.4, CYAN).Name = "HiddenEgg_Lighthouse"
+	for step = 1, 6 do
+		MapUtil.Part({
+			Name = "VaultLadder",
+			Parent = folder,
+			Size = Vector3.new(2.5, 0.4, 1.2),
+			CFrame = CFrame.new(cx + 50, 1 - step * 1.2, cz + 26 - step * 0.5),
+			Color = Color3.fromRGB(90, 90, 100),
+			CanCollide = true,
+		})
+	end
+	MapUtil.EggShape(folder, CFrame.new(cx + 50, -3, cz + 20), 1.4, CYAN).Name = "HiddenEgg_Lighthouse"
 
 	-- Crates / barrels / fishing platform
 	for i = 1, 8 do

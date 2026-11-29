@@ -302,28 +302,47 @@ function MapExtras.BuildSkyNest(world: Folder)
 	})
 	bridge:SetAttribute("EventBridge", true)
 
-	-- Hidden treasure room under island
+	-- Hidden treasure room under island (hollow)
 	MapUtil.Part({
-		Name = "DragonCave",
+		Name = "DragonCaveShell",
 		Parent = folder,
 		Size = Vector3.new(24, 12, 20),
 		CFrame = CFrame.new(cx - 15, cy - 5, cz - 10),
 		Color = Color3.fromRGB(40, 30, 60),
+		CanCollide = false,
+		Transparency = 0.2,
+	})
+	MapUtil.Part({
+		Name = "DragonCave",
+		Parent = folder,
+		Size = Vector3.new(20, 1, 16),
+		CFrame = CFrame.new(cx - 15, cy - 10, cz - 10),
+		Color = Color3.fromRGB(35, 25, 50),
 		CanCollide = true,
 	})
-	local treasure = MapUtil.EggShape(folder, CFrame.new(cx - 15, cy - 2, cz - 10), 2, GOLD, Color3.fromRGB(255, 240, 180))
+	local treasure = MapUtil.EggShape(folder, CFrame.new(cx - 15, cy - 7, cz - 10), 2, GOLD, Color3.fromRGB(255, 240, 180))
 	treasure.Name = "HiddenEgg_DragonCave"
 	if treasure.PrimaryPart then
 		treasure.PrimaryPart:SetAttribute("SecretId", "DragonCave")
 	end
+	MapUtil.Prompt(treasure.PrimaryPart :: BasePart, "ClaimSecret", "Claim", "Dragon Cave", 12)
 
-	-- Crystal side cave on sky nest
+	-- Crystal side cave on sky nest (hollow)
 	MapUtil.Part({
-		Name = "SkyCrystalCave",
+		Name = "SkyCrystalCaveShell",
 		Parent = folder,
 		Size = Vector3.new(16, 10, 18),
 		CFrame = CFrame.new(cx + 30, cy + 14, cz - 20),
 		Color = Color3.fromRGB(50, 40, 90),
+		CanCollide = false,
+		Transparency = 0.25,
+	})
+	MapUtil.Part({
+		Name = "SkyCrystalCave",
+		Parent = folder,
+		Size = Vector3.new(14, 1, 16),
+		CFrame = CFrame.new(cx + 30, cy + 9, cz - 20),
+		Color = Color3.fromRGB(45, 35, 80),
 		CanCollide = true,
 	})
 
