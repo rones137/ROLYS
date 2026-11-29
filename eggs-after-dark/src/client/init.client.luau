@@ -2,24 +2,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
-local player = Players.LocalPlayer
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
-print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, player.Name, GameInfo.Version))
+local Hud = require(script:WaitForChild("Hud"))
+local ShopUI = require(script:WaitForChild("ShopUI"))
+local Effects = require(script:WaitForChild("Effects"))
 
--- Placeholder HUD hint (replaced later with real UI)
-local playerGui = player:WaitForChild("PlayerGui")
-local screen = Instance.new("ScreenGui")
-screen.Name = "EggsAfterDarkHud"
-screen.ResetOnSpawn = false
-screen.Parent = playerGui
+Remotes.Ensure()
+Hud.Start()
+ShopUI.Start(Hud.GetGui())
+Effects.Start()
 
-local label = Instance.new("TextLabel")
-label.Name = "Title"
-label.Size = UDim2.fromScale(1, 0.08)
-label.Position = UDim2.fromScale(0, 0)
-label.BackgroundTransparency = 1
-label.Text = GameInfo.Name .. " — connect works!"
-label.TextColor3 = Color3.fromRGB(255, 230, 120)
-label.TextScaled = true
-label.Font = Enum.Font.GothamBold
-label.Parent = screen
+print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
