@@ -228,14 +228,13 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			CanCollide = true,
 		})
 
-		-- Fence (gap on plaza side)
+		-- Fence: plaza is local -Z (CFrame.lookAt), gate faces city; back is +Z
 		local halfW, halfD = 50, 55
-		-- Back, left, right solid; front with gate gap
 		MapUtil.Part({
 			Name = "FenceBack",
 			Parent = plot,
 			Size = Vector3.new(100, 4, 0.8),
-			CFrame = origin * CFrame.new(0, 2.5, -halfD),
+			CFrame = origin * CFrame.new(0, 2.5, halfD),
 			Color = WOOD,
 			Material = Enum.Material.Wood,
 			CanCollide = true,
@@ -258,22 +257,6 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			Material = Enum.Material.Wood,
 			CanCollide = true,
 		})
-		-- Front fence with gate opening (toward plaza = +LookVector = local +Z? 
-		-- In lookAt, LookVector is -Z of the CFrame in local... Actually LookVector is the -Z axis direction.
-		-- Local +Z is opposite LookVector (away from center). Local -Z is toward center? 
-		-- CFrame.lookAt: the -Z axis points at the lookAt target. So local -Z = toward plaza.
-		-- Entrance/gate should be at local -Z (front toward city).
-		MapUtil.Part({
-			Name = "FenceFrontL",
-			Parent = plot,
-			Size = Vector3.new(38, 4, 0.8),
-			CFrame = origin * CFrame.new(-31, 2.5, halfD), -- wait halfD is +Z = away from city
-			Color = WOOD,
-			Material = Enum.Material.Wood,
-			CanCollide = true,
-		})
-		-- Fix: plaza is at local -Z, so gate at -halfD
-		plot:FindFirstChild("FenceFrontL"):Destroy()
 		MapUtil.Part({
 			Name = "FenceFrontL",
 			Parent = plot,
@@ -292,20 +275,39 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			Material = Enum.Material.Wood,
 			CanCollide = true,
 		})
-		-- Move FenceBack to +Z (away from city)
-		local oldBack = plot:FindFirstChild("FenceBack")
-		if oldBack then
-			oldBack:Destroy()
+		-- Defensive wall posts (space to expand between them)
+		for i = 1, 4 do
+			local z = -halfD + 20 + i * 18
+			MapUtil.Part({
+				Name = "DefensePost",
+				Parent = plot,
+				Size = Vector3.new(1.2, 6, 1.2),
+				CFrame = origin * CFrame.new(-halfW + 2, 3.5, z),
+				Color = Color3.fromRGB(90, 90, 100),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "DefensePost",
+				Parent = plot,
+				Size = Vector3.new(1.2, 6, 1.2),
+				CFrame = origin * CFrame.new(halfW - 2, 3.5, z),
+				Color = Color3.fromRGB(90, 90, 100),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
 		end
-		MapUtil.Part({
-			Name = "FenceBack",
+		-- Garden plot (expansion space marker)
+		local garden = MapUtil.Part({
+			Name = "Garden",
 			Parent = plot,
-			Size = Vector3.new(100, 4, 0.8),
-			CFrame = origin * CFrame.new(0, 2.5, halfD),
-			Color = WOOD,
-			Material = Enum.Material.Wood,
+			Size = Vector3.new(22, 0.6, 16),
+			CFrame = origin * CFrame.new(30, 1.1, 30),
+			Color = Color3.fromRGB(55, 130, 70),
+			Material = Enum.Material.Grass,
 			CanCollide = true,
 		})
+		MapUtil.Label(garden, "GARDEN / EXPAND", Color3.fromRGB(120, 220, 140), 2, 24)
 
 		-- Gate arch toward plaza
 		MapUtil.Part({

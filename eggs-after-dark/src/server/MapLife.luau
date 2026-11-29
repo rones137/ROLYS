@@ -61,6 +61,28 @@ function MapLife.Build(world: Folder)
 	end
 	MapUtil.SignPost(neon, CFrame.new(90, 1, 40) * CFrame.Angles(0, math.rad(-90), 0), "NEON DISTRICT — DANGER AT NIGHT", MAGENTA)
 
+	-- Night shortcuts / overhang neon arches in alleys
+	for i = 1, 4 do
+		MapUtil.Part({
+			Name = "AlleyArch",
+			Parent = neon,
+			Size = Vector3.new(12, 1, 1.5),
+			CFrame = CFrame.new(110, 9, -10 + i * 18),
+			Color = if i % 2 == 0 then MAGENTA else CYAN,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.25,
+		})
+		MapUtil.Part({
+			Name = "AlleyWall",
+			Parent = neon,
+			Size = Vector3.new(1.5, 14, 18),
+			CFrame = CFrame.new(118, 8, -10 + i * 18),
+			Color = Color3.fromRGB(30, 20, 40),
+			CanCollide = true,
+		})
+	end
+
 	-- Suspicious alley entrance to underground Black Market (east)
 	local alleyDoor = MapUtil.Part({
 		Name = "BlackMarketAlleyDoor",

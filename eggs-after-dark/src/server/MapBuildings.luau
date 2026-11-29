@@ -303,6 +303,28 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 22, 0), 2.5, Color3.fromRGB(255, 245, 220), GameInfo.Theme.Gold)
 	MapUtil.Label(emporium:FindFirstChild("RoofPeak") :: BasePart, "EGG EMPORIUM", GameInfo.Theme.Cyan, 4, 48)
 
+	-- Large glass storefront (egg-shop look)
+	MapUtil.Part({
+		Name = "GlassFront",
+		Parent = emporium,
+		Size = Vector3.new(40, 10, 0.4),
+		CFrame = empCF * CFrame.new(0, 7, 26.5),
+		Color = Color3.fromRGB(160, 230, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "GoldenEggSign",
+		Parent = emporium,
+		Size = Vector3.new(14, 8, 1),
+		CFrame = empCF * CFrame.new(0, 18, 28),
+		Color = GameInfo.Theme.Gold,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 18, 28), 1.8, Color3.fromRGB(255, 245, 200), GameInfo.Theme.Gold)
+
 	counter(emporium, empCF * CFrame.new(0, 2, -8), Color3.fromRGB(80, 60, 40))
 	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -12), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
 
@@ -764,7 +786,8 @@ function MapBuildings.Build(world: Folder)
 		})
 	end
 
-	-- Vendor stalls
+	-- Vendor stalls with physical merchandise
+	local stallLabels = { "MYSTERY", "TOOLS", "BUFFS", "DEALS" }
 	for i = 1, 4 do
 		local stall = MapUtil.Part({
 			Name = "Stall",
@@ -784,8 +807,63 @@ function MapBuildings.Build(world: Folder)
 			CanCollide = false,
 			Transparency = 0.3,
 		})
-		MapUtil.Label(stall, ({ "MYSTERY", "TOOLS", "BUFFS", "DEALS" })[i], GameInfo.Theme.Magenta, 4, 28)
+		MapUtil.Label(stall, stallLabels[i], GameInfo.Theme.Magenta, 4, 28)
+		-- Display goods on counter
+		if i == 1 then
+			MapUtil.EggShape(nightMarket, nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8), 0.9, Color3.fromRGB(200, 100, 255))
+		elseif i == 2 then
+			MapUtil.Part({
+				Name = "ToolDisplay",
+				Parent = nightMarket,
+				Size = Vector3.new(4, 0.6, 1.2),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.3, -8),
+				Color = Color3.fromRGB(120, 120, 140),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+			})
+		elseif i == 3 then
+			MapUtil.Part({
+				Name = "BuffVial",
+				Parent = nightMarket,
+				Size = Vector3.new(1.2, 2.5, 1.2),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 6, -8),
+				Color = Color3.fromRGB(80, 255, 160),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		else
+			MapUtil.Part({
+				Name = "DealCrate",
+				Parent = nightMarket,
+				Size = Vector3.new(3, 2, 3),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8),
+				Color = Color3.fromRGB(255, 180, 60),
+				CanCollide = false,
+			})
+		end
 	end
+
+	-- Metal shutter doors (suspicious entrance look)
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "MetalDoor",
+			Parent = nightMarket,
+			Size = Vector3.new(5, 10, 0.8),
+			CFrame = nmCF * CFrame.new(side * 8, 6, 29),
+			Color = Color3.fromRGB(40, 40, 50),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "MetalDoorFrame",
+		Parent = nightMarket,
+		Size = Vector3.new(14, 2, 1),
+		CFrame = nmCF * CFrame.new(0, 12, 29),
+		Color = GameInfo.Theme.Magenta,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
 
 	npc(nightMarket, "ShadowVendor", nmCF * CFrame.new(0, 1, -16), Color3.fromRGB(90, 30, 70), "Vex — Night Dealer")
 

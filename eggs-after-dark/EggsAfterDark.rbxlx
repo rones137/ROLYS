@@ -546,7 +546,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.4.0",
+	Version = "2.4.1",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -1244,13 +1244,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
 	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
-	elseif prompt.Name == "EnterBlackMarket" then
-		local CycleService = require(script:WaitForChild("CycleService"))
-		if CycleService.IsNight() then
-			Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
-		else
-			Remotes.Event("Notify"):FireClient(player, { kind = "error", text = "Black Market opens at night only" })
-		end
+	-- EnterBlackMarket is handled by MapBlackMarket (teleport underground at night)
 	end
 end)
 
@@ -4579,6 +4573,28 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 22, 0), 2.5, Color3.fromRGB(255, 245, 220), GameInfo.Theme.Gold)
 	MapUtil.Label(emporium:FindFirstChild("RoofPeak") :: BasePart, "EGG EMPORIUM", GameInfo.Theme.Cyan, 4, 48)
 
+	-- Large glass storefront (egg-shop look)
+	MapUtil.Part({
+		Name = "GlassFront",
+		Parent = emporium,
+		Size = Vector3.new(40, 10, 0.4),
+		CFrame = empCF * CFrame.new(0, 7, 26.5),
+		Color = Color3.fromRGB(160, 230, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "GoldenEggSign",
+		Parent = emporium,
+		Size = Vector3.new(14, 8, 1),
+		CFrame = empCF * CFrame.new(0, 18, 28),
+		Color = GameInfo.Theme.Gold,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 18, 28), 1.8, Color3.fromRGB(255, 245, 200), GameInfo.Theme.Gold)
+
 	counter(emporium, empCF * CFrame.new(0, 2, -8), Color3.fromRGB(80, 60, 40))
 	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -12), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
 
@@ -5040,7 +5056,8 @@ function MapBuildings.Build(world: Folder)
 		})
 	end
 
-	-- Vendor stalls
+	-- Vendor stalls with physical merchandise
+	local stallLabels = { "MYSTERY", "TOOLS", "BUFFS", "DEALS" }
 	for i = 1, 4 do
 		local stall = MapUtil.Part({
 			Name = "Stall",
@@ -5060,8 +5077,63 @@ function MapBuildings.Build(world: Folder)
 			CanCollide = false,
 			Transparency = 0.3,
 		})
-		MapUtil.Label(stall, ({ "MYSTERY", "TOOLS", "BUFFS", "DEALS" })[i], GameInfo.Theme.Magenta, 4, 28)
+		MapUtil.Label(stall, stallLabels[i], GameInfo.Theme.Magenta, 4, 28)
+		-- Display goods on counter
+		if i == 1 then
+			MapUtil.EggShape(nightMarket, nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8), 0.9, Color3.fromRGB(200, 100, 255))
+		elseif i == 2 then
+			MapUtil.Part({
+				Name = "ToolDisplay",
+				Parent = nightMarket,
+				Size = Vector3.new(4, 0.6, 1.2),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.3, -8),
+				Color = Color3.fromRGB(120, 120, 140),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+			})
+		elseif i == 3 then
+			MapUtil.Part({
+				Name = "BuffVial",
+				Parent = nightMarket,
+				Size = Vector3.new(1.2, 2.5, 1.2),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 6, -8),
+				Color = Color3.fromRGB(80, 255, 160),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		else
+			MapUtil.Part({
+				Name = "DealCrate",
+				Parent = nightMarket,
+				Size = Vector3.new(3, 2, 3),
+				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8),
+				Color = Color3.fromRGB(255, 180, 60),
+				CanCollide = false,
+			})
+		end
 	end
+
+	-- Metal shutter doors (suspicious entrance look)
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "MetalDoor",
+			Parent = nightMarket,
+			Size = Vector3.new(5, 10, 0.8),
+			CFrame = nmCF * CFrame.new(side * 8, 6, 29),
+			Color = Color3.fromRGB(40, 40, 50),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+	end
+	MapUtil.Part({
+		Name = "MetalDoorFrame",
+		Parent = nightMarket,
+		Size = Vector3.new(14, 2, 1),
+		CFrame = nmCF * CFrame.new(0, 12, 29),
+		Color = GameInfo.Theme.Magenta,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
 
 	npc(nightMarket, "ShadowVendor", nmCF * CFrame.new(0, 1, -16), Color3.fromRGB(90, 30, 70), "Vex — Night Dealer")
 
@@ -6903,6 +6975,33 @@ function MapIsland.Build(world: Folder)
 	MapUtil.SpurRoad(roads, Vector3.new(0, 1, -280), Vector3.new(0, 1, -310), 10) -- Sky approach
 	MapUtil.SpurRoad(roads, Vector3.new(0, 1, 175), Vector3.new(0, 1, 145), 16, Color3.fromRGB(55, 55, 65)) -- Southern gate
 
+	-- Road markings + benches along inner ring
+	for i = 1, 24 do
+		local a = (i / 24) * math.pi * 2
+		local r = 175
+		MapUtil.Part({
+			Name = "RoadDash",
+			Parent = roads,
+			Size = Vector3.new(1.2, 0.12, 4),
+			CFrame = CFrame.new(math.cos(a) * r, 1.2, math.sin(a) * r) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(220, 220, 230),
+			CanCollide = false,
+		})
+		if i % 3 == 0 then
+			local benchCF = CFrame.new(math.cos(a) * (r - 18), 1.8, math.sin(a) * (r - 18)) * CFrame.Angles(0, -a, 0)
+			MapUtil.Part({
+				Name = "RoadBench",
+				Parent = roads,
+				Size = Vector3.new(5, 1.2, 2),
+				CFrame = benchCF,
+				Color = Color3.fromRGB(120, 90, 55),
+				Material = Enum.Material.Wood,
+				CanCollide = true,
+			})
+			MapUtil.Tree(roads, CFrame.new(math.cos(a) * (r - 22), 1, math.sin(a) * (r - 22)), 9)
+		end
+	end
+
 	return folder, roads
 end
 
@@ -6975,6 +7074,28 @@ function MapLife.Build(world: Folder)
 		})
 	end
 	MapUtil.SignPost(neon, CFrame.new(90, 1, 40) * CFrame.Angles(0, math.rad(-90), 0), "NEON DISTRICT — DANGER AT NIGHT", MAGENTA)
+
+	-- Night shortcuts / overhang neon arches in alleys
+	for i = 1, 4 do
+		MapUtil.Part({
+			Name = "AlleyArch",
+			Parent = neon,
+			Size = Vector3.new(12, 1, 1.5),
+			CFrame = CFrame.new(110, 9, -10 + i * 18),
+			Color = if i % 2 == 0 then MAGENTA else CYAN,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.25,
+		})
+		MapUtil.Part({
+			Name = "AlleyWall",
+			Parent = neon,
+			Size = Vector3.new(1.5, 14, 18),
+			CFrame = CFrame.new(118, 8, -10 + i * 18),
+			Color = Color3.fromRGB(30, 20, 40),
+			CanCollide = true,
+		})
+	end
 
 	-- Suspicious alley entrance to underground Black Market (east)
 	local alleyDoor = MapUtil.Part({
@@ -7611,7 +7732,7 @@ function MapPlaza.Build(world: Folder)
 	local att = Instance.new("Attachment")
 	att.Parent = eggBody
 	local spray = Instance.new("ParticleEmitter")
-	spray.Rate = 18
+	spray.Rate = 10 -- mobile-friendly
 	spray.Lifetime = NumberRange.new(1, 1.8)
 	spray.Speed = NumberRange.new(4, 8)
 	spray.SpreadAngle = Vector2.new(40, 40)
@@ -8084,14 +8205,13 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			CanCollide = true,
 		})
 
-		-- Fence (gap on plaza side)
+		-- Fence: plaza is local -Z (CFrame.lookAt), gate faces city; back is +Z
 		local halfW, halfD = 50, 55
-		-- Back, left, right solid; front with gate gap
 		MapUtil.Part({
 			Name = "FenceBack",
 			Parent = plot,
 			Size = Vector3.new(100, 4, 0.8),
-			CFrame = origin * CFrame.new(0, 2.5, -halfD),
+			CFrame = origin * CFrame.new(0, 2.5, halfD),
 			Color = WOOD,
 			Material = Enum.Material.Wood,
 			CanCollide = true,
@@ -8114,22 +8234,6 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			Material = Enum.Material.Wood,
 			CanCollide = true,
 		})
-		-- Front fence with gate opening (toward plaza = +LookVector = local +Z? 
-		-- In lookAt, LookVector is -Z of the CFrame in local... Actually LookVector is the -Z axis direction.
-		-- Local +Z is opposite LookVector (away from center). Local -Z is toward center? 
-		-- CFrame.lookAt: the -Z axis points at the lookAt target. So local -Z = toward plaza.
-		-- Entrance/gate should be at local -Z (front toward city).
-		MapUtil.Part({
-			Name = "FenceFrontL",
-			Parent = plot,
-			Size = Vector3.new(38, 4, 0.8),
-			CFrame = origin * CFrame.new(-31, 2.5, halfD), -- wait halfD is +Z = away from city
-			Color = WOOD,
-			Material = Enum.Material.Wood,
-			CanCollide = true,
-		})
-		-- Fix: plaza is at local -Z, so gate at -halfD
-		plot:FindFirstChild("FenceFrontL"):Destroy()
 		MapUtil.Part({
 			Name = "FenceFrontL",
 			Parent = plot,
@@ -8148,20 +8252,39 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 			Material = Enum.Material.Wood,
 			CanCollide = true,
 		})
-		-- Move FenceBack to +Z (away from city)
-		local oldBack = plot:FindFirstChild("FenceBack")
-		if oldBack then
-			oldBack:Destroy()
+		-- Defensive wall posts (space to expand between them)
+		for i = 1, 4 do
+			local z = -halfD + 20 + i * 18
+			MapUtil.Part({
+				Name = "DefensePost",
+				Parent = plot,
+				Size = Vector3.new(1.2, 6, 1.2),
+				CFrame = origin * CFrame.new(-halfW + 2, 3.5, z),
+				Color = Color3.fromRGB(90, 90, 100),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "DefensePost",
+				Parent = plot,
+				Size = Vector3.new(1.2, 6, 1.2),
+				CFrame = origin * CFrame.new(halfW - 2, 3.5, z),
+				Color = Color3.fromRGB(90, 90, 100),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
 		end
-		MapUtil.Part({
-			Name = "FenceBack",
+		-- Garden plot (expansion space marker)
+		local garden = MapUtil.Part({
+			Name = "Garden",
 			Parent = plot,
-			Size = Vector3.new(100, 4, 0.8),
-			CFrame = origin * CFrame.new(0, 2.5, halfD),
-			Color = WOOD,
-			Material = Enum.Material.Wood,
+			Size = Vector3.new(22, 0.6, 16),
+			CFrame = origin * CFrame.new(30, 1.1, 30),
+			Color = Color3.fromRGB(55, 130, 70),
+			Material = Enum.Material.Grass,
 			CanCollide = true,
 		})
+		MapUtil.Label(garden, "GARDEN / EXPAND", Color3.fromRGB(120, 220, 140), 2, 24)
 
 		-- Gate arch toward plaza
 		MapUtil.Part({
@@ -10553,7 +10676,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 6)
+	world:SetAttribute("MapVersion", 7)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)

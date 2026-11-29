@@ -133,7 +133,7 @@ function MapPlaza.Build(world: Folder)
 	local att = Instance.new("Attachment")
 	att.Parent = eggBody
 	local spray = Instance.new("ParticleEmitter")
-	spray.Rate = 18
+	spray.Rate = 10 -- mobile-friendly
 	spray.Lifetime = NumberRange.new(1, 1.8)
 	spray.Speed = NumberRange.new(4, 8)
 	spray.SpreadAngle = Vector2.new(40, 40)

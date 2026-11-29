@@ -279,6 +279,33 @@ function MapIsland.Build(world: Folder)
 	MapUtil.SpurRoad(roads, Vector3.new(0, 1, -280), Vector3.new(0, 1, -310), 10) -- Sky approach
 	MapUtil.SpurRoad(roads, Vector3.new(0, 1, 175), Vector3.new(0, 1, 145), 16, Color3.fromRGB(55, 55, 65)) -- Southern gate
 
+	-- Road markings + benches along inner ring
+	for i = 1, 24 do
+		local a = (i / 24) * math.pi * 2
+		local r = 175
+		MapUtil.Part({
+			Name = "RoadDash",
+			Parent = roads,
+			Size = Vector3.new(1.2, 0.12, 4),
+			CFrame = CFrame.new(math.cos(a) * r, 1.2, math.sin(a) * r) * CFrame.Angles(0, -a, 0),
+			Color = Color3.fromRGB(220, 220, 230),
+			CanCollide = false,
+		})
+		if i % 3 == 0 then
+			local benchCF = CFrame.new(math.cos(a) * (r - 18), 1.8, math.sin(a) * (r - 18)) * CFrame.Angles(0, -a, 0)
+			MapUtil.Part({
+				Name = "RoadBench",
+				Parent = roads,
+				Size = Vector3.new(5, 1.2, 2),
+				CFrame = benchCF,
+				Color = Color3.fromRGB(120, 90, 55),
+				Material = Enum.Material.Wood,
+				CanCollide = true,
+			})
+			MapUtil.Tree(roads, CFrame.new(math.cos(a) * (r - 22), 1, math.sin(a) * (r - 22)), 9)
+		end
+	end
+
 	return folder, roads
 end
 

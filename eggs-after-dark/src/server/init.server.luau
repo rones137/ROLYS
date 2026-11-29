@@ -218,13 +218,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
 	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
-	elseif prompt.Name == "EnterBlackMarket" then
-		local CycleService = require(script:WaitForChild("CycleService"))
-		if CycleService.IsNight() then
-			Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
-		else
-			Remotes.Event("Notify"):FireClient(player, { kind = "error", text = "Black Market opens at night only" })
-		end
+	-- EnterBlackMarket is handled by MapBlackMarket (teleport underground at night)
 	end
 end)
 
