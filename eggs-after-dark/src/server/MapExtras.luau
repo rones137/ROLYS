@@ -253,7 +253,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		Name = "SkyLaunchPad",
 		Parent = folder,
 		Size = Vector3.new(16, 1.5, 16),
-		CFrame = CFrame.new(0, 1.5, -320),
+		CFrame = CFrame.new(0, 1.5, -345),
 		Color = GOLD,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -285,7 +285,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
-			hrp.CFrame = CFrame.new(0, 5, -320)
+			hrp.CFrame = CFrame.new(0, 5, -345)
 		end
 	end)
 

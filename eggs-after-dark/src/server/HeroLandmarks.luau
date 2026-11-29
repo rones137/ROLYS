@@ -176,13 +176,15 @@ function HeroLandmarks.SouthGate(world: Folder)
 	gate.Name = "SouthernGate"
 	gate.Parent = world
 	local z = MasterLayout.Arrival.SouthGate.Z
+	-- Bias mass north (toward Spawn) so Nest5 at Z=300 stays clear
+	local zWall = z - 10
 
 	-- Curtain wall
 	MapUtil.Part({
 		Name = "WallL",
 		Parent = gate,
-		Size = Vector3.new(70, 32, 14),
-		CFrame = CFrame.new(-55, 17, z),
+		Size = Vector3.new(70, 32, 12),
+		CFrame = CFrame.new(-55, 17, zWall),
 		Color = Color3.fromRGB(55, 58, 75),
 		Material = Enum.Material.Brick,
 		CanCollide = true,
@@ -190,8 +192,8 @@ function HeroLandmarks.SouthGate(world: Folder)
 	MapUtil.Part({
 		Name = "WallR",
 		Parent = gate,
-		Size = Vector3.new(70, 32, 14),
-		CFrame = CFrame.new(55, 17, z),
+		Size = Vector3.new(70, 32, 12),
+		CFrame = CFrame.new(55, 17, zWall),
 		Color = Color3.fromRGB(55, 58, 75),
 		Material = Enum.Material.Brick,
 		CanCollide = true,
@@ -201,8 +203,8 @@ function HeroLandmarks.SouthGate(world: Folder)
 		MapUtil.Part({
 			Name = "Tower",
 			Parent = gate,
-			Size = Vector3.new(18, 48, 18),
-			CFrame = CFrame.new(side * 28, 25, z),
+			Size = Vector3.new(16, 48, 16),
+			CFrame = CFrame.new(side * 28, 25, zWall),
 			Color = Color3.fromRGB(48, 50, 68),
 			Material = Enum.Material.Brick,
 			CanCollide = true,
@@ -210,20 +212,20 @@ function HeroLandmarks.SouthGate(world: Folder)
 		MapUtil.Part({
 			Name = "TowerCap",
 			Parent = gate,
-			Size = Vector3.new(20, 4, 20),
-			CFrame = CFrame.new(side * 28, 50, z),
+			Size = Vector3.new(18, 4, 18),
+			CFrame = CFrame.new(side * 28, 50, zWall),
 			Color = Color3.fromRGB(255, 160, 60),
 			Material = Enum.Material.Neon,
 			CanCollide = false,
 		})
-		Architect.Lantern(gate, CFrame.new(side * 28, 0, z + 14), Color3.fromRGB(255, 180, 80))
+		Architect.Lantern(gate, CFrame.new(side * 28, 0, zWall - 12), Color3.fromRGB(255, 180, 80))
 	end
-	-- Warm orange glowing arch opening
+	-- Warm orange glowing arch opening (landmark stays near official Z)
 	MapUtil.Part({
 		Name = "ArchTop",
 		Parent = gate,
-		Size = Vector3.new(36, 8, 14),
-		CFrame = CFrame.new(0, 28, z),
+		Size = Vector3.new(36, 8, 12),
+		CFrame = CFrame.new(0, 28, zWall),
 		Color = Color3.fromRGB(55, 58, 75),
 		CanCollide = true,
 	})
@@ -231,14 +233,14 @@ function HeroLandmarks.SouthGate(world: Folder)
 		Name = "ArchGlow",
 		Parent = gate,
 		Size = Vector3.new(32, 24, 2),
-		CFrame = CFrame.new(0, 14, z),
+		CFrame = CFrame.new(0, 14, zWall),
 		Color = Color3.fromRGB(255, 140, 50),
 		Material = Enum.Material.Neon,
 		Transparency = 0.35,
 		CanCollide = false,
 	})
 	MapUtil.Light(glow, Color3.fromRGB(255, 150, 60), 4, 55)
-	neonSign(gate, CFrame.new(0, 36, z - 8), Vector3.new(42, 8, 1.5), "EGG CITY", GOLD)
+	neonSign(gate, CFrame.new(0, 36, zWall - 8), Vector3.new(42, 8, 1.5), "EGG CITY", GOLD)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "CitySpawn"
@@ -833,14 +835,15 @@ function HeroLandmarks.SkyPalace(world: Folder)
 
 	----------------------------------------------------------------
 	-- Walkable ascending light bridge: launch pad → cloud palace
-	-- Path from (0, 6, -320) up to courtyard (0, cy+10, -500)
+	-- Path from SkyLaunch up to courtyard
 	----------------------------------------------------------------
+	local launchZ = MasterLayout.Districts.SkyLaunch.Z
 	local bridgeFolder = Instance.new("Folder")
 	bridgeFolder.Name = "SkyWalkBridge"
 	bridgeFolder.Parent = sky
 
 	local steps = 28
-	local z0, z1 = -320, -480
+	local z0, z1 = launchZ, -480
 	local y0, y1 = 4, cy + 8
 	for i = 0, steps do
 		local t = i / steps
@@ -887,14 +890,17 @@ function HeroLandmarks.SkyPalace(world: Folder)
 		end
 	end
 
-	-- Ensure launch pad still exists and points here
+	-- Launch pad at MasterLayout.SkyLaunch (clears Nest1)
 	local pad = sky:FindFirstChild("SkyLaunchPad")
-	if not pad then
+	if pad and pad:IsA("BasePart") then
+		pad.CFrame = CFrame.new(0, 1.5, launchZ)
+		pad.Size = Vector3.new(16, 1.5, 16)
+	else
 		pad = MapUtil.Part({
 			Name = "SkyLaunchPad",
 			Parent = sky,
-			Size = Vector3.new(18, 1.5, 18),
-			CFrame = CFrame.new(0, 1.5, -320),
+			Size = Vector3.new(16, 1.5, 16),
+			CFrame = CFrame.new(0, 1.5, launchZ),
 			Color = GOLD_A,
 			Material = Enum.Material.Neon,
 			CanCollide = true,

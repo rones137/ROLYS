@@ -64,7 +64,7 @@ Reference art: `docs/map-reference/` (including isometric board `09-isometric-fi
 | Harbor | 450 | 350 | Docks, lighthouse, galleon |
 | Crystal Caverns | 450 | -350 | Glowing crystals |
 | Event Arena | -450 | 350 | Stadium + neon |
-| Sky Nest | 0 | -500 | Y≈200; launch pad at Z=-320 |
+| Sky Nest | 0 | -500 | Y≈210; launch pad at Z=-345 (clears Nest1) |
 
 ## Hero landmarks (v3.1.3)
 
@@ -79,7 +79,8 @@ Built by `HeroLandmarks.luau` after `ConceptPolish`:
 - Black Market cat neon sign
 - Path trees, island ocean/cliff rim
 - **Sky Nest cloud palace** — fluffy cloud island, purple-roof castle, gold courtyard egg, underglow, hanging banners
-- **Walkable sky light-bridge** from launch pad `(0,-320)` up to the cloud palace `(0,-500)` Y≈210
+- **Walkable sky light-bridge** from launch pad `(0,-345)` up to the cloud palace `(0,-500)` Y≈210
+- South Gate mass biased north of Nest5 so the south nest stays clear
 
 ## Lighting
 

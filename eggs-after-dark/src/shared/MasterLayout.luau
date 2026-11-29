@@ -69,7 +69,8 @@ local MasterLayout = {
 		CrystalCaverns = { X = 450, Z = -350 },
 		EventArena = { X = -450, Z = 350 },
 		SkyNest = { X = 0, Z = -500, Y = 200 },
-		SkyLaunch = { X = 0, Z = -320 },
+		-- North of Nest1 (0,-300) with clearance — was -320 and clipped the nest
+		SkyLaunch = { X = 0, Z = -345 },
 	},
 
 	Paths = {
@@ -107,18 +108,18 @@ local MasterLayout = {
 
 	Lighting = {
 		ClockTime = 20.0,
-		Brightness = 2.35,
-		Ambient = Color3.fromRGB(78, 82, 120),
-		OutdoorAmbient = Color3.fromRGB(105, 110, 150),
-		FogColor = Color3.fromRGB(45, 50, 85),
-		AtmosphereDensity = 0.18,
-		AtmosphereColor = Color3.fromRGB(95, 105, 155),
-		BloomIntensity = 0.38,
-		BloomThreshold = 1.15,
-		BloomSize = 16,
-		Saturation = 0.1,
-		Contrast = 0.04,
-		Tint = Color3.fromRGB(238, 232, 255),
+		Brightness = 2.45,
+		Ambient = Color3.fromRGB(85, 88, 125),
+		OutdoorAmbient = Color3.fromRGB(115, 118, 155),
+		FogColor = Color3.fromRGB(50, 55, 90),
+		AtmosphereDensity = 0.16,
+		AtmosphereColor = Color3.fromRGB(100, 110, 160),
+		BloomIntensity = 0.35,
+		BloomThreshold = 1.2,
+		BloomSize = 14,
+		Saturation = 0.08,
+		Contrast = 0.03,
+		Tint = Color3.fromRGB(240, 235, 255),
 	},
 }
 
