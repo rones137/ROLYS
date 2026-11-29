@@ -5,121 +5,114 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 
 local ShopUI = {}
 
-local function notify(text: string, kind: string?)
-	local Hud = require(script.Parent:WaitForChild("Hud"))
-	Hud.Toast(text, kind)
-end
-
-function ShopUI.Start(parentGui: ScreenGui)
+function ShopUI.Start(hud)
+	local gui = hud.GetGui()
 	local panel = Instance.new("Frame")
 	panel.Name = "ShopPanel"
-	panel.AnchorPoint = Vector2.new(0, 1)
-	panel.Position = UDim2.new(0, 16, 1, -16)
-	panel.Size = UDim2.new(0, 280, 0, 320)
-	panel.BackgroundColor3 = Color3.fromRGB(16, 12, 28)
-	panel.BackgroundTransparency = 0.15
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.52)
+	panel.Size = UDim2.new(0, 320, 0, 420)
+	panel.BackgroundColor3 = Color3.fromRGB(14, 12, 30)
 	panel.BorderSizePixel = 0
-	panel.Parent = parentGui
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = panel
-
+	panel.Visible = false
+	panel.Parent = gui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(140, 90, 255)
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.3
+	stroke.Color = Color3.fromRGB(40, 200, 255)
 	stroke.Parent = panel
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -16, 0, 32)
-	title.Position = UDim2.new(0, 8, 0, 8)
+	title.Size = UDim2.new(1, -20, 0, 36)
+	title.Position = UDim2.new(0, 10, 0, 8)
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(200, 180, 255)
+	title.TextColor3 = Color3.fromRGB(120, 220, 255)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = "EGG SHOP"
 	title.Parent = panel
 
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "List"
-	list.BackgroundTransparency = 1
-	list.Position = UDim2.new(0, 8, 0, 44)
-	list.Size = UDim2.new(1, -16, 1, -92)
-	list.ScrollBarThickness = 4
-	list.CanvasSize = UDim2.new(0, 0, 0, 0)
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.new(0, 36, 0, 36)
+	close.Position = UDim2.new(1, -44, 0, 8)
+	close.BackgroundColor3 = Color3.fromRGB(50, 30, 50)
+	close.Text = "X"
+	close.Font = Enum.Font.GothamBlack
+	close.TextScaled = true
+	close.TextColor3 = Color3.fromRGB(255, 200, 200)
+	close.Parent = panel
+	Instance.new("UICorner", close).CornerRadius = UDim.new(0, 8)
+	close.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
 
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.new(0, 10, 0, 44)
+	hint.Size = UDim2.new(1, -20, 0, 24)
+	hint.Font = Enum.Font.Gotham
+	hint.TextScaled = true
+	hint.TextColor3 = Color3.fromRGB(180, 190, 220)
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.Text = "Stand near the Egg Shop to buy"
+	hint.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.BackgroundTransparency = 1
+	list.Position = UDim2.new(0, 10, 0, 72)
+	list.Size = UDim2.new(1, -20, 1, -130)
+	list.ScrollBarThickness = 5
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new(0, 0, 0, 0)
+	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
 	for i, rarity in GameInfo.Rarities do
 		local btn = Instance.new("TextButton")
-		btn.Name = rarity.Id
-		btn.Size = UDim2.new(1, 0, 0, 44)
-		btn.BackgroundColor3 = Color3.fromRGB(30, 24, 48)
-		btn.AutoButtonColor = true
+		btn.Size = UDim2.new(1, 0, 0, 48)
+		btn.BackgroundColor3 = Color3.fromRGB(28, 24, 50)
 		btn.Font = Enum.Font.GothamBold
 		btn.TextScaled = true
 		btn.TextColor3 = rarity.Color
-		btn.Text = string.format("%s  —  $%d", rarity.DisplayName, rarity.Price)
+		btn.Text = string.format("%s  $%d", rarity.DisplayName, rarity.Price)
 		btn.LayoutOrder = i
 		btn.Parent = list
-
-		local btnCorner = Instance.new("UICorner")
-		btnCorner.CornerRadius = UDim.new(0, 8)
-		btnCorner.Parent = btn
-
-		local accent = Instance.new("UIStroke")
-		accent.Color = rarity.Color
-		accent.Thickness = 1
-		accent.Transparency = 0.4
-		accent.Parent = btn
-
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 		btn.MouseButton1Click:Connect(function()
-			btn.Active = false
 			local ok, result = pcall(function()
 				return Remotes.Function("BuyEgg"):InvokeServer(rarity.Id)
 			end)
-			btn.Active = true
 			if ok and typeof(result) == "table" then
-				notify(result.message or (result.ok and "Bought!" or "Failed"), result.ok and "success" or "error")
+				hud.Toast(result.message or "", result.ok and "success" or "error")
 			else
-				notify("Buy failed", "error")
+				hud.Toast("Buy failed", "error")
 			end
 		end)
 	end
 
-	local sellBtn = Instance.new("TextButton")
-	sellBtn.Name = "SellAll"
-	sellBtn.AnchorPoint = Vector2.new(0.5, 1)
-	sellBtn.Position = UDim2.new(0.5, 0, 1, -10)
-	sellBtn.Size = UDim2.new(1, -20, 0, 36)
-	sellBtn.BackgroundColor3 = Color3.fromRGB(30, 100, 60)
-	sellBtn.Font = Enum.Font.GothamBlack
-	sellBtn.TextScaled = true
-	sellBtn.TextColor3 = Color3.fromRGB(180, 255, 200)
-	sellBtn.Text = "SELL ALL EGGS"
-	sellBtn.Parent = panel
-
-	local sellCorner = Instance.new("UICorner")
-	sellCorner.CornerRadius = UDim.new(0, 8)
-	sellCorner.Parent = sellBtn
-
-	sellBtn.MouseButton1Click:Connect(function()
+	local sell = Instance.new("TextButton")
+	sell.AnchorPoint = Vector2.new(0.5, 1)
+	sell.Position = UDim2.new(0.5, 0, 1, -12)
+	sell.Size = UDim2.new(1, -24, 0, 40)
+	sell.BackgroundColor3 = Color3.fromRGB(30, 110, 70)
+	sell.Font = Enum.Font.GothamBlack
+	sell.TextScaled = true
+	sell.TextColor3 = Color3.fromRGB(180, 255, 200)
+	sell.Text = "SELL ALL (at green pad)"
+	sell.Parent = panel
+	Instance.new("UICorner", sell).CornerRadius = UDim.new(0, 8)
+	sell.MouseButton1Click:Connect(function()
 		local ok, result = pcall(function()
 			return Remotes.Function("SellEggs"):InvokeServer()
 		end)
 		if ok and typeof(result) == "table" then
-			notify(result.message or (result.ok and "Sold!" or "Nothing to sell"), result.ok and "success" or "error")
-		else
-			notify("Sell failed", "error")
+			hud.Toast(result.message or "", result.ok and "success" or "error")
 		end
 	end)
+
+	hud.RegisterPanel("Shop", panel)
 end
 
 return ShopUI

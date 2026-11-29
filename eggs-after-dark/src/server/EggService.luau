@@ -1,102 +1,27 @@
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
-
-local PlotService
-local CycleService
+local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
 
 local EggService = {}
 
-local function ensureLeaderstats(player: Player)
-	local stats = player:FindFirstChild("leaderstats")
-	if not stats then
-		stats = Instance.new("Folder")
-		stats.Name = "leaderstats"
-		stats.Parent = player
-	end
+local PlotService
+local CycleService
+local PlayerService
+local DataService
+local EventService
+local HatchService
 
-	local cash = stats:FindFirstChild("Cash")
-	if not cash then
-		cash = Instance.new("IntValue")
-		cash.Name = "Cash"
-		cash.Value = GameInfo.StartingCash
-		cash.Parent = stats
-	end
-
-	local eggs = stats:FindFirstChild("Eggs")
-	if not eggs then
-		eggs = Instance.new("IntValue")
-		eggs.Name = "Eggs"
-		eggs.Value = 0
-		eggs.Parent = stats
-	end
-
-	local stolen = stats:FindFirstChild("Stolen")
-	if not stolen then
-		stolen = Instance.new("IntValue")
-		stolen.Name = "Stolen"
-		stolen.Value = 0
-		stolen.Parent = stats
-	end
-
-	return stats
+local function profileOf(player: Player)
+	return PlayerService.GetProfile(player)
 end
 
-local function getCash(player: Player): IntValue
-	return ensureLeaderstats(player):FindFirstChild("Cash") :: IntValue
-end
-
-local function getEggsStat(player: Player): IntValue
-	return ensureLeaderstats(player):FindFirstChild("Eggs") :: IntValue
-end
-
-local function recountEggs(player: Player)
-	local plot = PlotService.GetPlot(player)
-	local count = 0
-	if plot then
-		local folder = plot:FindFirstChild("Eggs")
-		if folder then
-			count = #folder:GetChildren()
-		end
-	end
-	getEggsStat(player).Value = count
-end
-
-local function refreshEggBillboard(egg: BasePart)
-	local rarityId = egg:GetAttribute("Rarity") or "Common"
-	local value = egg:GetAttribute("Value") or 0
-	local rarity = GameInfo.GetRarity(rarityId)
-
-	local bb = egg:FindFirstChild("EggBillboard")
-	if not bb then
-		bb = Instance.new("BillboardGui")
-		bb.Name = "EggBillboard"
-		bb.Size = UDim2.fromOffset(160, 50)
-		bb.StudsOffset = Vector3.new(0, 2.2, 0)
-		bb.AlwaysOnTop = true
-		bb.Parent = egg
-
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.GothamBold
-		label.TextScaled = true
-		label.TextStrokeTransparency = 0.4
-		label.Parent = bb
-	end
-
-	local label = bb:FindFirstChild("Text")
-	if label and label:IsA("TextLabel") then
-		label.Text = string.format("%s\n$%d", rarity.DisplayName, value)
-		label.TextColor3 = rarity.Color
-	end
-end
-
-local function eggSlots(plot: Folder): { CFrame }
+local function eggSlotsCFrames(plot: Folder, maxSlots: number): { CFrame }
 	local pad = plot:FindFirstChild("NestPad")
 	if not pad or not pad:IsA("BasePart") then
 		return { CFrame.new(0, 3, 0) }
@@ -104,85 +29,190 @@ local function eggSlots(plot: Folder): { CFrame }
 	local origin = pad.CFrame
 	local slots = {}
 	local cols = 3
-	for i = 0, GameInfo.MaxEggsPerPlot - 1 do
+	for i = 0, maxSlots - 1 do
 		local row = math.floor(i / cols)
 		local col = i % cols
-		local offset = Vector3.new((col - 1) * 4, 2.2, (row - 0.5) * 4)
+		local offset = Vector3.new((col - 1) * 4.2, 2.6, (row - 0.4) * 4.2)
 		table.insert(slots, origin * CFrame.new(offset))
 	end
 	return slots
 end
 
-local function createEggModel(plot: Folder, rarityId: string, value: number?): BasePart?
+local function usedSlots(folder: Folder): { [number]: boolean }
+	local used = {}
+	for _, child in folder:GetChildren() do
+		local slot = child:GetAttribute("SlotIndex")
+		if typeof(slot) == "number" then
+			used[slot] = true
+		end
+	end
+	return used
+end
+
+local function nextFreeSlot(folder: Folder, maxSlots: number): number?
+	local used = usedSlots(folder)
+	for i = 1, maxSlots do
+		if not used[i] then
+			return i
+		end
+	end
+	return nil
+end
+
+local function syncProfileEggs(player: Player)
+	local profile = profileOf(player)
+	local plot = PlotService.GetPlot(player)
+	if not profile or not plot then
+		return
+	end
 	local folder = plot:FindFirstChild("Eggs")
 	if not folder then
-		return nil
+		return
 	end
-	if #folder:GetChildren() >= GameInfo.MaxEggsPerPlot then
-		return nil
+	local list = {}
+	for _, egg in folder:GetChildren() do
+		if egg:IsA("Model") then
+			table.insert(list, {
+				id = egg:GetAttribute("EggId"),
+				rarity = egg:GetAttribute("Rarity"),
+				mutation = egg:GetAttribute("Mutation") or "Normal",
+				value = egg:GetAttribute("Value"),
+				slot = egg:GetAttribute("SlotIndex"),
+			})
+		end
 	end
+	profile.Eggs = list
+	DataService.MarkDirty(player)
+	PlayerService.SyncLeaderstats(player)
+end
 
-	local rarity = GameInfo.GetRarity(rarityId)
-	local slots = eggSlots(plot)
-	local index = #folder:GetChildren() + 1
-	local cf = slots[index] or slots[#slots]
-
-	local egg = Instance.new("Part")
-	egg.Name = rarity.Id .. "Egg"
-	egg.Shape = Enum.PartType.Ball
-	egg.Material = Enum.Material.SmoothPlastic
-	egg.Color = rarity.Color
-	egg.Size = Vector3.new(2.4, 3, 2.4)
-	egg.Anchored = true
-	egg.CanCollide = false
-	egg.CFrame = cf
-	egg:SetAttribute("Rarity", rarity.Id)
-	egg:SetAttribute("Value", value or rarity.BaseValue)
-	egg:SetAttribute("GrowPerSecond", rarity.GrowPerSecond)
-	egg.Parent = folder
-
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = rarity.Color
-	highlight.OutlineColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = 0.7
-	highlight.OutlineTransparency = 0.2
-	highlight.Parent = egg
-
+local function attachStealPrompt(eggModel: Model)
+	local body = eggModel.PrimaryPart or eggModel:FindFirstChild("EggBody")
+	if not body then
+		return
+	end
+	local old = body:FindFirstChild("StealPrompt")
+	if old then
+		old:Destroy()
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "StealPrompt"
 	prompt.ActionText = "Steal"
-	prompt.ObjectText = rarity.DisplayName
+	prompt.ObjectText = eggModel.Name
 	prompt.HoldDuration = GameInfo.StealHoldSeconds
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt.Enabled = false
-	prompt.Parent = egg
+	prompt.Enabled = CycleService.IsNight()
+	prompt.Parent = body
 
-	refreshEggBillboard(egg)
-	return egg
+	local hatchPrompt = Instance.new("ProximityPrompt")
+	hatchPrompt.Name = "HatchPrompt"
+	hatchPrompt.ActionText = "Hatch"
+	hatchPrompt.ObjectText = "Crack it open"
+	hatchPrompt.HoldDuration = 0.8
+	hatchPrompt.MaxActivationDistance = 10
+	hatchPrompt.RequiresLineOfSight = false
+	hatchPrompt.UIOffset = Vector2.new(0, 60)
+	hatchPrompt.KeyboardKeyCode = Enum.KeyCode.H
+	hatchPrompt.Parent = body
 end
 
 function EggService.SyncStealPrompts()
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	if not world then
-		return
-	end
-	local plots = world:FindFirstChild("Plots")
+	local plots = world and world:FindFirstChild("Plots")
 	if not plots then
 		return
 	end
 	local isNight = CycleService.IsNight()
+	local hold = GameInfo.StealHoldSeconds
+	local event = EventService and EventService.GetActiveNightEvent()
+	if event and event.StealHoldMult then
+		hold *= event.StealHoldMult
+	end
 	for _, plot in plots:GetChildren() do
-		local eggs = plot:FindFirstChild("Eggs")
-		if eggs then
-			for _, egg in eggs:GetChildren() do
-				local prompt = egg:FindFirstChild("StealPrompt")
+		local lockdown = PlotService.IsLockdown(plot)
+		local owner = PlotService.GetOwner(plot)
+		local lockBonus = 0
+		if owner then
+			local profile = profileOf(owner)
+			local lvl = profile and profile.Upgrades and profile.Upgrades.WoodenLock or 0
+			lockBonus = lvl * 0.8
+		end
+		local folder = plot:FindFirstChild("Eggs")
+		if folder then
+			for _, egg in folder:GetChildren() do
+				local body = egg:IsA("Model") and (egg.PrimaryPart or egg:FindFirstChild("EggBody"))
+				local prompt = body and body:FindFirstChild("StealPrompt")
 				if prompt and prompt:IsA("ProximityPrompt") then
-					prompt.Enabled = isNight
+					prompt.HoldDuration = hold + lockBonus
+					prompt.Enabled = isNight and not lockdown
 				end
 			end
 		end
 	end
+end
+
+function EggService.CreateEggOnPlot(
+	plot: Folder,
+	rarityId: string,
+	mutationId: string,
+	value: number?,
+	slotIndex: number?,
+	eggId: string?
+): Model?
+	local folder = plot:FindFirstChild("Eggs")
+	if not folder then
+		return nil
+	end
+	local owner = PlotService.GetOwner(plot)
+	local maxSlots = if owner then PlotService.GetMaxSlots(owner) else GameInfo.MaxEggsPerPlot
+	if #folder:GetChildren() >= maxSlots then
+		return nil
+	end
+	local slot = slotIndex or nextFreeSlot(folder, maxSlots)
+	if not slot then
+		return nil
+	end
+
+	local mutation = Mutations.Get(mutationId)
+	local rarity = GameInfo.GetRarity(rarityId)
+	local startValue = value or math.floor(rarity.BaseValue * mutation.Multiplier)
+	local model = EggModelFactory.Create(rarityId, mutationId, startValue)
+	model:SetAttribute("SlotIndex", slot)
+	model:SetAttribute("EggId", eggId or HttpService:GenerateGUID(false))
+	local slots = eggSlotsCFrames(plot, maxSlots)
+	local cf = slots[slot] or slots[1]
+	EggModelFactory.CreatePedestal(folder, cf * CFrame.new(0, -1.1, 0))
+	model:PivotTo(cf)
+	model.Parent = folder
+	attachStealPrompt(model)
+	return model
+end
+
+function EggService.RestoreFromProfile(player: Player)
+	local profile = profileOf(player)
+	local plot = PlotService.GetPlot(player)
+	if not profile or not plot then
+		return
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	if folder then
+		folder:ClearAllChildren()
+	end
+	for _, eggData in profile.Eggs or {} do
+		if typeof(eggData) == "table" and eggData.rarity then
+			EggService.CreateEggOnPlot(
+				plot,
+				eggData.rarity,
+				eggData.mutation or "Normal",
+				eggData.value,
+				eggData.slot,
+				eggData.id
+			)
+		end
+	end
+	PlayerService.SyncLeaderstats(player)
+	EggService.SyncStealPrompts()
 end
 
 function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
@@ -202,30 +232,71 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 		return false, "Claim a nest first"
 	end
 
-	local folder = plot:FindFirstChild("Eggs")
-	if folder and #folder:GetChildren() >= GameInfo.MaxEggsPerPlot then
-		return false, "Nest is full (max " .. GameInfo.MaxEggsPerPlot .. ")"
+	-- Distance check vs shop pad
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local shop = world and world:FindFirstChild("ShopPad", true)
+	if hrp and shop and shop:IsA("BasePart") then
+		if (hrp.Position - shop.Position).Magnitude > GameInfo.ShopPadMaxDistance then
+			return false, "Go to the Egg Shop to buy"
+		end
 	end
 
-	local cash = getCash(player)
-	if cash.Value < rarity.Price then
+	local folder = plot:FindFirstChild("Eggs")
+	local maxSlots = PlotService.GetMaxSlots(player)
+	if folder and #folder:GetChildren() >= maxSlots then
+		return false, "Nest is full"
+	end
+
+	if not PlayerService.SpendCash(player, rarity.Price) then
 		return false, "Need $" .. rarity.Price
 	end
 
-	cash.Value -= rarity.Price
-	local egg = createEggModel(plot, rarity.Id)
+	local luck = 0
+	local event = EventService and EventService.GetActiveNightEvent()
+	if CycleService.IsNight() and event and event.MutationLuck then
+		luck = event.MutationLuck
+	end
+	local mutationId = Mutations.Roll(nil, luck)
+	local mutation = Mutations.Get(mutationId)
+	local value = math.floor(rarity.BaseValue * mutation.Multiplier)
+
+	local egg = EggService.CreateEggOnPlot(plot, rarity.Id, mutationId, value)
 	if not egg then
-		cash.Value += rarity.Price
+		PlayerService.AddCash(player, rarity.Price)
 		return false, "Could not place egg"
 	end
 
-	recountEggs(player)
+	if mutationId == "Golden" then
+		PlayerService.BumpStat(player, "GoldenMutation", 1)
+	end
+
+	syncProfileEggs(player)
 	EggService.SyncStealPrompts()
-	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id })
-	return true, "Hatched " .. rarity.DisplayName .. "!"
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "bought", rarity = rarity.Id, mutation = mutationId })
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = "Got " .. (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName .. "!",
+	})
+	return true, "Purchased!"
+end
+
+function EggService.NearSellPad(player: Player): boolean
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local sell = world and world:FindFirstChild("SellPad", true)
+	if not (hrp and sell and sell:IsA("BasePart")) then
+		return false
+	end
+	return (hrp.Position - sell.Position).Magnitude <= GameInfo.SellPadMaxDistance
 end
 
 function EggService.SellEggs(player: Player): (boolean, string?, number?)
+	if not EggService.NearSellPad(player) then
+		return false, "Go to the green SELL pad", 0
+	end
 	local plot = PlotService.GetPlot(player)
 	if not plot then
 		return false, "No nest", 0
@@ -236,54 +307,62 @@ function EggService.SellEggs(player: Player): (boolean, string?, number?)
 	end
 
 	local total = 0
+	local event = EventService and EventService.GetActiveNightEvent()
+	local mult = 1
+	if CycleService.IsNight() and event and event.EggValueMult then
+		mult = event.EggValueMult
+	end
+	mult *= PlayerService.IncomeMultiplier(player)
+
 	for _, egg in folder:GetChildren() do
-		if egg:IsA("BasePart") then
-			total += (egg:GetAttribute("Value") :: number) or 0
+		if egg:IsA("Model") then
+			total += math.floor(((egg:GetAttribute("Value") :: number) or 0) * mult)
 		end
 	end
 	folder:ClearAllChildren()
-	getCash(player).Value += total
-	recountEggs(player)
+	PlayerService.AddCash(player, total)
+	PlayerService.BumpStat(player, "Sold", 1)
+	syncProfileEggs(player)
 	Remotes.Event("EggUpdate"):FireClient(player, { action = "sold", amount = total })
 	return true, "Sold eggs for $" .. total, total
 end
 
-function EggService.TakeEggFromPlot(egg: BasePart): (Folder?, string?, number?)
+function EggService.TakeEggModel(egg: Model): (Folder?, any?)
 	local folder = egg.Parent
-	if not folder or not folder:IsA("Folder") or folder.Name ~= "Eggs" then
+	if not folder or folder.Name ~= "Eggs" then
 		return nil
 	end
 	local plot = folder.Parent
 	if not plot or not plot:IsA("Folder") then
 		return nil
 	end
-	local rarityId = egg:GetAttribute("Rarity") or "Common"
-	local value = egg:GetAttribute("Value") or GameInfo.GetRarity(rarityId).BaseValue
+	local data = {
+		id = egg:GetAttribute("EggId"),
+		rarity = egg:GetAttribute("Rarity") or "Common",
+		mutation = egg:GetAttribute("Mutation") or "Normal",
+		value = egg:GetAttribute("Value") or 0,
+		slot = egg:GetAttribute("SlotIndex"),
+	}
 	egg:Destroy()
+	-- clean orphan pedestals near empty slots is optional; clear loose Pedestal parts with no egg above handled simply:
 	local owner = PlotService.GetOwner(plot)
 	if owner then
-		recountEggs(owner)
+		syncProfileEggs(owner)
 	end
-	return plot, rarityId, value
+	return plot, data
 end
 
-function EggService.PlaceEggOnPlot(plot: Folder, rarityId: string, value: number): BasePart?
-	local egg = createEggModel(plot, rarityId, value)
-	local owner = PlotService.GetOwner(plot)
-	if owner then
-		recountEggs(owner)
-	end
-	EggService.SyncStealPrompts()
-	return egg
-end
-
-function EggService.SetupPlayer(player: Player)
-	ensureLeaderstats(player)
+function EggService.PlaceEggData(plot: Folder, data: any): Model?
+	return EggService.CreateEggOnPlot(plot, data.rarity, data.mutation or "Normal", data.value, nil, data.id)
 end
 
 function EggService.Init(deps)
 	PlotService = deps.PlotService
 	CycleService = deps.CycleService
+	PlayerService = deps.PlayerService
+	DataService = deps.DataService
+	EventService = deps.EventService
+	HatchService = deps.HatchService
 
 	Remotes.Function("BuyEgg").OnServerInvoke = function(player, rarityId)
 		if typeof(rarityId) ~= "string" then
@@ -298,39 +377,88 @@ function EggService.Init(deps)
 		return { ok = ok, message = message, amount = amount }
 	end
 
-	-- Growth loop
+	-- Growth + passive income
 	task.spawn(function()
 		while true do
 			task.wait(GameInfo.EggGrowInterval)
+			local isDay = not CycleService.IsNight()
 			local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
-			if not world then
-				continue
-			end
-			local plots = world:FindFirstChild("Plots")
+			local plots = world and world:FindFirstChild("Plots")
 			if not plots then
 				continue
 			end
 			for _, plot in plots:GetChildren() do
 				local folder = plot:FindFirstChild("Eggs")
+				local owner = PlotService.GetOwner(plot)
 				if folder then
 					for _, egg in folder:GetChildren() do
-						if egg:IsA("BasePart") then
-							local grow = egg:GetAttribute("GrowPerSecond") or 1
-							local value = egg:GetAttribute("Value") or 0
-							egg:SetAttribute("Value", value + grow)
-							refreshEggBillboard(egg)
+						if egg:IsA("Model") then
+							if isDay or not GameInfo.GrowOnlyDuringDay then
+								local rarityId = egg:GetAttribute("Rarity") or "Common"
+								local mutationId = egg:GetAttribute("Mutation") or "Normal"
+								local mutation = Mutations.Get(mutationId)
+								local grow = (egg:GetAttribute("GrowPerSecond") or 0.3) * mutation.Multiplier
+								local value = egg:GetAttribute("Value") or 0
+								local cap = GameInfo.MaxEggValue(rarityId, mutation.Multiplier)
+								if value < cap then
+									egg:SetAttribute("Value", math.min(cap, value + grow))
+									EggModelFactory.RefreshBillboard(egg)
+								end
+							end
 						end
+					end
+					if owner and (tick() // GameInfo.PassiveIncomeInterval) then
+						-- passive handled below on interval
 					end
 				end
 			end
 		end
 	end)
 
-	-- Keep steal prompts in sync with phase
+	task.spawn(function()
+		while true do
+			task.wait(GameInfo.PassiveIncomeInterval)
+			for _, player in Players:GetPlayers() do
+				local plot = PlotService.GetPlot(player)
+				if not plot then
+					continue
+				end
+				local folder = plot:FindFirstChild("Eggs")
+				if not folder then
+					continue
+				end
+				local income = 0
+				local mult = PlayerService.IncomeMultiplier(player)
+				for _, egg in folder:GetChildren() do
+					if egg:IsA("Model") then
+						local mutation = Mutations.Get(egg:GetAttribute("Mutation") or "Normal")
+						income += (egg:GetAttribute("PassiveIncome") or 1) * mutation.Multiplier
+					end
+				end
+				-- creature income
+				local profile = profileOf(player)
+				if profile and profile.Creatures then
+					local Creatures = require(ReplicatedStorage.Shared.Creatures)
+					for creatureId, info in profile.Creatures do
+						local c = Creatures.Get(creatureId)
+						if c then
+							local m = Mutations.Get((info and info.mutation) or "Normal")
+							income += 2 * c.IncomeMult * m.Multiplier * ((info and info.count) or 1)
+						end
+					end
+				end
+				income = math.floor(income * mult)
+				if income > 0 then
+					PlayerService.AddCash(player, income)
+				end
+			end
+		end
+	end)
+
 	task.spawn(function()
 		local last = nil
 		while true do
-			task.wait(0.5)
+			task.wait(0.4)
 			local now = CycleService.GetPhase()
 			if now ~= last then
 				last = now
@@ -338,13 +466,6 @@ function EggService.Init(deps)
 			end
 		end
 	end)
-
-	Players.PlayerAdded:Connect(function(player)
-		EggService.SetupPlayer(player)
-	end)
-	for _, player in Players:GetPlayers() do
-		EggService.SetupPlayer(player)
-	end
 end
 
 return EggService

@@ -1,38 +1,34 @@
 # Eggs After Dark
 
-Neon heist collector for Roblox: **hatch rare eggs by day, steal and stash by night**.
+Neon underground egg-smuggling city for Roblox.
 
-## How to play
+**Day:** buy eggs, hatch creatures, upgrade your nest, sell at the market.  
+**Night:** steal, carry, stash — or get frying-panned.
 
-1. Claim a **nest** when you join (ring of plots around the plaza).
-2. **Day** — buy eggs from the HUD shop, watch them grow in value.
-3. **Sell** at the green market pad (or HUD **SELL ALL**).
-4. **Night** — hold **Steal** on someone else’s egg, run home, touch your nest marker to stash.
-5. Get **busted** if another player tags you while you’re carrying a stolen egg.
-
-Rarities: Common → Rare → Epic → Legendary → Mythic.
-
-## Connect Cursor to Roblox
-
-See **[CONNECT.md](./CONNECT.md)** for Rojo + Studio setup.
+## Play
 
 ```sh
 cd eggs-after-dark
-rokit trust rojo-rbx/rojo
 rokit install
 rojo serve
 ```
 
-Then open the Rojo plugin in Studio and **Connect**. Press Play.
+Studio → Rojo plugin → **Connect** → **Play**.
 
-## Project layout
+Or open `EggsAfterDark.rbxlx` in Studio and Play.
 
-```
-eggs-after-dark/
-  default.project.json
-  rokit.toml
-  src/
-    shared/    # GameInfo, Remotes
-    server/    # world, cycle, plots, eggs, steal, bust
-    client/    # HUD, shop, effects
-```
+Enable **Studio Access to API Services** if you want DataStores to save in Studio tests.
+
+## Systems
+
+| Area | Features |
+|------|----------|
+| World | Night Market plaza, shop, black market, museum, rebirth shrine, arena, 8 nests |
+| Eggs | Procedural models, mutations, growth caps, hatch reveals |
+| Creatures | 30+ collectibles + collection index |
+| Heists | Steal / beacon / deposit streaks / Frying Pan / lockdown / defenses |
+| Events | Blood Moon, Fog, Golden Egg, Egg Rain, and more |
+| Meta | XP, quests, daily streak, rebirth, achievements, leaderboards |
+| UI | Mobile bottom nav, toggle panels |
+
+See **PROJECT_STATUS.md** for implementation status and **CONNECT.md** for Rojo setup.

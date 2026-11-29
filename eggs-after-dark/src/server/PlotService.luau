@@ -17,22 +17,19 @@ local function plotsFolder(): Folder?
 end
 
 local function updateNestLabel(plot: Folder, player: Player?)
-	local marker = plot:FindFirstChild("NestMarker")
-	if not marker then
+	local sign = plot:FindFirstChild("OwnerSign", true)
+	if not sign then
 		return
 	end
-	local bb = marker:FindFirstChild("Label")
-	if not bb then
-		return
-	end
-	local label = bb:FindFirstChildOfClass("TextLabel")
+	local bb = sign:FindFirstChild("Label")
+	local label = bb and bb:FindFirstChildOfClass("TextLabel")
 	if label then
 		if player then
 			label.Text = player.DisplayName .. "'s Nest"
-			label.TextColor3 = Color3.fromRGB(120, 255, 180)
+			label.TextColor3 = Color3.fromRGB(120, 255, 200)
 		else
-			label.Text = plot.Name
-			label.TextColor3 = Color3.fromRGB(255, 200, 160)
+			label.Text = "Empty Nest"
+			label.TextColor3 = Color3.fromRGB(200, 180, 255)
 		end
 	end
 end
@@ -52,16 +49,26 @@ function PlotService.GetOwner(plot: Folder): Player?
 	return nil
 end
 
+function PlotService.GetMaxSlots(player: Player): number
+	local GameInfo = require(ReplicatedStorage.Shared.GameInfo)
+	local PlayerService = require(script.Parent:FindFirstChild("PlayerService"))
+	local base = GameInfo.MaxEggsPerPlot
+	local profile = PlayerService.GetProfile(player)
+	if not profile then
+		return base
+	end
+	local cap = (profile.Upgrades and profile.Upgrades.Capacity) or 0
+	return base + cap
+end
+
 function PlotService.Assign(player: Player): Folder?
 	if playerToPlot[player] then
 		return playerToPlot[player]
 	end
-
 	local plots = plotsFolder()
 	if not plots then
 		return nil
 	end
-
 	for _, plot in plots:GetChildren() do
 		if plot:IsA("Folder") then
 			local ownerValue = plot:FindFirstChild("Owner")
@@ -69,9 +76,10 @@ function PlotService.Assign(player: Player): Folder?
 				ownerValue.Value = player
 				playerToPlot[player] = plot
 				updateNestLabel(plot, player)
+				plot:SetAttribute("LockdownUntil", 0)
 
 				local spawn = plot:FindFirstChild("PlotSpawn")
-				if spawn and spawn:IsA("SpawnLocation") and player.Character then
+				if spawn and spawn:IsA("BasePart") and player.Character then
 					local hrp = player.Character:FindFirstChild("HumanoidRootPart")
 					if hrp and hrp:IsA("BasePart") then
 						hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
@@ -87,7 +95,6 @@ function PlotService.Assign(player: Player): Folder?
 			end
 		end
 	end
-
 	Remotes.Event("Notify"):FireClient(player, {
 		kind = "error",
 		text = "No free nests — server is full!",
@@ -95,23 +102,35 @@ function PlotService.Assign(player: Player): Folder?
 	return nil
 end
 
+-- Despawn world eggs only; NEVER wipe saved profile eggs.
 function PlotService.Release(player: Player)
 	local plot = playerToPlot[player]
 	if not plot then
 		return
 	end
-
 	local eggs = plot:FindFirstChild("Eggs")
 	if eggs then
 		eggs:ClearAllChildren()
 	end
-
+	local creatures = plot:FindFirstChild("Creatures")
+	if creatures then
+		creatures:ClearAllChildren()
+	end
 	local ownerValue = plot:FindFirstChild("Owner")
 	if ownerValue and ownerValue:IsA("ObjectValue") then
 		ownerValue.Value = nil
 	end
 	updateNestLabel(plot, nil)
+	plot:SetAttribute("LockdownUntil", 0)
 	playerToPlot[player] = nil
+end
+
+function PlotService.IsLockdown(plot: Folder): boolean
+	local untilTime = plot:GetAttribute("LockdownUntil")
+	if typeof(untilTime) ~= "number" then
+		return false
+	end
+	return workspace:GetServerTimeNow() < untilTime
 end
 
 function PlotService.Init()

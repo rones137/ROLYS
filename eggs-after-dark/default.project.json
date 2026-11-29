@@ -53,14 +53,16 @@
     "Lighting": {
       "$properties": {
         "Ambient": [
-          0,
-          0,
-          0
+          0.08,
+          0.08,
+          0.12
         ],
-        "Brightness": 2,
+        "Brightness": 2.2,
         "GlobalShadows": true,
         "Outlines": false,
-        "Technology": "Voxel"
+        "Technology": "Future",
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.5
       }
     },
     "SoundService": {

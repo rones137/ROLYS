@@ -4,33 +4,92 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 
+local DataService = require(script:WaitForChild("DataService"))
+local PlayerService = require(script:WaitForChild("PlayerService"))
 local WorldBuilder = require(script:WaitForChild("WorldBuilder"))
 local CycleService = require(script:WaitForChild("CycleService"))
 local PlotService = require(script:WaitForChild("PlotService"))
 local EggService = require(script:WaitForChild("EggService"))
+local HatchService = require(script:WaitForChild("HatchService"))
 local StealService = require(script:WaitForChild("StealService"))
-local CombatLight = require(script:WaitForChild("CombatLight"))
+local CombatService = require(script:WaitForChild("CombatService"))
+local SecurityService = require(script:WaitForChild("SecurityService"))
+local EventService = require(script:WaitForChild("EventService"))
+local QuestService = require(script:WaitForChild("QuestService"))
+local CollectionService = require(script:WaitForChild("CollectionService"))
+local RebirthService = require(script:WaitForChild("RebirthService"))
+local LeaderboardService = require(script:WaitForChild("LeaderboardService"))
+local TutorialService = require(script:WaitForChild("TutorialService"))
 
 Remotes.Ensure()
+DataService.Init()
+PlayerService.Init({ DataService = DataService })
+
 WorldBuilder.Build()
 PlotService.Init()
 CycleService.Start(WorldBuilder)
 
+SecurityService.Init({
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	DataService = DataService,
+})
+
+EventService.Init({
+	CycleService = CycleService,
+	WorldBuilder = WorldBuilder,
+	PlayerService = PlayerService,
+})
+
+CollectionService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
+})
+
 EggService.Init({
 	PlotService = PlotService,
 	CycleService = CycleService,
+	PlayerService = PlayerService,
+	DataService = DataService,
+	EventService = EventService,
+	HatchService = HatchService,
+})
+
+HatchService.Init({
+	EggService = EggService,
+	PlotService = PlotService,
+	PlayerService = PlayerService,
+	DataService = DataService,
+	CollectionService = CollectionService,
 })
 
 StealService.Init({
 	PlotService = PlotService,
 	EggService = EggService,
 	CycleService = CycleService,
+	PlayerService = PlayerService,
+	EventService = EventService,
+	SecurityService = SecurityService,
 })
 
-CombatLight.Init({
+CombatService.Init({ StealService = StealService })
+
+QuestService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
+})
+
+RebirthService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
+	EggService = EggService,
 	PlotService = PlotService,
-	StealService = StealService,
-	CycleService = CycleService,
+})
+
+LeaderboardService.Init({ PlayerService = PlayerService })
+TutorialService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
 })
 
 Remotes.Function("GetState").OnServerInvoke = function(player)
@@ -40,22 +99,39 @@ Remotes.Function("GetState").OnServerInvoke = function(player)
 		plot = plot and plot.Name or nil,
 		carrying = StealService.GetCarry(player) ~= nil,
 		version = GameInfo.Version,
+		profile = PlayerService.PublicProfile(player),
+		event = EventService.GetActiveNightEvent() and {
+			id = EventService.GetActiveNightEvent().Id,
+			name = EventService.GetActiveNightEvent().DisplayName,
+			description = EventService.GetActiveNightEvent().Description,
+		} or nil,
+		quests = QuestService.Public(player),
+		rebirth = RebirthService.Preview(player),
+		upgrades = GameInfo.DefenseUpgrades,
 	}
 end
 
 local function onPlayer(player: Player)
-	EggService.SetupPlayer(player)
+	PlayerService.Setup(player)
+	QuestService.Ensure(player)
+
 	task.defer(function()
-		PlotService.Assign(player)
+		local plot = PlotService.Assign(player)
+		if plot then
+			EggService.RestoreFromProfile(player)
+			SecurityService.RefreshNestVisuals(player)
+		end
 		Remotes.Event("CycleChanged"):FireClient(player, CycleService.GetSnapshot())
+		Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
+		TutorialService.Start(player)
 		Remotes.Event("Notify"):FireClient(player, {
 			kind = "info",
-			text = "Day = hatch & grow. Night = steal. Sell at the green pad.",
+			text = "Day = shop & hatch. Night = heists. Sell at the green pad.",
 		})
 	end)
 
 	player.CharacterAdded:Connect(function(character)
-		task.wait(0.3)
+		task.wait(0.35)
 		local plot = PlotService.GetPlot(player)
 		local spawn = plot and plot:FindFirstChild("PlotSpawn")
 		local hrp = character:FindFirstChild("HumanoidRootPart")
@@ -70,4 +146,32 @@ for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
 
-print(string.format("[%s] server online — v%s (neon heist)", GameInfo.Name, GameInfo.Version))
+Players.PlayerRemoving:Connect(function(player)
+	-- Persist eggs from world into profile before release
+	local plot = PlotService.GetPlot(player)
+	local profile = PlayerService.GetProfile(player)
+	if plot and profile then
+		local folder = plot:FindFirstChild("Eggs")
+		local list = {}
+		if folder then
+			for _, egg in folder:GetChildren() do
+				if egg:IsA("Model") then
+					table.insert(list, {
+						id = egg:GetAttribute("EggId"),
+						rarity = egg:GetAttribute("Rarity"),
+						mutation = egg:GetAttribute("Mutation"),
+						value = egg:GetAttribute("Value"),
+						slot = egg:GetAttribute("SlotIndex"),
+					})
+				end
+			end
+		end
+		profile.Eggs = list
+		DataService.MarkDirty(player)
+	end
+	LeaderboardService.UpdatePlayer(player)
+	DataService.Release(player)
+	PlotService.Release(player)
+end)
+
+print(string.format("[%s] server online — v%s (Night Market)", GameInfo.Name, GameInfo.Version))

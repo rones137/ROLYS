@@ -1,6 +1,3 @@
--- Remotes folder bootstrap.
--- Server calls Ensure() once; clients WaitForChild the same names.
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -12,12 +9,31 @@ local REMOTE_EVENTS = {
 	"EggUpdate",
 	"PlotAssigned",
 	"PhaseFlash",
+	"EventChanged",
+	"HatchFx",
+	"Announcement",
+	"ProfileSync",
+	"TutorialStep",
+	"CarryChanged",
+	"CombatFx",
+	"OpenPanel",
 }
 
 local REMOTE_FUNCTIONS = {
 	"BuyEgg",
 	"SellEggs",
+	"HatchEgg",
 	"GetState",
+	"BuyUpgrade",
+	"Lockdown",
+	"ClaimDaily",
+	"ClaimQuest",
+	"Rebirth",
+	"SetSetting",
+	"SkipTutorial",
+	"GetCollection",
+	"GetLeaderboards",
+	"UseFryingPan",
 }
 
 local Remotes = {}
@@ -27,20 +43,17 @@ local function getFolder(): Folder
 	if folder and folder:IsA("Folder") then
 		return folder
 	end
-
 	if RunService:IsServer() then
 		folder = Instance.new("Folder")
 		folder.Name = FOLDER_NAME
 		folder.Parent = ReplicatedStorage
 		return folder
 	end
-
 	return ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
 end
 
 function Remotes.Ensure()
 	local folder = getFolder()
-
 	if RunService:IsServer() then
 		for _, name in REMOTE_EVENTS do
 			if not folder:FindFirstChild(name) then
@@ -57,7 +70,6 @@ function Remotes.Ensure()
 			end
 		end
 	end
-
 	return folder
 end
 

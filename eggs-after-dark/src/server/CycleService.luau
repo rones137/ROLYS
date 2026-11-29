@@ -9,6 +9,8 @@ local phase = GameInfo.Phases.Day
 local phaseEndsAt = 0
 local running = false
 local WorldBuilder
+local warned = false
+local onPhaseCallbacks = {}
 
 function CycleService.GetPhase(): string
 	return phase
@@ -27,7 +29,12 @@ function CycleService.GetSnapshot()
 		phase = phase,
 		endsAt = phaseEndsAt,
 		serverTime = workspace:GetServerTimeNow(),
+		warning = warned,
 	}
+end
+
+function CycleService.OnPhaseChanged(fn)
+	table.insert(onPhaseCallbacks, fn)
 end
 
 local function broadcast()
@@ -38,10 +45,25 @@ end
 local function setPhase(nextPhase: string, duration: number)
 	phase = nextPhase
 	phaseEndsAt = workspace:GetServerTimeNow() + duration
+	warned = false
 	if WorldBuilder then
 		WorldBuilder.ApplyPhaseLighting(phase)
 	end
 	broadcast()
+	for _, fn in onPhaseCallbacks do
+		task.spawn(fn, phase)
+	end
+	if phase == GameInfo.Phases.Night then
+		Remotes.Event("Announcement"):FireAllClients({
+			kind = "phase",
+			text = "THE CITY IS OPEN. RUN.",
+		})
+	else
+		Remotes.Event("Announcement"):FireAllClients({
+			kind = "phase",
+			text = "THE SUN IS UP. THE MARKET IS SAFE.",
+		})
+	end
 	print(string.format("[%s] phase → %s (%ds)", GameInfo.Name, phase, duration))
 end
 
@@ -51,12 +73,23 @@ function CycleService.Start(worldBuilderModule)
 	end
 	running = true
 	WorldBuilder = worldBuilderModule
-
 	setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
 
 	task.spawn(function()
 		while running do
-			local remaining = phaseEndsAt - workspace:GetServerTimeNow()
+			local now = workspace:GetServerTimeNow()
+			local remaining = phaseEndsAt - now
+			if phase == GameInfo.Phases.Day and not warned and remaining <= GameInfo.NightWarningSeconds then
+				warned = true
+				Remotes.Event("Announcement"):FireAllClients({
+					kind = "warning",
+					text = "THE LIGHTS ARE FADING...",
+				})
+				Remotes.Event("Notify"):FireAllClients({
+					kind = "error",
+					text = string.format("%d SECONDS UNTIL NIGHT", math.max(1, math.floor(remaining))),
+				})
+			end
 			if remaining <= 0 then
 				if phase == GameInfo.Phases.Day then
 					setPhase(GameInfo.Phases.Night, GameInfo.NightLengthSeconds)
@@ -64,7 +97,7 @@ function CycleService.Start(worldBuilderModule)
 					setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
 				end
 			else
-				task.wait(math.min(0.5, remaining))
+				task.wait(math.min(0.35, remaining))
 			end
 		end
 	end)
