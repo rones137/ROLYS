@@ -12,7 +12,7 @@
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
-local RICH_VERSION = 15
+local RICH_VERSION = 16
 
 local function part(props)
 	local p = Instance.new("Part")

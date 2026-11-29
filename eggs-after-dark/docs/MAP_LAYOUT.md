@@ -1,4 +1,4 @@
-# Egg City — Master Layout (v14 / game v3.1.3)
+# Egg City — Master Layout (v16 / game v3.3.0)
 
 Official coordinates from the concept map. Source of truth: `src/shared/MasterLayout.luau`.
 
@@ -93,7 +93,9 @@ Readable cozy night (`ClockTime≈20.0`, Brightness 2.35, elevated Ambient/Outdo
 - Buildings: `MapBuildings.luau` + `Architect.luau`
 - Concept polish: `ConceptPolish.luau`
 - Hero landmarks: `HeroLandmarks.luau`
+- Visual quality: `VisualQuality.luau` (dense lamps, pines, plaza egg, night grade)
 - World eggs: `WorldEggService.luau`
+- Admin: Studio Play → top-left **ADMIN** button
 - Map UI / teleport: `MapUI.luau` + `TeleportTo` remote
 
 ## Visual target

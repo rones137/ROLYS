@@ -123,26 +123,31 @@ function MapUtil.EggShape(parent: Instance, cf: CFrame, scale: number, color: Co
 end
 
 function MapUtil.Tree(parent: Instance, cf: CFrame, height: number?)
-	local h = height or 10
+	-- Evergreen pine silhouette (matches concept boards better than a ball canopy)
+	local h = height or 12
+	local s = h / 12
 	local trunk = MapUtil.Part({
 		Name = "Trunk",
 		Parent = parent,
-		Size = Vector3.new(1.2, h * 0.55, 1.2),
-		CFrame = cf * CFrame.new(0, h * 0.28, 0),
-		Color = Color3.fromRGB(90, 60, 35),
+		Size = Vector3.new(1.3 * s, 7 * s, 1.3 * s),
+		CFrame = cf * CFrame.new(0, 3.5 * s, 0),
+		Color = Color3.fromRGB(80, 55, 32),
 		Material = Enum.Material.Wood,
 		CanCollide = true,
 	})
-	MapUtil.Part({
-		Name = "Canopy",
-		Parent = parent,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(h * 0.7, h * 0.7, h * 0.7),
-		CFrame = cf * CFrame.new(0, h * 0.75, 0),
-		Color = Color3.fromRGB(50, 150, 80),
-		Material = Enum.Material.Grass,
-		CanCollide = false,
-	})
+	for i = 1, 4 do
+		local y = (2.5 + i * 2.6) * s
+		local w = (11 - i * 2) * s
+		MapUtil.Part({
+			Name = "PineLayer",
+			Parent = parent,
+			Size = Vector3.new(w, 3 * s, w),
+			CFrame = cf * CFrame.new(0, y, 0),
+			Color = Color3.fromRGB(35, 105 + i * 10, 50),
+			Material = Enum.Material.Grass,
+			CanCollide = false,
+		})
+	end
 	return trunk
 end
 

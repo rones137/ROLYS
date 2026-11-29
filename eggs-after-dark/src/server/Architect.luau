@@ -170,34 +170,38 @@ function Architect.Building(props: {
 		})
 	end
 
-	-- Windows
+	-- Warm glowing windows (readable night interiors)
+	local warmWin = Color3.fromRGB(255, 190, 120)
 	for i = -2, 2 do
 		if math.abs(i) >= 1 then
-			part({
+			local win = part({
 				Name = "WindowBack",
 				Parent = model,
 				Size = Vector3.new(4, 4, 0.4),
 				CFrame = mid * CFrame.new(i * 8, 1, -size.Z / 2 + 0.3),
-				Color = Color3.fromRGB(180, 230, 255),
-				Material = Enum.Material.Glass,
+				Color = warmWin,
+				Material = Enum.Material.Neon,
 				Transparency = 0.35,
 				CanCollide = false,
 			})
-			MapUtil.Light(model:FindFirstChild("WindowBack") or mid, accent, 0.6, 16)
+			MapUtil.Light(win, warmWin, 1.4, 18)
+			win:SetAttribute("NightLight", true)
 		end
 	end
 	for _, side in { -1, 1 } do
 		for i = -1, 1 do
-			part({
+			local win = part({
 				Name = "WindowSide",
 				Parent = model,
 				Size = Vector3.new(0.4, 4, 4),
 				CFrame = mid * CFrame.new(side * (size.X / 2 - 0.3), 1, i * 10),
-				Color = Color3.fromRGB(180, 230, 255),
-				Material = Enum.Material.Glass,
+				Color = warmWin,
+				Material = Enum.Material.Neon,
 				Transparency = 0.4,
 				CanCollide = false,
 			})
+			MapUtil.Light(win, warmWin, 1.2, 16)
+			win:SetAttribute("NightLight", true)
 		end
 	end
 
@@ -359,26 +363,35 @@ function Architect.RingRoad(parent: Instance, radius: number, width: number, seg
 end
 
 function Architect.Lantern(parent: Instance, cf: CFrame, color: Color3?)
-	local c = color or Color3.fromRGB(255, 230, 150)
+	-- Warm path lights (research: rgb ~255,190,120 keeps night readable)
+	local c = color or Color3.fromRGB(255, 190, 120)
 	local pole = part({
 		Name = "LanternPole",
 		Parent = parent,
-		Size = Vector3.new(1.2, 12, 1.2),
-		CFrame = cf * CFrame.new(0, 6, 0),
-		Color = Color3.fromRGB(45, 48, 62),
+		Size = Vector3.new(1.1, 11, 1.1),
+		CFrame = cf * CFrame.new(0, 5.5, 0),
+		Color = Color3.fromRGB(35, 38, 52),
 		CanCollide = true,
+	})
+	part({
+		Name = "LanternArm",
+		Parent = parent,
+		Size = Vector3.new(3.5, 0.45, 0.45),
+		CFrame = cf * CFrame.new(1.4, 11.2, 0),
+		Color = Color3.fromRGB(45, 48, 60),
+		CanCollide = false,
 	})
 	local bulb = part({
 		Name = "LanternBulb",
 		Parent = parent,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(2.6, 2.6, 2.6),
-		CFrame = cf * CFrame.new(0, 13, 0),
+		Size = Vector3.new(2.4, 2.4, 2.4),
+		CFrame = cf * CFrame.new(2.8, 10.8, 0),
 		Color = c,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
-	MapUtil.Light(bulb, c, 2.4, 42)
+	MapUtil.Light(bulb, c, 2.6, 36)
 	bulb:SetAttribute("NightLight", true)
 	return pole
 end
