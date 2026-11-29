@@ -5660,29 +5660,48 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 
 	local cx, cz = 270, -250
 
-	-- Entrance
+	-- Entrance pavilion (hollow — players walk through glow into caves)
 	MapUtil.Part({
-		Name = "CaveEntrance",
+		Name = "CaveEntranceArch",
 		Parent = folder,
-		Size = Vector3.new(20, 14, 16),
-		CFrame = CFrame.new(cx, 7, cz),
+		Size = Vector3.new(22, 2, 4),
+		CFrame = CFrame.new(cx, 14, cz + 6),
 		Color = ROCK,
 		Material = Enum.Material.Rock,
 		CanCollide = true,
 	})
-	MapUtil.Part({
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "EntrancePillar",
+			Parent = folder,
+			Size = Vector3.new(4, 14, 4),
+			CFrame = CFrame.new(cx + side * 10, 7, cz + 6),
+			Color = ROCK,
+			Material = Enum.Material.Rock,
+			CanCollide = true,
+		})
+	end
+	local entranceGlow = MapUtil.Part({
 		Name = "EntranceGlow",
 		Parent = folder,
-		Size = Vector3.new(12, 10, 2),
-		CFrame = CFrame.new(cx, 6, cz + 8),
+		Size = Vector3.new(14, 12, 2),
+		CFrame = CFrame.new(cx, 7, cz + 6),
 		Color = PURPLE,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
-		Transparency = 0.4,
+		Transparency = 0.45,
 	})
-	MapUtil.Label(folder:FindFirstChild("EntranceGlow") :: BasePart, "CRYSTAL CAVERNS", PURPLE, 8, 40)
+	MapUtil.Label(entranceGlow, "CRYSTAL CAVERNS", PURPLE, 8, 40)
+	MapUtil.Part({
+		Name = "EntranceFloor",
+		Parent = folder,
+		Size = Vector3.new(20, 1, 18),
+		CFrame = CFrame.new(cx, 0.5, cz),
+		Color = Color3.fromRGB(55, 50, 70),
+		CanCollide = true,
+	})
 
-	-- Chambers connected linearly (not a confusing maze)
+	-- Hollow chambers (shell visual only — floors/walls collide)
 	local chambers = {
 		{ 0, -20 },
 		{ 15, -45 },
@@ -5691,15 +5710,15 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 	}
 	for i, ch in chambers do
 		MapUtil.Part({
-			Name = "Chamber" .. i,
+			Name = "ChamberShell" .. i,
 			Parent = folder,
 			Size = Vector3.new(28, 12, 24),
 			CFrame = CFrame.new(cx + ch[1], 0, cz + ch[2]),
 			Color = Color3.fromRGB(45, 40, 70),
 			Material = Enum.Material.Slate,
-			CanCollide = true,
+			CanCollide = false,
+			Transparency = 0.25,
 		})
-		-- Floor walkable
 		MapUtil.Part({
 			Name = "ChamberFloor" .. i,
 			Parent = folder,
@@ -5708,7 +5727,31 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 			Color = Color3.fromRGB(60, 55, 80),
 			CanCollide = true,
 		})
-		-- Crystals
+		MapUtil.Part({
+			Name = "ChamberCeiling" .. i,
+			Parent = folder,
+			Size = Vector3.new(24, 1, 20),
+			CFrame = CFrame.new(cx + ch[1], 5.5, cz + ch[2]),
+			Color = Color3.fromRGB(40, 35, 60),
+			CanCollide = true,
+		})
+		-- Side walls with passage gaps toward next chamber
+		MapUtil.Part({
+			Name = "ChamberWallL" .. i,
+			Parent = folder,
+			Size = Vector3.new(1, 10, 20),
+			CFrame = CFrame.new(cx + ch[1] - 12, 0, cz + ch[2]),
+			Color = Color3.fromRGB(50, 45, 75),
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "ChamberWallR" .. i,
+			Parent = folder,
+			Size = Vector3.new(1, 10, 20),
+			CFrame = CFrame.new(cx + ch[1] + 12, 0, cz + ch[2]),
+			Color = Color3.fromRGB(50, 45, 75),
+			CanCollide = true,
+		})
 		for c = 1, 4 do
 			local crystal = MapUtil.Part({
 				Name = "Crystal",
@@ -5721,6 +5764,17 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 				CanCollide = false,
 			})
 			MapUtil.Light(crystal, crystal.Color, 1.2, 14)
+		end
+		-- Connecting ramp to next chamber
+		if i < #chambers then
+			local nxt = chambers[i + 1]
+			MapUtil.SpurRoad(
+				folder,
+				Vector3.new(cx + ch[1], -4.5, cz + ch[2] - 8),
+				Vector3.new(cx + nxt[1], -4.5, cz + nxt[2] + 8),
+				8,
+				Color3.fromRGB(55, 50, 75)
+			)
 		end
 	end
 
