@@ -20,6 +20,7 @@ local MapDistricts = require(script.Parent.MapDistricts)
 local MapExtras = require(script.Parent.MapExtras)
 local MapLife = require(script.Parent.MapLife)
 local MapBlackMarket = require(script.Parent.MapBlackMarket)
+local ConceptPolish = require(script.Parent.ConceptPolish)
 
 local WorldBuilder = {}
 
@@ -279,9 +280,14 @@ function WorldBuilder.Build()
 		setupLighting()
 	end)
 
-	phase("Phase 6b: Daily golden egg pad (near shop, not plaza center)", function()
+	phase("Phase 6b: Daily rewards + golden pad", function()
 		local interactive = staging:FindFirstChild("InteractiveObjects")
-		if interactive and not interactive:FindFirstChild("GoldenEggSpot") then
+		if not interactive then
+			interactive = Instance.new("Folder")
+			interactive.Name = "InteractiveObjects"
+			interactive.Parent = staging
+		end
+		if not interactive:FindFirstChild("GoldenEggSpot") then
 			local goldenSpot = Instance.new("Part")
 			goldenSpot.Name = "GoldenEggSpot"
 			goldenSpot.Anchored = true
@@ -294,6 +300,24 @@ function WorldBuilder.Build()
 			goldenSpot.Parent = interactive
 			goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 		end
+		if not interactive:FindFirstChild("DailyRewardPad") then
+			local daily = MapUtil.Part({
+				Name = "DailyRewardPad",
+				Parent = interactive,
+				Size = Vector3.new(14, 1.2, 12),
+				CFrame = MasterLayout.CF(MasterLayout.Attractions.DailyRewards, 1.8),
+				Color = GameInfo.Theme.Gold,
+				Material = Enum.Material.Neon,
+				CanCollide = true,
+			})
+			MapUtil.Label(daily, "DAILY REWARDS", GameInfo.Theme.Gold, 3, 34)
+			MapUtil.Prompt(daily, "ClaimDailyPrompt", "Claim Daily", "Rewards", 16)
+			MapUtil.Light(daily, GameInfo.Theme.Gold, 2, 26)
+		end
+	end)
+
+	phase("Phase 7: Concept-art polish (mushrooms, lighthouse, crystals…)", function()
+		ConceptPolish.Apply(staging)
 	end)
 
 	-- Atomic swap: only now remove the old world

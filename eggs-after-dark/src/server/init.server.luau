@@ -499,6 +499,14 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 				Remotes.Event("OpenPanel"):FireClient(player, "Shop")
 			end
 		end
+	elseif prompt.Name == "ClaimDailyPrompt" then
+		if RebirthService and RebirthService.ClaimDaily then
+			local ok, message = RebirthService.ClaimDaily(player)
+			Remotes.Event("Notify"):FireClient(player, {
+				kind = if ok then "success" else "error",
+				text = message or (ok and "Daily claimed!" or "Come back tomorrow"),
+			})
+		end
 	end
 end)
 

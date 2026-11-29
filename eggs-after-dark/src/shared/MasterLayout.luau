@@ -5,7 +5,7 @@
 ]]
 
 local MasterLayout = {
-	Version = 12,
+	Version = 13,
 	MapName = "EggCity_NeonNest_v12",
 
 	Plaza = {

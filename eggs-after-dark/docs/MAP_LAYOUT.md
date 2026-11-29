@@ -1,4 +1,4 @@
-# Egg City — Master Layout (v12 / game v3.1.0)
+# Egg City — Master Layout (v13 / game v3.1.1)
 
 Official coordinates from the concept map. Source of truth: `src/shared/MasterLayout.luau`.
 
@@ -75,5 +75,10 @@ Cozy readable night (`ClockTime≈20.2`, elevated Ambient/OutdoorAmbient). Never
 - Roads: `MapRoads.luau`
 - Plaza: `MapPlaza.luau`
 - Buildings: `MapBuildings.luau` + `Architect.luau`
+- Concept polish: `ConceptPolish.luau` (mushrooms, lighthouse stripes, crystals, arena neon, sky palace, nest pedestals)
 - World eggs: `WorldEggService.luau`
 - Map UI / teleport: `MapUI.luau` + `TeleportTo` remote
+
+## Visual target
+
+Official concept boards live in `docs/map-reference/`. Geometry is procedural Roblox parts aiming at that look — not pasted screenshots.
