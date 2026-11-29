@@ -321,13 +321,7 @@ function StealService.Init(deps)
 			if egg and egg:IsA("Model") then
 				trySteal(player, egg)
 			end
-		elseif prompt.Name == "SellPrompt" then
-			local ok, message = EggService.SellEggs(player)
-			Remotes.Event("Notify"):FireClient(player, {
-				kind = ok and "success" or "error",
-				text = message or "",
-			})
-		end
+		-- SellPrompt is handled in init.server (single path)
 	end)
 
 	task.spawn(function()

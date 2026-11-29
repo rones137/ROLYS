@@ -16,6 +16,7 @@ function ShopUI.Start(hud)
 	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.ZIndex = 60
+	panel.Active = true
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
 	local stroke = Instance.new("UIStroke")
@@ -82,6 +83,8 @@ function ShopUI.Start(hud)
 		btn.TextColor3 = color
 		btn.Text = title .. "\n" .. subtitle
 		btn.LayoutOrder = order
+		btn.Active = true
+		btn.AutoButtonColor = true
 		btn.Parent = list
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 		btn.MouseButton1Click:Connect(function()
@@ -91,7 +94,7 @@ function ShopUI.Start(hud)
 			if ok and typeof(result) == "table" then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
 			else
-				hud.Toast("Buy failed", "error")
+				hud.Toast("Buy failed — is the server running? Claim a nest first.", "error")
 			end
 		end)
 	end
@@ -136,6 +139,9 @@ function ShopUI.Start(hud)
 	sell.TextScaled = true
 	sell.TextColor3 = Color3.fromRGB(180, 255, 200)
 	sell.Text = "SELL ALL EGGS NOW"
+	sell.ZIndex = 61
+	sell.Active = true
+	sell.AutoButtonColor = true
 	sell.Parent = panel
 	Instance.new("UICorner", sell).CornerRadius = UDim.new(0, 8)
 	sell.MouseButton1Click:Connect(function()
@@ -144,6 +150,8 @@ function ShopUI.Start(hud)
 		end)
 		if ok and typeof(result) == "table" then
 			hud.Toast(result.message or "", result.ok and "success" or "error")
+		else
+			hud.Toast("Sell failed — claim a nest and own eggs first", "error")
 		end
 	end)
 

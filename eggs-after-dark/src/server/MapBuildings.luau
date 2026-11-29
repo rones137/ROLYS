@@ -684,11 +684,14 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 
-	-- All 15 rank displays on pedestals (2 rows)
-	local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	-- All 15 rank displays on pedestals (2 rows) — never fail the whole building pass
 	local displayFolder = Instance.new("Folder")
 	displayFolder.Name = "RankDisplays"
 	displayFolder.Parent = museum
+	local EggModelFactory = nil
+	pcall(function()
+		EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	end)
 	for i, rarity in GameInfo.Rarities do
 		local col = ((i - 1) % 8)
 		local row = math.floor((i - 1) / 8)
@@ -704,13 +707,15 @@ function MapBuildings.Build(world: Folder)
 			CanCollide = true,
 		})
 		MapUtil.Label(ped, rarity.Id, rarity.Color, 3.2, 24)
-		local ok, _ = pcall(function()
-			EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
-		end)
-		if not ok then
+		local placed = false
+		if EggModelFactory then
+			placed = pcall(function()
+				EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
+			end)
+		end
+		if not placed then
 			MapUtil.EggShape(museum, musCF * CFrame.new(x, 3.8, z), 1.1, rarity.Color)
 		end
-		-- Look plaque
 		local plaque = MapUtil.Part({
 			Name = rarity.Id .. "Look",
 			Parent = museum,
@@ -721,7 +726,7 @@ function MapBuildings.Build(world: Folder)
 		})
 		MapUtil.Label(
 			plaque,
-			(rarity.Look or rarity.DisplayName) .. " · " .. (rarity.Source or ""),
+			(rarity.Look or rarity.DisplayName) .. " | " .. (rarity.Source or ""),
 			Color3.fromRGB(220, 210, 190),
 			2.5,
 			18

@@ -827,7 +827,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.0.1",
+	Version = "3.0.2",
 	SchemaVersion = 2,
 
 	-- Cycle (seconds)
@@ -1101,7 +1101,7 @@ local GameInfo = {
 			BaseValue = 280000,
 			GrowPerSecond = 420,
 			PassiveIncome = 700,
-			ValueCap = 1_300_000,
+			ValueCap = 1300000,
 			Color = Color3.fromRGB(60, 220, 200),
 			Accent = Color3.fromRGB(220, 60, 200),
 			Material = "ForceField",
@@ -1119,7 +1119,7 @@ local GameInfo = {
 			BaseValue = 520000,
 			GrowPerSecond = 700,
 			PassiveIncome = 1100,
-			ValueCap = 2_400_000,
+			ValueCap = 2400000,
 			Color = Color3.fromRGB(190, 195, 205),
 			Accent = Color3.fromRGB(120, 130, 150),
 			Material = "Metal",
@@ -1136,7 +1136,7 @@ local GameInfo = {
 			BaseValue = 950000,
 			GrowPerSecond = 1100,
 			PassiveIncome = 1800,
-			ValueCap = 4_500_000,
+			ValueCap = 4500000,
 			Color = Color3.fromRGB(12, 12, 16),
 			Accent = Color3.fromRGB(230, 230, 240),
 			Material = "SmoothPlastic",
@@ -1150,10 +1150,10 @@ local GameInfo = {
 			DisplayName = "Secret Egg",
 			Look = "Cycles through every rainbow color, prismatic sparkles",
 			Price = 0,
-			BaseValue = 1_800_000,
+			BaseValue = 1800000,
 			GrowPerSecond = 2000,
 			PassiveIncome = 3200,
-			ValueCap = 9_000_000,
+			ValueCap = 9000000,
 			Color = Color3.fromRGB(255, 140, 180),
 			Accent = Color3.fromRGB(140, 220, 255),
 			Material = "Glass",
@@ -1706,9 +1706,52 @@ local TutorialService = require(script:WaitForChild("TutorialService"))
 Remotes.Ensure()
 DataService.Init()
 PlayerService.Init({ DataService = DataService })
-
-WorldBuilder.Build()
 PlotService.Init()
+
+-- Build world AFTER remotes exist; never let a map error kill buy/sell handlers
+local buildOk, buildErr = pcall(function()
+	WorldBuilder.Build()
+end)
+if not buildOk then
+	warn("[EggsAfterDark] WorldBuilder.Build FAILED:", buildErr)
+	-- Minimal fallback so nests/shop pads still exist
+	local world = workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		world = Instance.new("Folder")
+		world.Name = "EggsAfterDarkWorld"
+		world.Parent = workspace
+	end
+	if not world:FindFirstChild("Plots") then
+		local plots = Instance.new("Folder")
+		plots.Name = "Plots"
+		plots.Parent = world
+		for i = 1, 8 do
+			local plot = Instance.new("Folder")
+			plot.Name = "Plot" .. i
+			plot.Parent = plots
+			local owner = Instance.new("ObjectValue")
+			owner.Name = "Owner"
+			owner.Parent = plot
+			Instance.new("Folder", plot).Name = "Eggs"
+			local nest = Instance.new("Part")
+			nest.Name = "NestPad"
+			nest.Anchored = true
+			nest.Size = Vector3.new(22, 1, 22)
+			nest.Position = Vector3.new((i - 4.5) * 30, 1, 80)
+			nest.Color = Color3.fromRGB(60, 50, 40)
+			nest.Parent = plot
+			local spawn = Instance.new("SpawnLocation")
+			spawn.Name = "PlotSpawn"
+			spawn.Anchored = true
+			spawn.Size = Vector3.new(6, 1, 6)
+			spawn.Position = nest.Position + Vector3.new(0, 2, 10)
+			spawn.Duration = 0
+			spawn.Neutral = true
+			spawn.Parent = plot
+		end
+	end
+end
+
 CycleService.Start(WorldBuilder)
 
 SecurityService.Init({
@@ -1914,7 +1957,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PlotService.Release(player)
 end)
 
--- Building / pad prompts → open UI
+-- Building / pad prompts → open UI / sell
 local ProximityPromptService = game:GetService("ProximityPromptService")
 ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	if prompt.Name == "OpenShopPrompt" then
@@ -1929,7 +1972,17 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "Lab")
 	elseif prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
-	-- EnterBlackMarket is handled by MapBlackMarket (teleport underground at night)
+	elseif prompt.Name == "SellPrompt" then
+		-- Direct sell (also handled in StealService — double-fire is ok / same result)
+		local ok, message = EggService.SellEggs(player)
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = if ok then "success" else "error",
+			text = message or (ok and "Sold!" or "Nothing to sell"),
+		})
+		-- Also poke shop open so they see the Sell button next time
+		if not ok then
+			Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+		end
 	end
 end)
 
@@ -5914,11 +5967,14 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 
-	-- All 15 rank displays on pedestals (2 rows)
-	local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	-- All 15 rank displays on pedestals (2 rows) — never fail the whole building pass
 	local displayFolder = Instance.new("Folder")
 	displayFolder.Name = "RankDisplays"
 	displayFolder.Parent = museum
+	local EggModelFactory = nil
+	pcall(function()
+		EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+	end)
 	for i, rarity in GameInfo.Rarities do
 		local col = ((i - 1) % 8)
 		local row = math.floor((i - 1) / 8)
@@ -5934,13 +5990,15 @@ function MapBuildings.Build(world: Folder)
 			CanCollide = true,
 		})
 		MapUtil.Label(ped, rarity.Id, rarity.Color, 3.2, 24)
-		local ok, _ = pcall(function()
-			EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
-		end)
-		if not ok then
+		local placed = false
+		if EggModelFactory then
+			placed = pcall(function()
+				EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
+			end)
+		end
+		if not placed then
 			MapUtil.EggShape(museum, musCF * CFrame.new(x, 3.8, z), 1.1, rarity.Color)
 		end
-		-- Look plaque
 		local plaque = MapUtil.Part({
 			Name = rarity.Id .. "Look",
 			Parent = museum,
@@ -5951,7 +6009,7 @@ function MapBuildings.Build(world: Folder)
 		})
 		MapUtil.Label(
 			plaque,
-			(rarity.Look or rarity.DisplayName) .. " · " .. (rarity.Source or ""),
+			(rarity.Look or rarity.DisplayName) .. " | " .. (rarity.Source or ""),
 			Color3.fromRGB(220, 210, 190),
 			2.5,
 			18
@@ -11530,13 +11588,7 @@ function StealService.Init(deps)
 			if egg and egg:IsA("Model") then
 				trySteal(player, egg)
 			end
-		elseif prompt.Name == "SellPrompt" then
-			local ok, message = EggService.SellEggs(player)
-			Remotes.Event("Notify"):FireClient(player, {
-				kind = ok and "success" or "error",
-				text = message or "",
-			})
-		end
+		-- SellPrompt is handled in init.server (single path)
 	end)
 
 	task.spawn(function()
@@ -12866,26 +12918,87 @@ return WorldBuilder
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
-local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
-local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local function showBootError(msg: string)
+	warn("[EggsAfterDark] CLIENT ERROR:", msg)
+	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "EggsAfterDarkBootError"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 1000
+	gui.Parent = pg
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(0.9, 0, 0, 80)
+	label.Position = UDim2.new(0.05, 0, 0.4, 0)
+	label.BackgroundColor3 = Color3.fromRGB(80, 20, 30)
+	label.TextColor3 = Color3.fromRGB(255, 220, 220)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = "Eggs After Dark client error:\n" .. msg
+	label.Parent = gui
+	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 12)
+end
 
-local Hud = require(script:WaitForChild("Hud"))
-local ShopUI = require(script:WaitForChild("ShopUI"))
-local UIController = require(script:WaitForChild("UIController"))
-local Effects = require(script:WaitForChild("Effects"))
-local SoundController = require(script:WaitForChild("SoundController"))
-local CombatController = require(script:WaitForChild("CombatController"))
-local InteractController = require(script:WaitForChild("InteractController"))
+local okShared, GameInfo = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+end)
+if not okShared then
+	showBootError(tostring(GameInfo))
+	return
+end
 
-Remotes.Ensure()
-Hud.Start()
-ShopUI.Start(Hud)
-UIController.Start(Hud)
-Effects.Start()
-SoundController.Start()
-CombatController.Start(Hud)
-InteractController.Start(Hud)
+local okRemotes, Remotes = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+end)
+if not okRemotes then
+	showBootError(tostring(Remotes))
+	return
+end
+
+pcall(function()
+	Remotes.Ensure()
+end)
+
+local function safeStart(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		showBootError(name .. ": " .. tostring(err))
+		warn("[EggsAfterDark] failed", name, err)
+	end
+end
+
+local Hud
+safeStart("Hud", function()
+	Hud = require(script:WaitForChild("Hud"))
+	Hud.Start()
+end)
+if not Hud then
+	return
+end
+
+safeStart("ShopUI", function()
+	require(script:WaitForChild("ShopUI")).Start(Hud)
+end)
+safeStart("UIController", function()
+	require(script:WaitForChild("UIController")).Start(Hud)
+end)
+safeStart("Effects", function()
+	require(script:WaitForChild("Effects")).Start()
+end)
+safeStart("SoundController", function()
+	require(script:WaitForChild("SoundController")).Start()
+end)
+safeStart("CombatController", function()
+	require(script:WaitForChild("CombatController")).Start(Hud)
+end)
+safeStart("InteractController", function()
+	require(script:WaitForChild("InteractController")).Start(Hud)
+end)
+
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+end)
 
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
@@ -13191,15 +13304,30 @@ function Hud.CloseAllPanels()
 	menuOpen = false
 end
 
+function Hud.OpenPanel(name: string)
+	local frame = panels[name]
+	if not frame then
+		warn("[EggsAfterDark] Missing panel:", name)
+		Hud.Toast("Menu missing: " .. name, "error")
+		return
+	end
+	Hud.CloseAllPanels()
+	frame.Visible = true
+	menuOpen = true
+end
+
 function Hud.TogglePanel(name: string)
 	local frame = panels[name]
 	if not frame then
+		warn("[EggsAfterDark] Missing panel:", name)
+		Hud.Toast("Menu missing: " .. name .. " — rejoin?", "error")
 		return
 	end
-	local show = not frame.Visible
-	Hud.CloseAllPanels()
-	frame.Visible = show
-	menuOpen = show
+	if frame.Visible then
+		Hud.CloseAllPanels()
+		return
+	end
+	Hud.OpenPanel(name)
 end
 
 local function setPhaseVisual()
@@ -13261,6 +13389,7 @@ function Hud.Start()
 	gui.Name = "EggsAfterDarkHud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
@@ -13461,8 +13590,40 @@ function Hud.Start()
 			task.wait(0.7)
 		end
 	end)
+	shopBtn.Active = true
+	shopBtn.AutoButtonColor = true
 	shopBtn.MouseButton1Click:Connect(function()
-		Hud.TogglePanel("Shop")
+		Hud.OpenPanel("Shop")
+	end)
+
+	-- Giant SELL button under shop
+	local sellBtn = Instance.new("TextButton")
+	sellBtn.Name = "GiantSellButton"
+	sellBtn.AnchorPoint = Vector2.new(1, 0.5)
+	sellBtn.Position = UDim2.new(1, -16, 0.62, 0)
+	sellBtn.Size = UDim2.new(0, 140, 0, 70)
+	sellBtn.BackgroundColor3 = Color3.fromRGB(30, 120, 70)
+	sellBtn.Font = Enum.Font.GothamBlack
+	sellBtn.TextScaled = true
+	sellBtn.TextColor3 = Color3.fromRGB(200, 255, 210)
+	sellBtn.Text = "SELL\nALL EGGS"
+	sellBtn.ZIndex = 50
+	sellBtn.Active = true
+	sellBtn.Parent = gui
+	Instance.new("UICorner", sellBtn).CornerRadius = UDim.new(0, 16)
+	local sellStroke = Instance.new("UIStroke")
+	sellStroke.Color = Color3.fromRGB(120, 255, 160)
+	sellStroke.Thickness = 3
+	sellStroke.Parent = sellBtn
+	sellBtn.MouseButton1Click:Connect(function()
+		local ok, result = pcall(function()
+			return Remotes.Function("SellEggs"):InvokeServer()
+		end)
+		if ok and typeof(result) == "table" then
+			Hud.Toast(result.message or "", result.ok and "success" or "error")
+		else
+			Hud.Toast("Sell failed — buy eggs first / claim a nest", "error")
+		end
 	end)
 
 	-- Lockdown quick button
@@ -13475,6 +13636,7 @@ function Hud.Start()
 	lockBtn.TextScaled = true
 	lockBtn.TextColor3 = Color3.fromRGB(180, 240, 255)
 	lockBtn.Text = "LOCKDOWN"
+	lockBtn.Active = true
 	lockBtn.Parent = gui
 	Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 10)
 	lockBtn.MouseButton1Click:Connect(function()
@@ -13599,38 +13761,54 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 
 local InteractController = {}
 
+local function open(hud, panelName: string, toast: string?, kind: string?)
+	if hud.OpenPanel then
+		hud.OpenPanel(panelName)
+	else
+		hud.CloseAllPanels()
+		hud.TogglePanel(panelName)
+	end
+	if toast then
+		hud.Toast(toast, kind or "info")
+	end
+end
+
 function InteractController.Start(hud)
 	Remotes.Event("OpenPanel").OnClientEvent:Connect(function(panelName)
 		if typeof(panelName) ~= "string" then
 			return
 		end
-		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" or panelName == "Lab" or panelName == "Collection" then
-			hud.CloseAllPanels()
-			hud.TogglePanel(panelName)
-			if panelName == "Shop" then
-				hud.Toast("Tap an egg rarity to buy — starting cash is ready", "success")
-			elseif panelName == "Upgrades" then
-				hud.Toast("Upgrade your nest defenses & capacity", "info")
-			end
+		if panelName == "Shop" then
+			open(hud, "Shop", "Buy eggs or sell everything at the bottom", "success")
+		elseif panelName == "Bag" or panelName == "Collection" then
+			open(hud, "Bag", "Your collection", "info")
+		elseif panelName == "Upgrades" then
+			open(hud, "Upgrades", "Upgrade nest defenses & capacity", "info")
+		elseif panelName == "Quests" then
+			open(hud, "Quests")
+		elseif panelName == "More" or panelName == "Rebirth" then
+			open(hud, "More", if panelName == "Rebirth" then "MORE → Confirm Rebirth when ready" else nil, "info")
+		elseif panelName == "Lab" then
+			open(hud, "Lab", "Re-roll mutations — never worse, can fizzle", "info")
 		elseif panelName == "BlackMarket" then
-			hud.CloseAllPanels()
-			hud.TogglePanel("BlackMarket")
-			hud.Toast("Black Market — night only deals. Watch your back.", "info")
-		elseif panelName == "Collection" then
-			hud.CloseAllPanels()
-			hud.TogglePanel("Bag")
-		elseif panelName == "Rebirth" then
-			hud.CloseAllPanels()
-			hud.TogglePanel("More")
-			hud.Toast("MORE → Confirm Rebirth when ready", "info")
+			open(hud, "BlackMarket", "Night only deals. Watch your back.", "info")
+		elseif panelName == "Sell" then
+			-- Instant sell from pad
+			local ok, result = pcall(function()
+				return Remotes.Function("SellEggs"):InvokeServer()
+			end)
+			if ok and typeof(result) == "table" then
+				hud.Toast(result.message or "", result.ok and "success" or "error")
+			else
+				hud.Toast("Sell failed — claim a nest and buy eggs first", "error")
+			end
 		end
 	end)
 
 	Remotes.Event("GuidePulse").OnClientEvent:Connect(function()
-		hud.Toast("Tap the big SHOP button on the right → buy a Common Egg!", "success")
-		task.delay(0.35, function()
-			hud.CloseAllPanels()
-			hud.TogglePanel("Shop")
+		hud.Toast("Tap SHOP (right) → buy a Common Egg!", "success")
+		task.delay(0.2, function()
+			open(hud, "Shop")
 		end)
 	end)
 end
@@ -13660,6 +13838,7 @@ function ShopUI.Start(hud)
 	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.ZIndex = 60
+	panel.Active = true
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
 	local stroke = Instance.new("UIStroke")
@@ -13726,6 +13905,8 @@ function ShopUI.Start(hud)
 		btn.TextColor3 = color
 		btn.Text = title .. "\n" .. subtitle
 		btn.LayoutOrder = order
+		btn.Active = true
+		btn.AutoButtonColor = true
 		btn.Parent = list
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 		btn.MouseButton1Click:Connect(function()
@@ -13735,7 +13916,7 @@ function ShopUI.Start(hud)
 			if ok and typeof(result) == "table" then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
 			else
-				hud.Toast("Buy failed", "error")
+				hud.Toast("Buy failed — is the server running? Claim a nest first.", "error")
 			end
 		end)
 	end
@@ -13780,6 +13961,9 @@ function ShopUI.Start(hud)
 	sell.TextScaled = true
 	sell.TextColor3 = Color3.fromRGB(180, 255, 200)
 	sell.Text = "SELL ALL EGGS NOW"
+	sell.ZIndex = 61
+	sell.Active = true
+	sell.AutoButtonColor = true
 	sell.Parent = panel
 	Instance.new("UICorner", sell).CornerRadius = UDim.new(0, 8)
 	sell.MouseButton1Click:Connect(function()
@@ -13788,6 +13972,8 @@ function ShopUI.Start(hud)
 		end)
 		if ok and typeof(result) == "table" then
 			hud.Toast(result.message or "", result.ok and "success" or "error")
+		else
+			hud.Toast("Sell failed — claim a nest and own eggs first", "error")
 		end
 	end)
 

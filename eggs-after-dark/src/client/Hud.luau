@@ -64,15 +64,30 @@ function Hud.CloseAllPanels()
 	menuOpen = false
 end
 
+function Hud.OpenPanel(name: string)
+	local frame = panels[name]
+	if not frame then
+		warn("[EggsAfterDark] Missing panel:", name)
+		Hud.Toast("Menu missing: " .. name, "error")
+		return
+	end
+	Hud.CloseAllPanels()
+	frame.Visible = true
+	menuOpen = true
+end
+
 function Hud.TogglePanel(name: string)
 	local frame = panels[name]
 	if not frame then
+		warn("[EggsAfterDark] Missing panel:", name)
+		Hud.Toast("Menu missing: " .. name .. " — rejoin?", "error")
 		return
 	end
-	local show = not frame.Visible
-	Hud.CloseAllPanels()
-	frame.Visible = show
-	menuOpen = show
+	if frame.Visible then
+		Hud.CloseAllPanels()
+		return
+	end
+	Hud.OpenPanel(name)
 end
 
 local function setPhaseVisual()
@@ -134,6 +149,7 @@ function Hud.Start()
 	gui.Name = "EggsAfterDarkHud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 50
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
@@ -334,8 +350,40 @@ function Hud.Start()
 			task.wait(0.7)
 		end
 	end)
+	shopBtn.Active = true
+	shopBtn.AutoButtonColor = true
 	shopBtn.MouseButton1Click:Connect(function()
-		Hud.TogglePanel("Shop")
+		Hud.OpenPanel("Shop")
+	end)
+
+	-- Giant SELL button under shop
+	local sellBtn = Instance.new("TextButton")
+	sellBtn.Name = "GiantSellButton"
+	sellBtn.AnchorPoint = Vector2.new(1, 0.5)
+	sellBtn.Position = UDim2.new(1, -16, 0.62, 0)
+	sellBtn.Size = UDim2.new(0, 140, 0, 70)
+	sellBtn.BackgroundColor3 = Color3.fromRGB(30, 120, 70)
+	sellBtn.Font = Enum.Font.GothamBlack
+	sellBtn.TextScaled = true
+	sellBtn.TextColor3 = Color3.fromRGB(200, 255, 210)
+	sellBtn.Text = "SELL\nALL EGGS"
+	sellBtn.ZIndex = 50
+	sellBtn.Active = true
+	sellBtn.Parent = gui
+	Instance.new("UICorner", sellBtn).CornerRadius = UDim.new(0, 16)
+	local sellStroke = Instance.new("UIStroke")
+	sellStroke.Color = Color3.fromRGB(120, 255, 160)
+	sellStroke.Thickness = 3
+	sellStroke.Parent = sellBtn
+	sellBtn.MouseButton1Click:Connect(function()
+		local ok, result = pcall(function()
+			return Remotes.Function("SellEggs"):InvokeServer()
+		end)
+		if ok and typeof(result) == "table" then
+			Hud.Toast(result.message or "", result.ok and "success" or "error")
+		else
+			Hud.Toast("Sell failed — buy eggs first / claim a nest", "error")
+		end
 	end)
 
 	-- Lockdown quick button
@@ -348,6 +396,7 @@ function Hud.Start()
 	lockBtn.TextScaled = true
 	lockBtn.TextColor3 = Color3.fromRGB(180, 240, 255)
 	lockBtn.Text = "LOCKDOWN"
+	lockBtn.Active = true
 	lockBtn.Parent = gui
 	Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 10)
 	lockBtn.MouseButton1Click:Connect(function()
