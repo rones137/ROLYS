@@ -83,6 +83,18 @@ function HatchService.Hatch(player: Player, eggModel: Model): (boolean, string?)
 	local mutationId = eggModel:GetAttribute("Mutation") or "Normal"
 	local eggId = eggModel:GetAttribute("EggId")
 
+	-- Wish Fountain luck: small chance to upgrade a Normal mutation on hatch
+	local WorldAttractionsMod = script.Parent:FindFirstChild("WorldAttractions")
+	if WorldAttractionsMod then
+		local okAttr, WorldAttractions = pcall(require, WorldAttractionsMod)
+		if okAttr and WorldAttractions and WorldAttractions.GetLuckBonus then
+			local luck = WorldAttractions.GetLuckBonus(player)
+			if luck > 1 and mutationId == "Normal" and math.random() < 0.28 then
+				mutationId = Mutations.Roll(nil, luck)
+			end
+		end
+	end
+
 	local skip = false
 	local profile = PlayerService.GetProfile(player)
 	if profile and profile.Settings and profile.Settings.SkipHatchAnim then

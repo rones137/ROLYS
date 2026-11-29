@@ -118,6 +118,17 @@ CitySystems.Init({
 	LeaderboardService = LeaderboardService,
 })
 
+local WorldAttractions = require(script:WaitForChild("WorldAttractions"))
+WorldAttractions.Init({
+	CycleService = CycleService,
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	EggService = EggService,
+	QuestService = QuestService,
+	LeaderboardService = LeaderboardService,
+	DataService = DataService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {
