@@ -5,8 +5,8 @@
 ]]
 
 local MasterLayout = {
-	Version = 13,
-	MapName = "EggCity_NeonNest_v12",
+	Version = 14,
+	MapName = "EggCity_NeonNest_v14",
 
 	Plaza = {
 		Center = Vector3.new(0, 0, 0),
@@ -106,19 +106,19 @@ local MasterLayout = {
 	},
 
 	Lighting = {
-		ClockTime = 20.2,
-		Brightness = 2.1,
-		Ambient = Color3.fromRGB(70, 75, 110),
-		OutdoorAmbient = Color3.fromRGB(95, 100, 140),
-		FogColor = Color3.fromRGB(40, 45, 75),
-		AtmosphereDensity = 0.22,
-		AtmosphereColor = Color3.fromRGB(90, 100, 150),
-		BloomIntensity = 0.45,
-		BloomThreshold = 1.1,
-		BloomSize = 18,
-		Saturation = 0.08,
-		Contrast = 0.05,
-		Tint = Color3.fromRGB(235, 230, 255),
+		ClockTime = 20.0,
+		Brightness = 2.35,
+		Ambient = Color3.fromRGB(78, 82, 120),
+		OutdoorAmbient = Color3.fromRGB(105, 110, 150),
+		FogColor = Color3.fromRGB(45, 50, 85),
+		AtmosphereDensity = 0.18,
+		AtmosphereColor = Color3.fromRGB(95, 105, 155),
+		BloomIntensity = 0.38,
+		BloomThreshold = 1.15,
+		BloomSize = 16,
+		Saturation = 0.1,
+		Contrast = 0.04,
+		Tint = Color3.fromRGB(238, 232, 255),
 	},
 }
 

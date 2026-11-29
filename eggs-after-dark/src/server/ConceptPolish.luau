@@ -116,6 +116,44 @@ function ConceptPolish.Gardens(world: Folder)
 	})
 	MapUtil.Light(fall, Color3.fromRGB(120, 220, 255), 1.5, 24)
 
+	-- Wooden bridge over creek (concept)
+	MapUtil.Part({
+		Name = "Creek",
+		Parent = folder,
+		Size = Vector3.new(50, 1.5, 10),
+		CFrame = CFrame.new(cx + 10, 0.5, cz + 20),
+		Color = Color3.fromRGB(50, 100, 150),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "WoodBridge",
+		Parent = folder,
+		Size = Vector3.new(14, 1.2, 18),
+		CFrame = CFrame.new(cx + 10, 2.2, cz + 20),
+		Color = Color3.fromRGB(120, 80, 45),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	})
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "BridgeRail",
+			Parent = folder,
+			Size = Vector3.new(0.5, 2.5, 18),
+			CFrame = CFrame.new(cx + 10 + side * 6.5, 3.8, cz + 20),
+			Color = Color3.fromRGB(90, 60, 35),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+	end
+	-- Dense pines
+	for i = 1, 16 do
+		local a = (i / 16) * math.pi * 2
+		local r = 55 + (i % 4) * 12
+		MapUtil.Tree(folder, CFrame.new(cx + math.cos(a) * r, 0, cz + math.sin(a) * r), 14 + (i % 5) * 2)
+	end
+
 	-- Firefly anchors
 	for i = 1, 6 do
 		local a = (i / 6) * math.pi * 2
@@ -508,7 +546,7 @@ function ConceptPolish.Buildings(world: Folder)
 		banner(emp, base * CFrame.new(22, 0, e.Size.Z / 2 + 6), Color3.fromRGB(120, 60, 180))
 	end
 
-	-- Night market striped stall awnings enhancement
+	-- Night market striped stall awnings (concept: purple/pink + red-white)
 	local nm = buildings:FindFirstChild("NightMarket")
 	if nm then
 		local n = MasterLayout.Buildings.NightMarket
@@ -524,7 +562,6 @@ function ConceptPolish.Buildings(world: Folder)
 				CanCollide = false,
 			})
 		end
-		-- Lantern string
 		for i = 1, 8 do
 			local lantern = MapUtil.Part({
 				Name = "MarketLantern",
@@ -537,6 +574,30 @@ function ConceptPolish.Buildings(world: Folder)
 				CanCollide = false,
 			})
 			MapUtil.Light(lantern, Color3.fromRGB(255, 180, 100), 1.2, 16)
+		end
+		-- Striped stall canopies in front row
+		for i = -2, 2 do
+			local stallX = i * 12
+			MapUtil.Part({
+				Name = "StallCounter",
+				Parent = nm,
+				Size = Vector3.new(8, 3, 5),
+				CFrame = base * CFrame.new(stallX, 2.5, n.Size.Z / 2 + 10),
+				Color = Color3.fromRGB(90, 60, 40),
+				Material = Enum.Material.Wood,
+				CanCollide = true,
+			})
+			for stripe = 0, 3 do
+				MapUtil.Part({
+					Name = "AwningStripe",
+					Parent = nm,
+					Size = Vector3.new(2, 0.4, 6),
+					CFrame = base * CFrame.new(stallX - 3 + stripe * 2, 5.5, n.Size.Z / 2 + 10),
+					Color = if stripe % 2 == 0 then Color3.fromRGB(220, 50, 70) else Color3.fromRGB(250, 245, 240),
+					Material = Enum.Material.Fabric,
+					CanCollide = false,
+				})
+			end
 		end
 	end
 

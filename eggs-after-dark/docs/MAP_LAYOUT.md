@@ -1,10 +1,10 @@
-# Egg City — Master Layout (v13 / game v3.1.1)
+# Egg City — Master Layout (v13 / game v3.1.2)
 
 Official coordinates from the concept map. Source of truth: `src/shared/MasterLayout.luau`.
 
 **Axes:** Plaza `(0,0)` · **+X East** · **-X West** · **+Z South** · **-Z North**
 
-Reference art: `docs/map-reference/`
+Reference art: `docs/map-reference/` (including isometric board `09-isometric-final.jpg`)
 
 ---
 
@@ -31,7 +31,7 @@ Reference art: `docs/map-reference/`
 
 | Attraction | X | Z |
 |------------|--:|--:|
-| Daily / golden pad | -40 | -140 |
+| Daily rewards | -80 | -100 |
 | Quest board | -100 | 100 |
 | Wanted board | -180 | 100 |
 | Streak shrine | 100 | -100 |
@@ -60,25 +60,39 @@ Reference art: `docs/map-reference/`
 
 | District | X | Z | Notes |
 |----------|--:|--:|------|
-| Emerald Gardens | -450 | -350 | Forest |
-| Harbor | 450 | 350 | Docks |
-| Crystal Caverns | 450 | -350 | Crystals |
-| Event Arena | -450 | 350 | Stadium |
+| Emerald Gardens | -450 | -350 | Forest, mushrooms, bridge, waterfall |
+| Harbor | 450 | 350 | Docks, lighthouse, galleon |
+| Crystal Caverns | 450 | -350 | Glowing crystals |
+| Event Arena | -450 | 350 | Stadium + neon |
 | Sky Nest | 0 | -500 | Y≈200; launch pad at Z=-320 |
+
+## Hero landmarks (v3.1.2)
+
+Built by `HeroLandmarks.luau` after `ConceptPolish`:
+
+- Moat + 4 cardinal bridges around plaza (~r 118)
+- Fortress South Gate (twin towers, warm orange arch glow)
+- Circular Night Market canopy + stairs
+- Emporium grand stairs, colonnade, gold neon sign
+- Sell kiosk yellow roof + floating `$`
+- Lab chem tubes, Museum grand dome
+- Black Market cat neon sign
+- Path trees, island ocean/cliff rim, sky light-bridge
 
 ## Lighting
 
-Cozy readable night (`ClockTime≈20.2`, elevated Ambient/OutdoorAmbient). Never pitch-black.
+Readable cozy night (`ClockTime≈20.0`, Brightness 2.35, elevated Ambient/OutdoorAmbient). Never pitch-black. Bloom restrained.
 
 ## Systems
 
 - Roads: `MapRoads.luau`
 - Plaza: `MapPlaza.luau`
 - Buildings: `MapBuildings.luau` + `Architect.luau`
-- Concept polish: `ConceptPolish.luau` (mushrooms, lighthouse stripes, crystals, arena neon, sky palace, nest pedestals)
+- Concept polish: `ConceptPolish.luau`
+- Hero landmarks: `HeroLandmarks.luau`
 - World eggs: `WorldEggService.luau`
 - Map UI / teleport: `MapUI.luau` + `TeleportTo` remote
 
 ## Visual target
 
-Official concept boards live in `docs/map-reference/`. Geometry is procedural Roblox parts aiming at that look — not pasted screenshots.
+Official concept boards live in `docs/map-reference/`. Geometry is procedural Roblox parts aiming at that look — not pasted screenshots. Photoreal collage fidelity is limited by Studio primitives; silhouettes and color coding match the boards.

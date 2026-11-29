@@ -21,6 +21,7 @@ local MapExtras = require(script.Parent.MapExtras)
 local MapLife = require(script.Parent.MapLife)
 local MapBlackMarket = require(script.Parent.MapBlackMarket)
 local ConceptPolish = require(script.Parent.ConceptPolish)
+local HeroLandmarks = require(script.Parent.HeroLandmarks)
 
 local WorldBuilder = {}
 
@@ -318,6 +319,10 @@ function WorldBuilder.Build()
 
 	phase("Phase 7: Concept-art polish (mushrooms, lighthouse, crystals…)", function()
 		ConceptPolish.Apply(staging)
+	end)
+
+	phase("Phase 8: Hero landmarks (moat, fortress gate, market canopy…)", function()
+		HeroLandmarks.Apply(staging)
 	end)
 
 	-- Atomic swap: only now remove the old world
