@@ -1,4 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Creatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Creatures"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
@@ -9,6 +10,41 @@ local PlayerService
 local DataService
 
 local MILESTONES = { 5, 10, 25 }
+
+local function updateMuseumProgressWall(player: Player)
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local wall = world and world:FindFirstChild("ProgressWall", true)
+	if not (wall and wall:IsA("BasePart")) then
+		return
+	end
+	local data = CollectionService.Public(player)
+	local text = string.format("COLLECTION — %d / %d discovered", data.Discovered or 0, data.Total or 0)
+	local bb = wall:FindFirstChild("Label")
+	local label = bb and bb:FindFirstChildOfClass("TextLabel")
+	if label then
+		label.Text = text
+	end
+	-- Brighten rarity bars based on known cards of that rarity
+	local byRarity: { [string]: { known: number, total: number } } = {}
+	for _, card in data.Cards or {} do
+		local r = card.Rarity or "Common"
+		byRarity[r] = byRarity[r] or { known = 0, total = 0 }
+		byRarity[r].total += 1
+		if card.Known then
+			byRarity[r].known += 1
+		end
+	end
+	local museum = wall.Parent
+	if museum then
+		for rarity, stats in byRarity do
+			local bar = museum:FindFirstChild("ProgressBar_" .. rarity)
+			if bar and bar:IsA("BasePart") then
+				local ratio = if stats.total > 0 then stats.known / stats.total else 0
+				bar.Transparency = 0.55 - ratio * 0.45
+			end
+		end
+	end
+end
 
 function CollectionService.CheckMilestones(player)
 	local profile = PlayerService.GetProfile(player)
@@ -33,6 +69,7 @@ function CollectionService.CheckMilestones(player)
 			DataService.MarkDirty(player)
 		end
 	end
+	task.defer(updateMuseumProgressWall, player)
 end
 
 function CollectionService.Public(player)
@@ -65,6 +102,7 @@ function CollectionService.Init(deps)
 	DataService = deps.DataService
 
 	Remotes.Function("GetCollection").OnServerInvoke = function(player)
+		task.defer(updateMuseumProgressWall, player)
 		return CollectionService.Public(player)
 	end
 end

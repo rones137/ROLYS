@@ -455,7 +455,7 @@ function MapExtras.BuildSewers(world: Folder)
 		end)
 	end
 
-	-- Rats
+	-- Rats (roaming)
 	for i = 1, 6 do
 		local rat = MapUtil.Part({
 			Name = "Rat",
@@ -465,8 +465,24 @@ function MapExtras.BuildSewers(world: Folder)
 			Color = Color3.fromRGB(60, 50, 45),
 			CanCollide = false,
 		})
+		rat:SetAttribute("RatIndex", i)
 		MapUtil.Label(rat, "rat", Color3.fromRGB(180, 160, 140), 1.5, 18)
 	end
+	task.spawn(function()
+		local t = 0
+		while folder.Parent do
+			t += 0.05
+			for _, rat in folder:GetChildren() do
+				if rat.Name == "Rat" and rat:IsA("BasePart") then
+					local i = rat:GetAttribute("RatIndex") or 1
+					local a = t * 0.35 + i
+					rat.CFrame = CFrame.new(math.cos(a) * (25 + i * 3), y - 2, math.sin(a * 0.7) * (18 + i * 2))
+						* CFrame.Angles(0, -a + math.pi / 2, 0)
+				end
+			end
+			task.wait(0.08)
+		end
+	end)
 
 	-- Trap plate
 	local trap = MapUtil.Part({

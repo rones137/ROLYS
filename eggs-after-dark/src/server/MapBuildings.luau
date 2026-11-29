@@ -659,8 +659,8 @@ function MapBuildings.Build(world: Folder)
 	})
 	MapUtil.Label(empty, "??? RAREST EGG ???", Color3.fromRGB(200, 200, 220), 5, 32)
 
-	-- Progress wall
-	MapUtil.Part({
+	-- Progress wall (live-updated by CollectionService)
+	local progressWall = MapUtil.Part({
 		Name = "ProgressWall",
 		Parent = museum,
 		Size = Vector3.new(30, 8, 0.6),
@@ -668,7 +668,20 @@ function MapBuildings.Build(world: Folder)
 		Color = Color3.fromRGB(40, 35, 50),
 		CanCollide = true,
 	})
-	MapUtil.Label(museum:FindFirstChild("ProgressWall") :: BasePart, "COLLECTION PROGRESS", GameInfo.Theme.Gold, 5, 36)
+	MapUtil.Label(progressWall, "COLLECTION PROGRESS — Discover creatures to fill the wall", GameInfo.Theme.Gold, 5, 36)
+	-- Segment bars representing rarity discovery slots
+	for i, sec in sections do
+		MapUtil.Part({
+			Name = "ProgressBar_" .. sec[1],
+			Parent = museum,
+			Size = Vector3.new(5, 1.2, 0.5),
+			CFrame = musCF * CFrame.new(-12 + (i - 1) * 6, 3.5, -21.5),
+			Color = sec[2],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.55,
+		})
+	end
 
 	local museumPad = MapUtil.Part({
 		Name = "MuseumPad",

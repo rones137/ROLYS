@@ -312,6 +312,23 @@ local function spawnNightExplorationEggs()
 		end
 		table.insert(nightSpawned, model)
 	end
+	-- Mysterious night ship eggs (harbor vessel arrives with cargo)
+	for i = 1, 2 do
+		local model = EggModelFactory.Create("Epic", "Golden", 320)
+		model.Name = "ShipCargoEgg"
+		model:PivotTo(CFrame.new(355 + i * 6, 8, 275))
+		model.Parent = folder
+		local body = model.PrimaryPart
+		if body then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "ClaimRainPrompt"
+			prompt.ActionText = "Loot Ship"
+			prompt.HoldDuration = 0.7
+			prompt.MaxActivationDistance = 14
+			prompt.Parent = body
+		end
+		table.insert(nightSpawned, model)
+	end
 	-- Sewer secret eggs
 	for i = 1, 2 do
 		local model = EggModelFactory.Create("Epic", "Normal", 260)
