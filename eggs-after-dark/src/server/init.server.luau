@@ -328,6 +328,12 @@ if AdminService then
 			DataService = DataService,
 			WorldBuilder = WorldBuilder,
 			CycleService = CycleService,
+			EventService = EventService,
+			WorldEggService = WorldEggService,
+			TutorialService = TutorialService,
+			RebirthService = RebirthService,
+			CollectionService = CollectionService,
+			QuestService = QuestService,
 		})
 	end)
 end

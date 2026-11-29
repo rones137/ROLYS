@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.3.0",
+	Version = "3.3.1",
 	SchemaVersion = 2,
 
 	-- Roblox user ids with admin in published games (Studio Play = always admin).

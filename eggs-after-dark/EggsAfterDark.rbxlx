@@ -840,7 +840,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.3.0",
+	Version = "3.3.1",
 	SchemaVersion = 2,
 
 	-- Roblox user ids with admin in published games (Studio Play = always admin).
@@ -2172,6 +2172,12 @@ if AdminService then
 			DataService = DataService,
 			WorldBuilder = WorldBuilder,
 			CycleService = CycleService,
+			EventService = EventService,
+			WorldEggService = WorldEggService,
+			TutorialService = TutorialService,
+			RebirthService = RebirthService,
+			CollectionService = CollectionService,
+			QuestService = QuestService,
 		})
 	end)
 end
@@ -2377,22 +2383,42 @@ print(string.format("[%s] server online — v%s", GameInfo.Name or "Eggs After D
         <Properties>
           <string name="Name">AdminService</string>
           <string name="Source"><![CDATA[--[[
-	Owner / Studio admin commands (server-gated).
-	Studio Play = always admin. Published place = CreatorId + AdminUserIds.
+	Full owner/Studio admin command surface (server-gated).
+	Studio Play = always admin. Live = CreatorId + GameInfo.AdminUserIds.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+local Creatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Creatures"))
+local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
 
 local AdminService = {}
 
 local deps: any = {}
-local flying: { [number]: boolean } = {}
+
+local RARITIES = {
+	"Common",
+	"Uncommon",
+	"Rare",
+	"Epic",
+	"Legendary",
+	"Mythic",
+	"Arcane",
+	"Infernal",
+	"Celestial",
+	"Cosmic",
+	"Divine",
+	"Glitched",
+	"Eternal",
+	"Singularity",
+	"Secret",
+}
 
 function AdminService.IsAdmin(player: Player): boolean
 	if RunService:IsStudio() then
@@ -2401,8 +2427,7 @@ function AdminService.IsAdmin(player: Player): boolean
 	if player.UserId == game.CreatorId and game.CreatorId > 0 then
 		return true
 	end
-	local list = GameInfo.AdminUserIds or {}
-	for _, id in list do
+	for _, id in GameInfo.AdminUserIds or {} do
 		if player.UserId == id then
 			return true
 		end
@@ -2412,11 +2437,37 @@ end
 
 local function notify(player: Player, text: string, kind: string?)
 	pcall(function()
-		Remotes.Event("Notify"):FireClient(player, { Text = text, Kind = kind or "Info" })
+		Remotes.Event("Notify"):FireClient(player, {
+			Text = text,
+			Kind = kind or "Info",
+			text = text,
+			kind = kind or "info",
+		})
 	end)
 end
 
-local function teleportTo(player: Player, cf: CFrame)
+local function announce(text: string)
+	pcall(function()
+		Remotes.Event("Announcement"):FireAllClients({ kind = "admin", text = text })
+	end)
+end
+
+local function syncProfile(player: Player)
+	local PlayerService = deps.PlayerService
+	if not PlayerService then
+		return
+	end
+	PlayerService.SyncLeaderstats(player)
+	Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
+end
+
+local function markDirty(player: Player)
+	if deps.DataService then
+		deps.DataService.MarkDirty(player)
+	end
+end
+
+local function teleportTo(player: Player, cf: CFrame): boolean
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
@@ -2426,158 +2477,588 @@ local function teleportTo(player: Player, cf: CFrame)
 	return false
 end
 
+local function resolveTarget(payload: any, fallback: Player): Player?
+	local name = payload and (payload.target or payload.player or payload.name)
+	if typeof(name) ~= "string" or name == "" or string.lower(name) == "me" then
+		return fallback
+	end
+	local lower = string.lower(name)
+	for _, p in Players:GetPlayers() do
+		if string.lower(p.Name) == lower or string.lower(p.DisplayName) == lower then
+			return p
+		end
+	end
+	local partial = {}
+	for _, p in Players:GetPlayers() do
+		if string.find(string.lower(p.Name), lower, 1, true) then
+			table.insert(partial, p)
+		end
+	end
+	if #partial == 1 then
+		return partial[1]
+	end
+	return nil
+end
+
+local function ensurePlot(player: Player): Folder?
+	local PlotService = deps.PlotService
+	if not PlotService then
+		return nil
+	end
+	return PlotService.GetPlot(player) or PlotService.Assign(player)
+end
+
+local function syncEggsFromPlot(player: Player)
+	local plot = ensurePlot(player)
+	local profile = deps.PlayerService and deps.PlayerService.GetProfile(player)
+	if not plot or not profile then
+		return
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	local list = {}
+	if folder then
+		for _, egg in folder:GetChildren() do
+			if egg:IsA("Model") then
+				table.insert(list, {
+					id = egg:GetAttribute("EggId"),
+					rarity = egg:GetAttribute("Rarity"),
+					mutation = egg:GetAttribute("Mutation") or "Normal",
+					value = egg:GetAttribute("Value"),
+					slot = egg:GetAttribute("SlotIndex"),
+				})
+			end
+		end
+	end
+	profile.Eggs = list
+	markDirty(player)
+	syncProfile(player)
+	Remotes.Event("EggUpdate"):FireClient(player, { Action = "AdminSync" })
+end
+
+local function spawnEgg(player: Player, rarity: string, mutation: string): (boolean, string)
+	local EggService = deps.EggService
+	local plot = ensurePlot(player)
+	if not plot then
+		return false, "No nest assigned"
+	end
+	if not GameInfo.GetRarity(rarity) then
+		return false, "Unknown rarity: " .. rarity
+	end
+	if not Mutations.Get(mutation) then
+		mutation = "Normal"
+	end
+	local model = EggService.CreateEggOnPlot(plot, rarity, mutation)
+	if not model then
+		return false, "Nest full or spawn failed"
+	end
+	syncEggsFromPlot(player)
+	return true, string.format("Spawned %s (%s)", rarity, mutation)
+end
+
 function AdminService.Run(player: Player, action: string, payload: any): (boolean, string)
 	if not AdminService.IsAdmin(player) then
 		return false, "Not admin"
 	end
 	action = string.lower(tostring(action or ""))
-	payload = payload or {}
+	payload = if typeof(payload) == "table" then payload else {}
 
 	local PlayerService = deps.PlayerService
 	local EggService = deps.EggService
 	local PlotService = deps.PlotService
 	local WorldBuilder = deps.WorldBuilder
 	local CycleService = deps.CycleService
+	local EventService = deps.EventService
+	local WorldEggService = deps.WorldEggService
+	local TutorialService = deps.TutorialService
+	local RebirthService = deps.RebirthService
+	local DataService = deps.DataService
 
+	local target = resolveTarget(payload, player)
+	----------------------------------------------------------------
+	-- Status / debug
+	----------------------------------------------------------------
 	if action == "ping" or action == "status" then
-		return true, string.format("Admin OK · %s · v%s", GameInfo.Name, tostring(GameInfo.Version))
-	end
-
-	if action == "cash" then
-		local amount = tonumber(payload.amount) or 100000
-		PlayerService.AddCash(player, amount)
-		return true, string.format("Added $%s", tostring(amount))
-	end
-
-	if action == "setcash" then
 		local profile = PlayerService.GetProfile(player)
+		local world = workspace:FindFirstChild("EggsAfterDarkWorld")
+		local parts = 0
+		if world then
+			for _, d in world:GetDescendants() do
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end
+		end
+		return true,
+			string.format(
+				"v%s · phase=%s · cash=$%s · eggs=%d · worldParts=%d · map=%s",
+				tostring(GameInfo.Version),
+				CycleService and CycleService.GetPhase() or "?",
+				tostring(profile and profile.Cash or 0),
+				profile and #(profile.Eggs or {}) or 0,
+				parts,
+				tostring(world and world:GetAttribute("MapName"))
+			)
+	end
+
+	if action == "players" or action == "listplayers" then
+		local names = {}
+		for _, p in Players:GetPlayers() do
+			table.insert(names, p.Name)
+		end
+		return true, (#names > 0 and table.concat(names, ", ") or "No players")
+	end
+
+	if action == "plotinfo" then
+		local plot = ensurePlot(target or player)
+		if not plot then
+			return false, "No plot"
+		end
+		local folder = plot:FindFirstChild("Eggs")
+		local n = folder and #folder:GetChildren() or 0
+		return true, string.format("%s · %s · eggs=%d", (target or player).Name, plot.Name, n)
+	end
+
+	if action == "dumpprofile" then
+		local profile = PlayerService.GetProfile(target or player)
 		if not profile then
 			return false, "No profile"
 		end
-		profile.Cash = math.floor(tonumber(payload.amount) or 0)
-		PlayerService.SyncLeaderstats(player)
-		Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
-		return true, "Cash set"
+		return true,
+			string.format(
+				"%s L%d XP%d R%d $%s disc=%d hatch=%d",
+				(target or player).Name,
+				profile.Level or 1,
+				profile.XP or 0,
+				profile.Rebirths or 0,
+				tostring(profile.Cash or 0),
+				PlayerService.DiscoverCount(target or player),
+				(profile.Stats and profile.Stats.Hatched) or 0
+			)
 	end
 
-	if action == "egg" then
-		local plot = PlotService.GetPlot(player)
-		if not plot then
-			plot = PlotService.Assign(player)
+	----------------------------------------------------------------
+	-- Economy
+	----------------------------------------------------------------
+	if action == "cash" or action == "addcash" then
+		if not target then
+			return false, "Player not found"
 		end
-		if not plot then
-			return false, "No nest assigned"
+		local amount = math.floor(tonumber(payload.amount) or 100000)
+		PlayerService.AddCash(target, amount)
+		return true, string.format("+ $%s → %s", tostring(amount), target.Name)
+	end
+
+	if action == "setcash" then
+		if not target then
+			return false, "Player not found"
 		end
-		local rarity = tostring(payload.rarity or "Legendary")
-		local mutation = tostring(payload.mutation or "Normal")
-		local model = EggService.CreateEggOnPlot(plot, rarity, mutation)
-		if not model then
-			return false, "Could not spawn egg (nest full?)"
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
 		end
-		local profile = PlayerService.GetProfile(player)
-		if profile then
-			profile.Eggs = profile.Eggs or {}
-			table.insert(profile.Eggs, {
-				id = model:GetAttribute("EggId"),
-				rarity = rarity,
-				mutation = mutation,
-				value = model:GetAttribute("Value") or 100,
-				slot = model:GetAttribute("SlotIndex"),
-			})
-			if deps.DataService then
-				deps.DataService.MarkDirty(player)
+		profile.Cash = math.clamp(math.floor(tonumber(payload.amount) or 0), 0, GameInfo.MaxCash or 1e15)
+		markDirty(target)
+		syncProfile(target)
+		return true, string.format("Set %s cash → $%s", target.Name, tostring(profile.Cash))
+	end
+
+	if action == "maxcash" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Cash = GameInfo.MaxCash or 1e15
+		markDirty(target)
+		syncProfile(target)
+		return true, "Cash maxed for " .. target.Name
+	end
+
+	if action == "wipecash" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Cash = 0
+		markDirty(target)
+		syncProfile(target)
+		return true, "Cash wiped for " .. target.Name
+	end
+
+	if action == "payall" or action == "cashall" then
+		local amount = math.floor(tonumber(payload.amount) or 50000)
+		local n = 0
+		for _, p in Players:GetPlayers() do
+			PlayerService.AddCash(p, amount)
+			n += 1
+		end
+		announce(string.format("Admin paid everyone $%s", tostring(amount)))
+		return true, string.format("Paid %d players $%s each", n, tostring(amount))
+	end
+
+	----------------------------------------------------------------
+	-- Eggs / nest
+	----------------------------------------------------------------
+	if action == "egg" or action == "spawnegg" then
+		if not target then
+			return false, "Player not found"
+		end
+		return spawnEgg(target, tostring(payload.rarity or "Legendary"), tostring(payload.mutation or "Normal"))
+	end
+
+	if action == "eggeach" or action == "spawnallrarities" then
+		if not target then
+			return false, "Player not found"
+		end
+		local n = 0
+		for _, r in RARITIES do
+			local ok = spawnEgg(target, r, "Normal")
+			if ok then
+				n += 1
+			else
+				break
 			end
-			Remotes.Event("EggUpdate"):FireClient(player, { Action = "Spawn" })
-			Remotes.Event("ProfileSync"):FireClient(player, PlayerService.PublicProfile(player))
 		end
-		return true, "Spawned " .. rarity .. " egg"
+		return true, "Spawned " .. n .. " rarities onto nest"
+	end
+
+	if action == "goldenegg" then
+		if not target then
+			return false, "Player not found"
+		end
+		return spawnEgg(target, tostring(payload.rarity or "Legendary"), "Golden")
+	end
+
+	if action == "neonegg" then
+		if not target then
+			return false, "Player not found"
+		end
+		return spawnEgg(target, tostring(payload.rarity or "Mythic"), "Neon")
+	end
+
+	if action == "voidegg" then
+		if not target then
+			return false, "Player not found"
+		end
+		return spawnEgg(target, tostring(payload.rarity or "Singularity"), "Void")
 	end
 
 	if action == "filleggs" then
-		local plot = PlotService.GetPlot(player) or PlotService.Assign(player)
+		if not target then
+			return false, "Player not found"
+		end
+		local n = 0
+		for i = 1, GameInfo.MaxEggsPerPlot do
+			local r = RARITIES[((i - 1) % #RARITIES) + 1]
+			local ok = spawnEgg(target, r, if i % 5 == 0 then "Golden" else "Normal")
+			if not ok then
+				break
+			end
+			n += 1
+		end
+		return true, "Filled nest with " .. n .. " eggs"
+	end
+
+	if action == "clearnest" or action == "wipeeggs" then
+		if not target then
+			return false, "Player not found"
+		end
+		local plot = ensurePlot(target)
 		if not plot then
 			return false, "No nest"
 		end
-		local rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" }
+		local folder = plot:FindFirstChild("Eggs")
+		if folder then
+			folder:ClearAllChildren()
+		end
+		local profile = PlayerService.GetProfile(target)
+		if profile then
+			profile.Eggs = {}
+			markDirty(target)
+			syncProfile(target)
+		end
+		Remotes.Event("EggUpdate"):FireClient(target, { Action = "Cleared" })
+		return true, "Cleared nest for " .. target.Name
+	end
+
+	if action == "forceell" or action == "forcesell" or action == "sellall" then
+		if not target then
+			return false, "Player not found"
+		end
+		if not EggService or not EggService.SellEggs then
+			return false, "EggService.SellEggs missing"
+		end
+		-- Temporarily ignore pad distance by selling via profile eggs on plot
+		local plot = ensurePlot(target)
+		if not plot then
+			return false, "No nest"
+		end
+		local folder = plot:FindFirstChild("Eggs")
+		local total = 0
+		local count = 0
+		if folder then
+			for _, egg in folder:GetChildren() do
+				if egg:IsA("Model") then
+					total += tonumber(egg:GetAttribute("Value")) or 0
+					count += 1
+					egg:Destroy()
+				end
+			end
+		end
+		if count == 0 then
+			return false, "No eggs to sell"
+		end
+		PlayerService.AddCash(target, total)
+		PlayerService.BumpStat(target, "Sold", count)
+		local profile = PlayerService.GetProfile(target)
+		if profile then
+			profile.Eggs = {}
+			markDirty(target)
+		end
+		syncProfile(target)
+		Remotes.Event("EggUpdate"):FireClient(target, { Action = "Sold" })
+		return true, string.format("Force-sold %d eggs for $%s", count, tostring(total))
+	end
+
+	if action == "worldeggs" or action == "respawnworldeggs" then
+		if WorldEggService and WorldEggService.SpawnAll then
+			WorldEggService.SpawnAll()
+			return true, "World eggs respawned"
+		end
+		return false, "WorldEggService unavailable"
+	end
+
+	----------------------------------------------------------------
+	-- Progression
+	----------------------------------------------------------------
+	if action == "setlevel" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Level = math.max(1, math.floor(tonumber(payload.level) or 50))
+		profile.XP = 0
+		markDirty(target)
+		syncProfile(target)
+		return true, string.format("%s → Level %d", target.Name, profile.Level)
+	end
+
+	if action == "addxp" then
+		if not target then
+			return false, "Player not found"
+		end
+		PlayerService.AddXP(target, math.floor(tonumber(payload.amount) or 500))
+		return true, "XP granted to " .. target.Name
+	end
+
+	if action == "setrebirths" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Rebirths = math.max(0, math.floor(tonumber(payload.amount) or 5))
+		markDirty(target)
+		syncProfile(target)
+		return true, string.format("%s rebirths → %d", target.Name, profile.Rebirths)
+	end
+
+	if action == "freerebirth" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		-- Give enough cash then rebirth
+		local preview = RebirthService and RebirthService.Preview(target)
+		local cost = preview and preview.cost or GameInfo.RebirthBaseCost
+		profile.Cash = math.max(profile.Cash or 0, cost)
+		markDirty(target)
+		if RebirthService and RebirthService.DoRebirth then
+			local ok, msg = RebirthService.DoRebirth(target)
+			return ok, msg or (ok and "Rebirthed" or "Rebirth failed")
+		end
+		profile.Rebirths = (profile.Rebirths or 0) + 1
+		syncProfile(target)
+		return true, "Rebirth +1"
+	end
+
+	if action == "unlockall" or action == "discoverall" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Discovered = profile.Discovered or {}
+		profile.Creatures = profile.Creatures or {}
 		local n = 0
-		for i = 1, 6 do
-			local m = EggService.CreateEggOnPlot(plot, rarities[((i - 1) % #rarities) + 1], "Normal")
-			if m then
+		for _, c in Creatures.List do
+			if not profile.Discovered[c.Id] then
+				profile.Discovered[c.Id] = true
 				n += 1
 			end
-		end
-		return true, "Spawned " .. n .. " eggs"
-	end
-
-	if action == "tp" or action == "teleport" then
-		local id = tostring(payload.location or "Plaza")
-		local cf = MasterLayout.Teleports[id]
-		if typeof(cf) ~= "CFrame" then
-			return false, "Unknown location " .. id
-		end
-		if teleportTo(player, cf) then
-			return true, "Teleported to " .. id
-		end
-		return false, "No character"
-	end
-
-	if action == "fly" then
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if not hum or not hrp then
-			return false, "No character"
-		end
-		local on = not flying[player.UserId]
-		flying[player.UserId] = on
-		if on then
-			hum.PlatformStand = false
-			local bv = hrp:FindFirstChild("AdminFly")
-			if not bv then
-				bv = Instance.new("BodyVelocity")
-				bv.Name = "AdminFly"
-				bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-				bv.Velocity = Vector3.zero
-				bv.Parent = hrp
+			local owned = false
+			for _, ownedId in profile.Creatures do
+				if ownedId == c.Id then
+					owned = true
+					break
+				end
 			end
-			hum.WalkSpeed = 50
-			hum.JumpPower = 80
-			return true, "Fly helpers ON (high speed). Use again to reset."
+			if not owned then
+				table.insert(profile.Creatures, c.Id)
+			end
+		end
+		markDirty(target)
+		syncProfile(target)
+		PlayerService.CheckAchievements(target)
+		return true, string.format("Unlocked collection (+%d new) for %s", n, target.Name)
+	end
+
+	if action == "skiptutorial" then
+		if not target then
+			return false, "Player not found"
+		end
+		if TutorialService and TutorialService.Skip then
+			TutorialService.Skip(target)
 		else
-			local bv = hrp:FindFirstChild("AdminFly")
-			if bv then
-				bv:Destroy()
+			local profile = PlayerService.GetProfile(target)
+			if profile then
+				profile.TutorialDone = true
+				markDirty(target)
+				syncProfile(target)
 			end
-			hum.WalkSpeed = 16
-			hum.JumpPower = 50
-			return true, "Fly helpers OFF"
 		end
+		return true, "Tutorial skipped for " .. (target and target.Name or "?")
 	end
 
-	if action == "speed" then
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not hum then
-			return false, "No character"
+	if action == "claimdaily" then
+		if not target then
+			return false, "Player not found"
 		end
-		hum.WalkSpeed = tonumber(payload.speed) or 40
-		return true, "Speed set"
+		if RebirthService and RebirthService.ClaimDaily then
+			-- Reset last claim so admin can re-claim
+			local profile = PlayerService.GetProfile(target)
+			if profile and profile.Daily then
+				profile.Daily.LastClaimDay = 0
+			end
+			local ok, msg = RebirthService.ClaimDaily(target)
+			return ok, msg or (ok and "Daily claimed" or "Daily failed")
+		end
+		return false, "RebirthService.ClaimDaily missing"
 	end
 
-	if action == "night" then
-		if WorldBuilder and WorldBuilder.ApplyPhaseLighting then
+	if action == "luck" or action == "templuck" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		local secs = math.floor(tonumber(payload.seconds) or 300)
+		profile.LuckUntil = workspace:GetServerTimeNow() + secs
+		markDirty(target)
+		syncProfile(target)
+		return true, string.format("Luck buff %ds → %s", secs, target.Name)
+	end
+
+	if action == "maxstats" then
+		if not target then
+			return false, "Player not found"
+		end
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		profile.Level = 100
+		profile.XP = 0
+		profile.Rebirths = math.max(profile.Rebirths or 0, 10)
+		profile.Cash = GameInfo.MaxCash or 1e15
+		profile.TutorialDone = true
+		profile.Daily = profile.Daily or { LastClaimDay = 0, Streak = 0 }
+		profile.Daily.Streak = math.max(profile.Daily.Streak or 0, 30)
+		profile.Stats = profile.Stats or {}
+		profile.Stats.Hatched = math.max(profile.Stats.Hatched or 0, 500)
+		profile.Stats.Sold = math.max(profile.Stats.Sold or 0, 500)
+		profile.Stats.StolenSuccess = math.max(profile.Stats.StolenSuccess or 0, 100)
+		profile.Stats.NightsSurvived = math.max(profile.Stats.NightsSurvived or 0, 50)
+		markDirty(target)
+		syncProfile(target)
+		AdminService.Run(player, "unlockall", { target = target.Name })
+		return true, "Maxed progression for " .. target.Name
+	end
+
+	----------------------------------------------------------------
+	-- Cycle / events / lighting
+	----------------------------------------------------------------
+	if action == "night" or action == "forcenight" then
+		if CycleService and CycleService.ForcePhase then
+			CycleService.ForcePhase(GameInfo.Phases.Night)
+		elseif WorldBuilder and WorldBuilder.ApplyPhaseLighting then
 			WorldBuilder.ApplyPhaseLighting("Night")
 		end
-		return true, "Forced cozy night"
+		return true, "Forced NIGHT phase"
 	end
 
-	if action == "day" then
-		if WorldBuilder and WorldBuilder.ApplyPhaseLighting then
+	if action == "day" or action == "forceday" then
+		if CycleService and CycleService.ForcePhase then
+			CycleService.ForcePhase(GameInfo.Phases.Day)
+		elseif WorldBuilder and WorldBuilder.ApplyPhaseLighting then
 			WorldBuilder.ApplyPhaseLighting("Day")
 		end
-		return true, "Day lighting"
+		return true, "Forced DAY phase"
 	end
 
+	if action == "startevent" then
+		if EventService and EventService.StartNightEvent then
+			if CycleService and not CycleService.IsNight() then
+				CycleService.ForcePhase(GameInfo.Phases.Night)
+			end
+			EventService.StartNightEvent()
+			return true, "Night event started"
+		end
+		return false, "EventService unavailable"
+	end
+
+	if action == "endevent" then
+		if EventService and EventService.EndNightEvent then
+			EventService.EndNightEvent()
+			return true, "Night event ended"
+		end
+		return false, "EventService unavailable"
+	end
+
+	if action == "announce" then
+		local text = tostring(payload.text or payload.message or "Admin announcement")
+		announce(text)
+		return true, "Announced"
+	end
+
+	if action == "syncsteal" then
+		if EggService and EggService.SyncStealPrompts then
+			EggService.SyncStealPrompts()
+			return true, "Steal prompts synced"
+		end
+		return false, "EggService.SyncStealPrompts missing"
+	end
+
+	----------------------------------------------------------------
+	-- Map / world
+	----------------------------------------------------------------
 	if action == "rebuild" then
 		if not WorldBuilder or not WorldBuilder.Build then
 			return false, "WorldBuilder missing"
@@ -2586,50 +3067,302 @@ function AdminService.Run(player: Player, action: string, payload: any): (boolea
 			local ok, err = pcall(function()
 				WorldBuilder.Build()
 			end)
-			if ok then
-				notify(player, "World rebuilt", "Success")
-			else
-				notify(player, "Rebuild failed: " .. tostring(err), "Error")
-			end
+			notify(player, ok and "World rebuilt" or ("Rebuild failed: " .. tostring(err)), ok and "Success" or "Error")
 		end)
 		return true, "Rebuilding world…"
 	end
 
-	if action == "skipnight" or action == "skip" then
-		if CycleService and CycleService.ForcePhase then
-			CycleService.ForcePhase(payload.phase or "Day")
-			return true, "Phase forced"
+	if action == "tp" or action == "teleport" then
+		local id = tostring(payload.location or "Plaza")
+		local cf = MasterLayout.Teleports[id]
+		if typeof(cf) ~= "CFrame" then
+			local keys = {}
+			for k in MasterLayout.Teleports do
+				table.insert(keys, k)
+			end
+			table.sort(keys)
+			return false, "Unknown location. Try: " .. table.concat(keys, ", ")
 		end
-		return false, "CycleService unavailable"
+		if not target then
+			return false, "Player not found"
+		end
+		if teleportTo(target, cf) then
+			return true, string.format("TP %s → %s", target.Name, id)
+		end
+		return false, "No character"
 	end
 
-	return false, "Unknown action: " .. action
+	if action == "tplocations" then
+		local keys = {}
+		for k in MasterLayout.Teleports do
+			table.insert(keys, k)
+		end
+		table.sort(keys)
+		return true, table.concat(keys, ", ")
+	end
+
+	----------------------------------------------------------------
+	-- Players / moderation
+	----------------------------------------------------------------
+	if action == "bring" then
+		if not target or target == player then
+			return false, "Specify another player"
+		end
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not hrp then
+			return false, "No character"
+		end
+		if teleportTo(target, hrp.CFrame) then
+			return true, "Brought " .. target.Name
+		end
+		return false, "Could not bring"
+	end
+
+	if action == "goto" or action == "to" then
+		if not target or target == player then
+			return false, "Specify another player"
+		end
+		local hrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+		if not hrp or not hrp:IsA("BasePart") then
+			return false, "Target has no character"
+		end
+		if teleportTo(player, hrp.CFrame) then
+			return true, "Went to " .. target.Name
+		end
+		return false, "Failed"
+	end
+
+	if action == "kick" then
+		if not target then
+			return false, "Player not found"
+		end
+		if target == player and not RunService:IsStudio() then
+			return false, "Won't self-kick outside Studio"
+		end
+		local reason = tostring(payload.reason or "Removed by admin")
+		target:Kick(reason)
+		return true, "Kicked " .. target.Name
+	end
+
+	if action == "heal" or action == "respawn" then
+		if not target then
+			return false, "Player not found"
+		end
+		target:LoadCharacter()
+		return true, "Respawned " .. target.Name
+	end
+
+	if action == "freeze" then
+		if not target then
+			return false, "Player not found"
+		end
+		local hrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			hrp.Anchored = true
+			return true, "Froze " .. target.Name
+		end
+		return false, "No character"
+	end
+
+	if action == "unfreeze" then
+		if not target then
+			return false, "Player not found"
+		end
+		local hrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			hrp.Anchored = false
+			return true, "Unfroze " .. target.Name
+		end
+		return false, "No character"
+	end
+
+	----------------------------------------------------------------
+	-- Data
+	----------------------------------------------------------------
+	if action == "save" then
+		if not target then
+			return false, "Player not found"
+		end
+		if DataService and DataService.Save then
+			local ok = DataService.Save(target)
+			return ok, ok and ("Saved " .. target.Name) or "Save failed"
+		end
+		return false, "DataService.Save missing"
+	end
+
+	if action == "saveall" then
+		local n = 0
+		if DataService and DataService.Save then
+			for _, p in Players:GetPlayers() do
+				if DataService.Save(p) then
+					n += 1
+				end
+			end
+		end
+		return true, "Saved " .. n .. " profiles"
+	end
+
+	if action == "wipeprofile" then
+		if not target then
+			return false, "Player not found"
+		end
+		if payload.confirm ~= true and payload.confirm ~= "yes" then
+			return false, "Pass confirm=true to wipe profile"
+		end
+		local fresh = GameInfo.DefaultProfile()
+		-- Replace in-memory profile fields
+		local profile = PlayerService.GetProfile(target)
+		if not profile then
+			return false, "No profile"
+		end
+		for k in pairs(profile) do
+			profile[k] = nil
+		end
+		for k, v in fresh do
+			profile[k] = v
+		end
+		local plot = PlotService and PlotService.GetPlot(target)
+		if plot then
+			local folder = plot:FindFirstChild("Eggs")
+			if folder then
+				folder:ClearAllChildren()
+			end
+		end
+		markDirty(target)
+		syncProfile(target)
+		if DataService and DataService.Save then
+			DataService.Save(target)
+		end
+		return true, "Wiped profile for " .. target.Name
+	end
+
+	if action == "help" or action == "commands" then
+		return true,
+			"cash/setcash/maxcash/wipecash/payall · egg/filleggs/clearnest/forcesell/worldeggs/eggeach/goldenegg · setlevel/addxp/setrebirths/freerebirth/unlockall/skiptutorial/claimdaily/luck/maxstats · night/day/startevent/endevent/announce · rebuild/tp · bring/goto/kick/heal/freeze · save/saveall/wipeprofile · status/players/plotinfo/dumpprofile"
+	end
+
+	return false, "Unknown action: " .. action .. " (try help)"
 end
 
 function AdminService.Init(d: any)
 	deps = d
+
 	Remotes.Function("AdminCommand").OnServerInvoke = function(player, action, payload)
-		local ok, msg = AdminService.Run(player, action, payload)
-		return { Ok = ok, Message = msg, IsAdmin = AdminService.IsAdmin(player) }
+		local okRun, a, b = pcall(function()
+			return AdminService.Run(player, action, payload)
+		end)
+		if not okRun then
+			warn("[EggsAfterDark] AdminCommand error:", a)
+			return { Ok = false, Message = "Admin error: " .. tostring(a), IsAdmin = AdminService.IsAdmin(player) }
+		end
+		return { Ok = a, Message = b, IsAdmin = AdminService.IsAdmin(player) }
 	end
 
 	Remotes.Function("AdminCheck").OnServerInvoke = function(player)
-		return { IsAdmin = AdminService.IsAdmin(player) }
+		return {
+			IsAdmin = AdminService.IsAdmin(player),
+			Version = GameInfo.Version,
+			Rarities = RARITIES,
+			Locations = (function()
+				local keys = {}
+				for k in MasterLayout.Teleports do
+					table.insert(keys, k)
+				end
+				table.sort(keys)
+				return keys
+			end)(),
+		}
 	end
 
-	Players.PlayerAdded:Connect(function(player)
+	-- Chat: /admin <action> [args]
+	local function onChatted(player: Player, message: string)
+		if not AdminService.IsAdmin(player) then
+			return
+		end
+		local msg = string.gsub(message, "^%s+", "")
+		local cmd, rest = string.match(msg, "^/admin%s+(%S+)%s*(.*)$")
+		if not cmd then
+			cmd, rest = string.match(msg, "^/ead%s+(%S+)%s*(.*)$")
+		end
+		if not cmd then
+			return
+		end
+		local payload: any = {}
+		if rest and rest ~= "" then
+			-- patterns: /admin cash 50000 | /admin egg Legendary Golden | /admin tp SkyNest | /admin kick Name
+			local args = {}
+			for token in string.gmatch(rest, "%S+") do
+				table.insert(args, token)
+			end
+			local action = string.lower(cmd)
+			if action == "cash" or action == "addcash" or action == "addxp" or action == "payall" or action == "cashall" then
+				payload.amount = tonumber(args[1]) or tonumber(args[2])
+				if args[2] and not tonumber(args[1]) then
+					payload.target = args[1]
+					payload.amount = tonumber(args[2])
+				elseif args[2] and tonumber(args[1]) then
+					payload.target = args[2]
+				end
+			elseif action == "setcash" or action == "setlevel" or action == "setrebirths" then
+				if tonumber(args[1]) then
+					payload.amount = tonumber(args[1])
+					payload.level = tonumber(args[1])
+				else
+					payload.target = args[1]
+					payload.amount = tonumber(args[2])
+					payload.level = tonumber(args[2])
+				end
+			elseif action == "egg" or action == "spawnegg" then
+				payload.rarity = args[1] or "Legendary"
+				payload.mutation = args[2] or "Normal"
+				if args[3] then
+					payload.target = args[3]
+				end
+			elseif action == "tp" or action == "teleport" then
+				payload.location = args[1]
+				payload.target = args[2]
+			elseif action == "kick" or action == "bring" or action == "goto" or action == "to" or action == "heal" or action == "freeze" or action == "unfreeze" or action == "dumpprofile" or action == "plotinfo" or action == "clearnest" or action == "unlockall" or action == "maxstats" or action == "skiptutorial" or action == "claimdaily" or action == "save" or action == "wipeprofile" then
+				payload.target = args[1]
+				payload.reason = table.concat(args, " ", 2)
+				if action == "wipeprofile" then
+					payload.confirm = args[2] == "confirm" or args[2] == "yes"
+				end
+			elseif action == "announce" then
+				payload.text = rest
+			elseif action == "luck" then
+				payload.seconds = tonumber(args[1]) or 300
+				payload.target = args[2]
+			else
+				payload.target = args[1]
+				payload.amount = tonumber(args[1])
+				payload.rarity = args[1]
+				payload.location = args[1]
+				payload.text = rest
+			end
+		end
+		local ok, msg = AdminService.Run(player, cmd, payload)
+		notify(player, tostring(msg), ok and "Success" or "Error")
+	end
+
+	local function hookPlayer(player: Player)
+		player.Chatted:Connect(function(message)
+			onChatted(player, message)
+		end)
 		if AdminService.IsAdmin(player) then
 			task.delay(2, function()
-				notify(player, "ADMIN enabled — open ADMIN panel (top-left)", "Success")
+				if player.Parent then
+					notify(player, "ADMIN ready — panel top-left · chat /admin help", "Success")
+				end
 			end)
 		end
-	end)
+	end
 
-	Players.PlayerRemoving:Connect(function(player)
-		flying[player.UserId] = nil
-	end)
+	for _, p in Players:GetPlayers() do
+		hookPlayer(p)
+	end
+	Players.PlayerAdded:Connect(hookPlayer)
 
-	print("[EggsAfterDark] AdminService ready (Studio = always admin)")
+	print("[EggsAfterDark] AdminService ready — full command set + /admin chat")
 end
 
 return AdminService
@@ -16218,26 +16951,41 @@ print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.L
           <Properties>
             <string name="Name">AdminUI</string>
             <string name="Source"><![CDATA[--[[
-	Admin panel — visible only when server confirms IsAdmin (Studio / Creator / AdminUserIds).
+	Owner admin panel — gameplay tools only (economy, eggs, cycle, events, map, players, data).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 
 local AdminUI = {}
 
+local function section(parent, text, order)
+	local lab = Instance.new("TextLabel")
+	lab.Name = "Section_" .. text
+	lab.LayoutOrder = order
+	lab.Size = UDim2.new(1, -8, 0, 22)
+	lab.BackgroundTransparency = 1
+	lab.Font = Enum.Font.GothamBlack
+	lab.TextSize = 13
+	lab.TextXAlignment = Enum.TextXAlignment.Left
+	lab.TextColor3 = Color3.fromRGB(255, 180, 220)
+	lab.Text = "— " .. text .. " —"
+	lab.Parent = parent
+	return lab
+end
+
 local function btn(parent, text, order, color)
 	local b = Instance.new("TextButton")
 	b.Name = text
 	b.LayoutOrder = order
-	b.Size = UDim2.new(1, -8, 0, 34)
-	b.BackgroundColor3 = color or Color3.fromRGB(50, 45, 80)
+	b.Size = UDim2.new(1, -8, 0, 32)
+	b.BackgroundColor3 = color or Color3.fromRGB(45, 42, 72)
 	b.Font = Enum.Font.GothamBold
-	b.TextSize = 14
+	b.TextSize = 13
 	b.TextColor3 = Color3.fromRGB(255, 255, 255)
 	b.Text = text
 	b.AutoButtonColor = true
@@ -16246,16 +16994,15 @@ local function btn(parent, text, order, color)
 	return b
 end
 
-function AdminUI.Start(Hud: any)
+function AdminUI.Start(_Hud: any)
 	local player = Players.LocalPlayer
 	local pg = player:WaitForChild("PlayerGui")
 
-	local isAdmin = false
+	local check = nil
 	pcall(function()
-		local res = Remotes.Function("AdminCheck"):InvokeServer()
-		isAdmin = res and res.IsAdmin == true
+		check = Remotes.Function("AdminCheck"):InvokeServer()
 	end)
-	if not isAdmin then
+	if not (check and check.IsAdmin) then
 		return
 	end
 
@@ -16268,10 +17015,9 @@ function AdminUI.Start(Hud: any)
 
 	local openBtn = Instance.new("TextButton")
 	openBtn.Name = "AdminToggle"
-	openBtn.AnchorPoint = Vector2.new(0, 0)
 	openBtn.Position = UDim2.new(0, 12, 0, 72)
-	openBtn.Size = UDim2.new(0, 100, 0, 36)
-	openBtn.BackgroundColor3 = Color3.fromRGB(160, 40, 90)
+	openBtn.Size = UDim2.new(0, 110, 0, 36)
+	openBtn.BackgroundColor3 = Color3.fromRGB(150, 35, 85)
 	openBtn.Font = Enum.Font.GothamBlack
 	openBtn.TextSize = 16
 	openBtn.TextColor3 = Color3.new(1, 1, 1)
@@ -16287,11 +17033,10 @@ function AdminUI.Start(Hud: any)
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.Visible = false
-	panel.AnchorPoint = Vector2.new(0, 0)
 	panel.Position = UDim2.new(0, 12, 0, 116)
-	panel.Size = UDim2.new(0, 260, 0, 420)
-	panel.BackgroundColor3 = Color3.fromRGB(18, 16, 36)
-	panel.BackgroundTransparency = 0.08
+	panel.Size = UDim2.new(0, 300, 0, 520)
+	panel.BackgroundColor3 = Color3.fromRGB(14, 12, 28)
+	panel.BackgroundTransparency = 0.05
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
 	local pStroke = Instance.new("UIStroke")
@@ -16301,23 +17046,36 @@ function AdminUI.Start(Hud: any)
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, -16, 0, 32)
+	title.Size = UDim2.new(1, -16, 0, 28)
 	title.Position = UDim2.new(0, 8, 0, 6)
 	title.Font = Enum.Font.GothamBlack
-	title.TextSize = 18
+	title.TextSize = 17
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.fromRGB(255, 200, 230)
-	title.Text = "Owner Admin"
+	title.Text = "Eggs After Dark · Admin"
 	title.Parent = panel
+
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Size = UDim2.new(1, -16, 0, 18)
+	hint.Position = UDim2.new(0, 8, 0, 32)
+	hint.Font = Enum.Font.Gotham
+	hint.TextSize = 11
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.TextColor3 = Color3.fromRGB(160, 170, 210)
+	hint.Text = "Chat: /admin help · F4 toggles panel"
+	hint.Parent = panel
 
 	local status = Instance.new("TextLabel")
 	status.Name = "Status"
 	status.BackgroundTransparency = 1
-	status.Size = UDim2.new(1, -16, 0, 28)
-	status.Position = UDim2.new(0, 8, 1, -32)
+	status.Size = UDim2.new(1, -16, 0, 36)
+	status.Position = UDim2.new(0, 8, 1, -40)
 	status.Font = Enum.Font.Gotham
 	status.TextSize = 12
 	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.TextYAlignment = Enum.TextYAlignment.Top
+	status.TextWrapped = true
 	status.TextColor3 = Color3.fromRGB(180, 200, 255)
 	status.Text = "Ready"
 	status.Parent = panel
@@ -16325,19 +17083,20 @@ function AdminUI.Start(Hud: any)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.Position = UDim2.new(0, 4, 0, 40)
-	scroll.Size = UDim2.new(1, -8, 1, -78)
+	scroll.Position = UDim2.new(0, 4, 0, 54)
+	scroll.Size = UDim2.new(1, -8, 1, -100)
 	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 4
+	scroll.ScrollBarThickness = 5
 	scroll.Parent = panel
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 6)
+	list.Padding = UDim.new(0, 5)
 	list.Parent = scroll
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 4)
 	pad.PaddingLeft = UDim.new(0, 4)
 	pad.PaddingRight = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 8)
 	pad.Parent = scroll
 
 	local function run(action: string, payload: any?)
@@ -16353,66 +17112,201 @@ function AdminUI.Start(Hud: any)
 		end
 	end
 
-	btn(scroll, "+ $100,000", 1, Color3.fromRGB(40, 120, 70)).MouseButton1Click:Connect(function()
-		run("cash", { amount = 100000 })
-	end)
-	btn(scroll, "+ $1,000,000", 2, Color3.fromRGB(30, 100, 60)).MouseButton1Click:Connect(function()
-		run("cash", { amount = 1000000 })
-	end)
-	btn(scroll, "Spawn Legendary Egg", 3, Color3.fromRGB(140, 90, 30)).MouseButton1Click:Connect(function()
-		run("egg", { rarity = "Legendary", mutation = "Normal" })
-	end)
-	btn(scroll, "Fill Nest Eggs", 4, Color3.fromRGB(120, 70, 40)).MouseButton1Click:Connect(function()
-		run("filleggs", {})
-	end)
-	btn(scroll, "Toggle Speed / Fly", 5, Color3.fromRGB(60, 80, 140)).MouseButton1Click:Connect(function()
-		run("fly", {})
-	end)
-	btn(scroll, "Force Cozy Night", 6, Color3.fromRGB(50, 40, 100)).MouseButton1Click:Connect(function()
-		run("night", {})
-	end)
-	btn(scroll, "Rebuild Map", 7, Color3.fromRGB(140, 50, 50)).MouseButton1Click:Connect(function()
-		run("rebuild", {})
-	end)
-
-	local locs = {
-		"Plaza",
-		"Shop",
-		"Lab",
-		"Museum",
-		"NightMarket",
-		"Sell",
-		"Spawn",
-		"BlackMarket",
-		"Gardens",
-		"Harbor",
-		"Caverns",
-		"Arena",
-		"SkyNest",
-		"Nest1",
-	}
-	local order = 10
-	for _, loc in locs do
-		if MasterLayout.Teleports[loc] then
-			local locName = loc
-			btn(scroll, "TP " .. locName, order, Color3.fromRGB(45, 55, 90)).MouseButton1Click:Connect(function()
-				run("tp", { location = locName })
-				if Hud and Hud.OpenPanel then
-					-- keep admin open
-				end
-			end)
-			order += 1
-		end
+	local o = 0
+	local function nextOrder()
+		o += 1
+		return o
 	end
 
-	openBtn.MouseButton1Click:Connect(function()
+	-- Economy
+	section(scroll, "ECONOMY", nextOrder())
+	btn(scroll, "+ $100,000", nextOrder(), Color3.fromRGB(35, 110, 65)).MouseButton1Click:Connect(function()
+		run("cash", { amount = 100000 })
+	end)
+	btn(scroll, "+ $1,000,000", nextOrder(), Color3.fromRGB(30, 95, 55)).MouseButton1Click:Connect(function()
+		run("cash", { amount = 1000000 })
+	end)
+	btn(scroll, "+ $10,000,000", nextOrder(), Color3.fromRGB(25, 80, 45)).MouseButton1Click:Connect(function()
+		run("cash", { amount = 10000000 })
+	end)
+	btn(scroll, "Max Cash", nextOrder(), Color3.fromRGB(20, 70, 40)).MouseButton1Click:Connect(function()
+		run("maxcash", {})
+	end)
+	btn(scroll, "Wipe My Cash", nextOrder(), Color3.fromRGB(90, 40, 40)).MouseButton1Click:Connect(function()
+		run("wipecash", {})
+	end)
+	btn(scroll, "Pay All Players $50k", nextOrder(), Color3.fromRGB(40, 90, 70)).MouseButton1Click:Connect(function()
+		run("payall", { amount = 50000 })
+	end)
+
+	-- Eggs
+	section(scroll, "EGGS / NEST", nextOrder())
+	local eggRarities = {
+		"Common",
+		"Uncommon",
+		"Rare",
+		"Epic",
+		"Legendary",
+		"Mythic",
+		"Arcane",
+		"Infernal",
+		"Celestial",
+		"Cosmic",
+		"Divine",
+		"Glitched",
+		"Eternal",
+		"Singularity",
+		"Secret",
+	}
+	for _, r in eggRarities do
+		local rarity = r
+		btn(scroll, "Spawn " .. rarity, nextOrder(), Color3.fromRGB(95, 70, 40)).MouseButton1Click:Connect(function()
+			run("egg", { rarity = rarity, mutation = "Normal" })
+		end)
+	end
+	btn(scroll, "Spawn Golden Legendary", nextOrder(), Color3.fromRGB(150, 110, 30)).MouseButton1Click:Connect(function()
+		run("goldenegg", { rarity = "Legendary" })
+	end)
+	btn(scroll, "Spawn Neon Mythic", nextOrder(), Color3.fromRGB(40, 110, 120)).MouseButton1Click:Connect(function()
+		run("neonegg", { rarity = "Mythic" })
+	end)
+	btn(scroll, "Spawn Void Singularity", nextOrder(), Color3.fromRGB(70, 40, 110)).MouseButton1Click:Connect(function()
+		run("voidegg", { rarity = "Singularity" })
+	end)
+	btn(scroll, "Spawn One Of Each Rarity", nextOrder(), Color3.fromRGB(110, 80, 50)).MouseButton1Click:Connect(function()
+		run("eggeach", {})
+	end)
+	btn(scroll, "Fill Nest", nextOrder(), Color3.fromRGB(100, 75, 45)).MouseButton1Click:Connect(function()
+		run("filleggs", {})
+	end)
+	btn(scroll, "Clear Nest", nextOrder(), Color3.fromRGB(110, 45, 45)).MouseButton1Click:Connect(function()
+		run("clearnest", {})
+	end)
+	btn(scroll, "Force-Sell Nest Eggs", nextOrder(), Color3.fromRGB(40, 100, 60)).MouseButton1Click:Connect(function()
+		run("forcesell", {})
+	end)
+	btn(scroll, "Respawn World Eggs", nextOrder(), Color3.fromRGB(70, 90, 50)).MouseButton1Click:Connect(function()
+		run("worldeggs", {})
+	end)
+
+	-- Progression
+	section(scroll, "PROGRESSION", nextOrder())
+	btn(scroll, "Set Level 50", nextOrder(), Color3.fromRGB(50, 60, 110)).MouseButton1Click:Connect(function()
+		run("setlevel", { level = 50 })
+	end)
+	btn(scroll, "Set Level 100", nextOrder(), Color3.fromRGB(45, 55, 100)).MouseButton1Click:Connect(function()
+		run("setlevel", { level = 100 })
+	end)
+	btn(scroll, "+ 1000 XP", nextOrder(), Color3.fromRGB(55, 65, 120)).MouseButton1Click:Connect(function()
+		run("addxp", { amount = 1000 })
+	end)
+	btn(scroll, "Set Rebirths 5", nextOrder(), Color3.fromRGB(80, 50, 110)).MouseButton1Click:Connect(function()
+		run("setrebirths", { amount = 5 })
+	end)
+	btn(scroll, "Set Rebirths 25", nextOrder(), Color3.fromRGB(70, 45, 100)).MouseButton1Click:Connect(function()
+		run("setrebirths", { amount = 25 })
+	end)
+	btn(scroll, "Free Rebirth Now", nextOrder(), Color3.fromRGB(100, 60, 130)).MouseButton1Click:Connect(function()
+		run("freerebirth", {})
+	end)
+	btn(scroll, "Unlock Full Collection", nextOrder(), Color3.fromRGB(60, 90, 130)).MouseButton1Click:Connect(function()
+		run("unlockall", {})
+	end)
+	btn(scroll, "Skip Tutorial", nextOrder(), Color3.fromRGB(55, 70, 100)).MouseButton1Click:Connect(function()
+		run("skiptutorial", {})
+	end)
+	btn(scroll, "Claim Daily (reset)", nextOrder(), Color3.fromRGB(120, 90, 40)).MouseButton1Click:Connect(function()
+		run("claimdaily", {})
+	end)
+	btn(scroll, "Luck Buff 5 min", nextOrder(), Color3.fromRGB(90, 70, 140)).MouseButton1Click:Connect(function()
+		run("luck", { seconds = 300 })
+	end)
+	btn(scroll, "MAX ALL PROGRESSION", nextOrder(), Color3.fromRGB(130, 40, 90)).MouseButton1Click:Connect(function()
+		run("maxstats", {})
+	end)
+
+	-- Cycle / events
+	section(scroll, "CYCLE / EVENTS", nextOrder())
+	btn(scroll, "Force Night", nextOrder(), Color3.fromRGB(40, 35, 90)).MouseButton1Click:Connect(function()
+		run("night", {})
+	end)
+	btn(scroll, "Force Day", nextOrder(), Color3.fromRGB(90, 80, 50)).MouseButton1Click:Connect(function()
+		run("day", {})
+	end)
+	btn(scroll, "Start Night Event", nextOrder(), Color3.fromRGB(120, 40, 70)).MouseButton1Click:Connect(function()
+		run("startevent", {})
+	end)
+	btn(scroll, "End Night Event", nextOrder(), Color3.fromRGB(80, 40, 60)).MouseButton1Click:Connect(function()
+		run("endevent", {})
+	end)
+	btn(scroll, "Announce Test Message", nextOrder(), Color3.fromRGB(60, 60, 100)).MouseButton1Click:Connect(function()
+		run("announce", { text = "ADMIN TEST — Eggs After Dark" })
+	end)
+	btn(scroll, "Sync Steal Prompts", nextOrder(), Color3.fromRGB(70, 55, 90)).MouseButton1Click:Connect(function()
+		run("syncsteal", {})
+	end)
+
+	-- Map
+	section(scroll, "MAP", nextOrder())
+	btn(scroll, "Rebuild World Map", nextOrder(), Color3.fromRGB(130, 45, 45)).MouseButton1Click:Connect(function()
+		run("rebuild", {})
+	end)
+	local locs = {}
+	for name in MasterLayout.Teleports do
+		table.insert(locs, name)
+	end
+	table.sort(locs)
+	for _, loc in locs do
+		local locName = loc
+		btn(scroll, "TP → " .. locName, nextOrder(), Color3.fromRGB(40, 50, 85)).MouseButton1Click:Connect(function()
+			run("tp", { location = locName })
+		end)
+	end
+
+	-- Players / data / debug
+	section(scroll, "PLAYERS / DATA", nextOrder())
+	btn(scroll, "List Online Players", nextOrder(), Color3.fromRGB(50, 55, 85)).MouseButton1Click:Connect(function()
+		run("players", {})
+	end)
+	btn(scroll, "My Plot Info", nextOrder(), Color3.fromRGB(50, 55, 85)).MouseButton1Click:Connect(function()
+		run("plotinfo", {})
+	end)
+	btn(scroll, "Dump My Profile", nextOrder(), Color3.fromRGB(50, 55, 85)).MouseButton1Click:Connect(function()
+		run("dumpprofile", {})
+	end)
+	btn(scroll, "Server Status", nextOrder(), Color3.fromRGB(50, 55, 85)).MouseButton1Click:Connect(function()
+		run("status", {})
+	end)
+	btn(scroll, "Heal / Respawn Me", nextOrder(), Color3.fromRGB(45, 85, 70)).MouseButton1Click:Connect(function()
+		run("heal", {})
+	end)
+	btn(scroll, "Save My Profile", nextOrder(), Color3.fromRGB(40, 80, 90)).MouseButton1Click:Connect(function()
+		run("save", {})
+	end)
+	btn(scroll, "Save All Profiles", nextOrder(), Color3.fromRGB(35, 70, 80)).MouseButton1Click:Connect(function()
+		run("saveall", {})
+	end)
+	btn(scroll, "WIPE MY PROFILE (confirm)", nextOrder(), Color3.fromRGB(120, 30, 30)).MouseButton1Click:Connect(function()
+		run("wipeprofile", { confirm = true })
+	end)
+	btn(scroll, "Command Help", nextOrder(), Color3.fromRGB(55, 55, 80)).MouseButton1Click:Connect(function()
+		run("help", {})
+	end)
+
+	local function toggle()
 		panel.Visible = not panel.Visible
-		if panel.Visible then
-			TweenService:Create(panel, TweenInfo.new(0.15), { BackgroundTransparency = 0.08 }):Play()
+	end
+	openBtn.MouseButton1Click:Connect(toggle)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.F4 then
+			toggle()
 		end
 	end)
 
-	print("[EggsAfterDark] AdminUI ready")
+	print("[EggsAfterDark] AdminUI ready — full toolkit")
 end
 
 return AdminUI
