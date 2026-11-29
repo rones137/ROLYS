@@ -500,7 +500,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "1.0.0",
+	Version = "1.1.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -530,7 +530,7 @@ local GameInfo = {
 
 	-- Plots
 	PlotCount = 8,
-	PlotRadius = 85,
+	PlotRadius = 52,
 
 	-- Data
 	AutosaveSeconds = 60,
@@ -888,6 +888,7 @@ local REMOTE_EVENTS = {
 	"CarryChanged",
 	"CombatFx",
 	"OpenPanel",
+	"GuidePulse",
 }
 
 local REMOTE_FUNCTIONS = {
@@ -1103,8 +1104,13 @@ local function onPlayer(player: Player)
 		TutorialService.Start(player)
 		Remotes.Event("Notify"):FireClient(player, {
 			kind = "info",
-			text = "Day = shop & hatch. Night = heists. Sell at the green pad.",
+			text = "Tap SHOP → buy a Common egg. Hatch it on your nest.",
 		})
+		task.delay(1.2, function()
+			if player.Parent then
+				Remotes.Event("GuidePulse"):FireClient(player)
+			end
+		end)
 	end)
 
 	player.CharacterAdded:Connect(function(character)
@@ -1149,6 +1155,20 @@ Players.PlayerRemoving:Connect(function(player)
 	LeaderboardService.UpdatePlayer(player)
 	DataService.Release(player)
 	PlotService.Release(player)
+end)
+
+-- Building / pad prompts → open UI
+local ProximityPromptService = game:GetService("ProximityPromptService")
+ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	if prompt.Name == "OpenShopPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+	elseif prompt.Name == "OpenMuseumPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Collection")
+	elseif prompt.Name == "OpenRebirthPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Rebirth")
+	elseif prompt.Name == "OpenBlackMarketPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
+	end
 end)
 
 print(string.format("[%s] server online — v%s (Night Market)", GameInfo.Name, GameInfo.Version))
@@ -1888,16 +1908,7 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 		return false, "Claim a nest first"
 	end
 
-	-- Distance check vs shop pad
-	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	local shop = world and world:FindFirstChild("ShopPad", true)
-	if hrp and shop and shop:IsA("BasePart") then
-		if (hrp.Position - shop.Position).Magnitude > GameInfo.ShopPadMaxDistance then
-			return false, "Go to the Egg Shop to buy"
-		end
-	end
+	-- HUD shop is always available (distance check made the game unplayable)
 
 	local folder = plot:FindFirstChild("Eggs")
 	local maxSlots = PlotService.GetMaxSlots(player)
@@ -1950,9 +1961,7 @@ function EggService.NearSellPad(player: Player): boolean
 end
 
 function EggService.SellEggs(player: Player): (boolean, string?, number?)
-	if not EggService.NearSellPad(player) then
-		return false, "Go to the green SELL pad", 0
-	end
+	-- Allow sell from HUD or sell pad (pad was too easy to miss)
 	local plot = PlotService.GetPlot(player)
 	if not plot then
 		return false, "No nest", 0
@@ -4202,13 +4211,45 @@ local function buildingShell(parent: Folder, name: string, cf: CFrame, size: Vec
 	local sign = P({
 		Name = "NeonSign",
 		Parent = model,
-		Size = Vector3.new(math.min(16, size.X - 2), 1.5, 0.6),
-		CFrame = cf * CFrame.new(0, size.Y + 1.2, size.Z / 2 + 0.4),
+		Size = Vector3.new(math.min(16, size.X - 2), 2.2, 0.8),
+		CFrame = cf * CFrame.new(0, size.Y + 1.6, size.Z / 2 + 0.5),
 		Color = accent,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
-	pointLight(sign, accent, 2, 18)
+	pointLight(sign, accent, 3, 28)
+	-- Awning + pillars so it reads as a real storefront
+	P({
+		Name = "Awning",
+		Parent = model,
+		Size = Vector3.new(size.X - 2, 0.6, 6),
+		CFrame = cf * CFrame.new(0, size.Y * 0.55, size.Z / 2 + 2),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.15,
+	})
+	for _, side in { -1, 1 } do
+		P({
+			Name = "Pillar",
+			Parent = model,
+			Size = Vector3.new(1.4, size.Y, 1.4),
+			CFrame = cf * CFrame.new(side * (size.X / 2 - 1.2), size.Y / 2, size.Z / 2 - 1),
+			Color = Color3.fromRGB(25, 22, 40),
+			Material = Enum.Material.Metal,
+		})
+	end
+	-- Interior floor glow
+	P({
+		Name = "InteriorGlow",
+		Parent = model,
+		Size = Vector3.new(size.X - 4, 0.2, size.Z - 4),
+		CFrame = cf * CFrame.new(0, 0.7, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.55,
+	})
 	return model, floor, sign
 end
 
@@ -4368,7 +4409,7 @@ function WorldBuilder.Build()
 		CanCollide = false,
 	})
 
-	-- Neon pathways (cross)
+	-- Neon pathways (cross) + shop guide arrows
 	for _, rot in { 0, 90 } do
 		P({
 			Name = "NeonPath",
@@ -4380,6 +4421,37 @@ function WorldBuilder.Build()
 			CanCollide = false,
 			Transparency = 0.25,
 		})
+	end
+	for i = 1, 5 do
+		local arrow = P({
+			Name = "ShopArrow",
+			Parent = decorations,
+			Size = Vector3.new(3, 0.4, 5),
+			CFrame = CFrame.new(0, 1.4, -8 - i * 7),
+			Color = GameInfo.Theme.Gold,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		billboard(arrow, "SHOP →", GameInfo.Theme.Gold, 2, 28)
+	end
+	-- Landmark towers so buildings read from a distance
+	for _, spot in {
+		{ CFrame.new(0, 18, -55), GameInfo.Theme.Cyan, "SHOP" },
+		{ CFrame.new(-55, 18, 0), GameInfo.Theme.Magenta, "NIGHT" },
+		{ CFrame.new(55, 18, 0), GameInfo.Theme.Gold, "MUSEUM" },
+		{ CFrame.new(0, 18, 70), GameInfo.Theme.Purple, "REBIRTH" },
+	} do
+		local tower = P({
+			Name = "LandmarkTower",
+			Parent = decorations,
+			Size = Vector3.new(3, 28, 3),
+			CFrame = spot[1],
+			Color = spot[2],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		pointLight(tower, spot[2], 4, 45)
+		billboard(tower, spot[3], spot[2], 16, 40)
 	end
 
 	-- Central plaza
@@ -4526,6 +4598,14 @@ function WorldBuilder.Build()
 	})
 	shopPad:SetAttribute("Interact", "Shop")
 	billboard(shopPad, "BUY EGGS HERE", GameInfo.Theme.Cyan, 3)
+	local shopPrompt = Instance.new("ProximityPrompt")
+	shopPrompt.Name = "OpenShopPrompt"
+	shopPrompt.ActionText = "Open Shop"
+	shopPrompt.ObjectText = "Egg Shop"
+	shopPrompt.HoldDuration = 0
+	shopPrompt.MaxActivationDistance = 18
+	shopPrompt.RequiresLineOfSight = false
+	shopPrompt.Parent = shopPad
 
 	-- Display eggs in shop windows
 	for i = 1, 5 do
@@ -4564,6 +4644,14 @@ function WorldBuilder.Build()
 	bmPad:SetAttribute("Interact", "BlackMarket")
 	bmPad:SetAttribute("NightOnly", true)
 	billboard(bmPad, "NIGHT ONLY DEALS", GameInfo.Theme.Magenta, 3)
+	local bmPrompt = Instance.new("ProximityPrompt")
+	bmPrompt.Name = "OpenBlackMarketPrompt"
+	bmPrompt.ActionText = "Browse"
+	bmPrompt.ObjectText = "Black Market"
+	bmPrompt.HoldDuration = 0
+	bmPrompt.MaxActivationDistance = 16
+	bmPrompt.RequiresLineOfSight = false
+	bmPrompt.Parent = bmPad
 
 	-- Collection Museum
 	local museum, _, mSign = buildingShell(
@@ -4584,6 +4672,14 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Neon,
 	})
 	museumPad:SetAttribute("Interact", "Collection")
+	local museumPrompt = Instance.new("ProximityPrompt")
+	museumPrompt.Name = "OpenMuseumPrompt"
+	museumPrompt.ActionText = "View Collection"
+	museumPrompt.ObjectText = "Museum"
+	museumPrompt.HoldDuration = 0
+	museumPrompt.MaxActivationDistance = 16
+	museumPrompt.RequiresLineOfSight = false
+	museumPrompt.Parent = museumPad
 	for i = 1, 6 do
 		P({
 			Name = "Pedestal",
@@ -4627,6 +4723,14 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Neon,
 	})
 	rebirthPad:SetAttribute("Interact", "Rebirth")
+	local rebirthPrompt = Instance.new("ProximityPrompt")
+	rebirthPrompt.Name = "OpenRebirthPrompt"
+	rebirthPrompt.ActionText = "Rebirth"
+	rebirthPrompt.ObjectText = "Go Underground"
+	rebirthPrompt.HoldDuration = 0
+	rebirthPrompt.MaxActivationDistance = 16
+	rebirthPrompt.RequiresLineOfSight = false
+	rebirthPrompt.Parent = rebirthPad
 	local att = Instance.new("Attachment")
 	att.Parent = portal
 	local portalFx = Instance.new("ParticleEmitter")
@@ -4989,6 +5093,7 @@ local UIController = require(script:WaitForChild("UIController"))
 local Effects = require(script:WaitForChild("Effects"))
 local SoundController = require(script:WaitForChild("SoundController"))
 local CombatController = require(script:WaitForChild("CombatController"))
+local InteractController = require(script:WaitForChild("InteractController"))
 
 Remotes.Ensure()
 Hud.Start()
@@ -4997,6 +5102,7 @@ UIController.Start(Hud)
 Effects.Start()
 SoundController.Start()
 CombatController.Start(Hud)
+InteractController.Start(Hud)
 
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
@@ -5611,6 +5717,50 @@ return Hud
         </Item>
         <Item class="ModuleScript" referent="37">
           <Properties>
+            <string name="Name">InteractController</string>
+            <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local InteractController = {}
+
+function InteractController.Start(hud)
+	Remotes.Event("OpenPanel").OnClientEvent:Connect(function(panelName)
+		if typeof(panelName) ~= "string" then
+			return
+		end
+		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" then
+			hud.CloseAllPanels()
+			hud.TogglePanel(panelName)
+			if panelName == "Shop" then
+				hud.Toast("Tap an egg to buy — you have starting cash", "success")
+			end
+		elseif panelName == "BlackMarket" then
+			hud.TogglePanel("Shop")
+			hud.Toast("Black Market shares the egg catalog for now — night bonus mutations!", "info")
+		elseif panelName == "Collection" then
+			hud.TogglePanel("Bag")
+		elseif panelName == "Rebirth" then
+			hud.TogglePanel("More")
+			hud.Toast("Open MORE → Confirm Rebirth when ready", "info")
+		end
+	end)
+
+	Remotes.Event("GuidePulse").OnClientEvent:Connect(function()
+		hud.Toast("Tap SHOP at the bottom → buy a Common Egg", "success")
+		task.delay(0.4, function()
+			hud.CloseAllPanels()
+			hud.TogglePanel("Shop")
+		end)
+	end)
+end
+
+return InteractController
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="38">
+          <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -5668,7 +5818,7 @@ function ShopUI.Start(hud)
 	hint.TextScaled = true
 	hint.TextColor3 = Color3.fromRGB(180, 190, 220)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.Text = "Stand near the Egg Shop to buy"
+	hint.Text = "Tap a rarity below — buys instantly"
 	hint.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
@@ -5714,7 +5864,7 @@ function ShopUI.Start(hud)
 	sell.Font = Enum.Font.GothamBlack
 	sell.TextScaled = true
 	sell.TextColor3 = Color3.fromRGB(180, 255, 200)
-	sell.Text = "SELL ALL (at green pad)"
+	sell.Text = "SELL ALL EGGS NOW"
 	sell.Parent = panel
 	Instance.new("UICorner", sell).CornerRadius = UDim.new(0, 8)
 	sell.MouseButton1Click:Connect(function()
@@ -5733,7 +5883,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--[[
@@ -5811,7 +5961,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">UIController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6104,13 +6254,13 @@ return UIController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="40">
+  <Item class="Workspace" referent="41">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="41">
+    <Item class="Part" referent="42">
       <Properties>
         <string name="Name">Baseplate</string>
         <bool name="Anchored">true</bool>

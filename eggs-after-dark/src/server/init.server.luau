@@ -126,8 +126,13 @@ local function onPlayer(player: Player)
 		TutorialService.Start(player)
 		Remotes.Event("Notify"):FireClient(player, {
 			kind = "info",
-			text = "Day = shop & hatch. Night = heists. Sell at the green pad.",
+			text = "Tap SHOP → buy a Common egg. Hatch it on your nest.",
 		})
+		task.delay(1.2, function()
+			if player.Parent then
+				Remotes.Event("GuidePulse"):FireClient(player)
+			end
+		end)
 	end)
 
 	player.CharacterAdded:Connect(function(character)
@@ -172,6 +177,20 @@ Players.PlayerRemoving:Connect(function(player)
 	LeaderboardService.UpdatePlayer(player)
 	DataService.Release(player)
 	PlotService.Release(player)
+end)
+
+-- Building / pad prompts → open UI
+local ProximityPromptService = game:GetService("ProximityPromptService")
+ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+	if prompt.Name == "OpenShopPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Shop")
+	elseif prompt.Name == "OpenMuseumPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Collection")
+	elseif prompt.Name == "OpenRebirthPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Rebirth")
+	elseif prompt.Name == "OpenBlackMarketPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
+	end
 end)
 
 print(string.format("[%s] server online — v%s (Night Market)", GameInfo.Name, GameInfo.Version))

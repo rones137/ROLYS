@@ -54,7 +54,7 @@ function ShopUI.Start(hud)
 	hint.TextScaled = true
 	hint.TextColor3 = Color3.fromRGB(180, 190, 220)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.Text = "Stand near the Egg Shop to buy"
+	hint.Text = "Tap a rarity below — buys instantly"
 	hint.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
@@ -100,7 +100,7 @@ function ShopUI.Start(hud)
 	sell.Font = Enum.Font.GothamBlack
 	sell.TextScaled = true
 	sell.TextColor3 = Color3.fromRGB(180, 255, 200)
-	sell.Text = "SELL ALL (at green pad)"
+	sell.Text = "SELL ALL EGGS NOW"
 	sell.Parent = panel
 	Instance.new("UICorner", sell).CornerRadius = UDim.new(0, 8)
 	sell.MouseButton1Click:Connect(function()

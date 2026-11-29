@@ -142,13 +142,45 @@ local function buildingShell(parent: Folder, name: string, cf: CFrame, size: Vec
 	local sign = P({
 		Name = "NeonSign",
 		Parent = model,
-		Size = Vector3.new(math.min(16, size.X - 2), 1.5, 0.6),
-		CFrame = cf * CFrame.new(0, size.Y + 1.2, size.Z / 2 + 0.4),
+		Size = Vector3.new(math.min(16, size.X - 2), 2.2, 0.8),
+		CFrame = cf * CFrame.new(0, size.Y + 1.6, size.Z / 2 + 0.5),
 		Color = accent,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
-	pointLight(sign, accent, 2, 18)
+	pointLight(sign, accent, 3, 28)
+	-- Awning + pillars so it reads as a real storefront
+	P({
+		Name = "Awning",
+		Parent = model,
+		Size = Vector3.new(size.X - 2, 0.6, 6),
+		CFrame = cf * CFrame.new(0, size.Y * 0.55, size.Z / 2 + 2),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.15,
+	})
+	for _, side in { -1, 1 } do
+		P({
+			Name = "Pillar",
+			Parent = model,
+			Size = Vector3.new(1.4, size.Y, 1.4),
+			CFrame = cf * CFrame.new(side * (size.X / 2 - 1.2), size.Y / 2, size.Z / 2 - 1),
+			Color = Color3.fromRGB(25, 22, 40),
+			Material = Enum.Material.Metal,
+		})
+	end
+	-- Interior floor glow
+	P({
+		Name = "InteriorGlow",
+		Parent = model,
+		Size = Vector3.new(size.X - 4, 0.2, size.Z - 4),
+		CFrame = cf * CFrame.new(0, 0.7, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.55,
+	})
 	return model, floor, sign
 end
 
@@ -308,7 +340,7 @@ function WorldBuilder.Build()
 		CanCollide = false,
 	})
 
-	-- Neon pathways (cross)
+	-- Neon pathways (cross) + shop guide arrows
 	for _, rot in { 0, 90 } do
 		P({
 			Name = "NeonPath",
@@ -320,6 +352,37 @@ function WorldBuilder.Build()
 			CanCollide = false,
 			Transparency = 0.25,
 		})
+	end
+	for i = 1, 5 do
+		local arrow = P({
+			Name = "ShopArrow",
+			Parent = decorations,
+			Size = Vector3.new(3, 0.4, 5),
+			CFrame = CFrame.new(0, 1.4, -8 - i * 7),
+			Color = GameInfo.Theme.Gold,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		billboard(arrow, "SHOP →", GameInfo.Theme.Gold, 2, 28)
+	end
+	-- Landmark towers so buildings read from a distance
+	for _, spot in {
+		{ CFrame.new(0, 18, -55), GameInfo.Theme.Cyan, "SHOP" },
+		{ CFrame.new(-55, 18, 0), GameInfo.Theme.Magenta, "NIGHT" },
+		{ CFrame.new(55, 18, 0), GameInfo.Theme.Gold, "MUSEUM" },
+		{ CFrame.new(0, 18, 70), GameInfo.Theme.Purple, "REBIRTH" },
+	} do
+		local tower = P({
+			Name = "LandmarkTower",
+			Parent = decorations,
+			Size = Vector3.new(3, 28, 3),
+			CFrame = spot[1],
+			Color = spot[2],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		pointLight(tower, spot[2], 4, 45)
+		billboard(tower, spot[3], spot[2], 16, 40)
 	end
 
 	-- Central plaza
@@ -466,6 +529,14 @@ function WorldBuilder.Build()
 	})
 	shopPad:SetAttribute("Interact", "Shop")
 	billboard(shopPad, "BUY EGGS HERE", GameInfo.Theme.Cyan, 3)
+	local shopPrompt = Instance.new("ProximityPrompt")
+	shopPrompt.Name = "OpenShopPrompt"
+	shopPrompt.ActionText = "Open Shop"
+	shopPrompt.ObjectText = "Egg Shop"
+	shopPrompt.HoldDuration = 0
+	shopPrompt.MaxActivationDistance = 18
+	shopPrompt.RequiresLineOfSight = false
+	shopPrompt.Parent = shopPad
 
 	-- Display eggs in shop windows
 	for i = 1, 5 do
@@ -504,6 +575,14 @@ function WorldBuilder.Build()
 	bmPad:SetAttribute("Interact", "BlackMarket")
 	bmPad:SetAttribute("NightOnly", true)
 	billboard(bmPad, "NIGHT ONLY DEALS", GameInfo.Theme.Magenta, 3)
+	local bmPrompt = Instance.new("ProximityPrompt")
+	bmPrompt.Name = "OpenBlackMarketPrompt"
+	bmPrompt.ActionText = "Browse"
+	bmPrompt.ObjectText = "Black Market"
+	bmPrompt.HoldDuration = 0
+	bmPrompt.MaxActivationDistance = 16
+	bmPrompt.RequiresLineOfSight = false
+	bmPrompt.Parent = bmPad
 
 	-- Collection Museum
 	local museum, _, mSign = buildingShell(
@@ -524,6 +603,14 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Neon,
 	})
 	museumPad:SetAttribute("Interact", "Collection")
+	local museumPrompt = Instance.new("ProximityPrompt")
+	museumPrompt.Name = "OpenMuseumPrompt"
+	museumPrompt.ActionText = "View Collection"
+	museumPrompt.ObjectText = "Museum"
+	museumPrompt.HoldDuration = 0
+	museumPrompt.MaxActivationDistance = 16
+	museumPrompt.RequiresLineOfSight = false
+	museumPrompt.Parent = museumPad
 	for i = 1, 6 do
 		P({
 			Name = "Pedestal",
@@ -567,6 +654,14 @@ function WorldBuilder.Build()
 		Material = Enum.Material.Neon,
 	})
 	rebirthPad:SetAttribute("Interact", "Rebirth")
+	local rebirthPrompt = Instance.new("ProximityPrompt")
+	rebirthPrompt.Name = "OpenRebirthPrompt"
+	rebirthPrompt.ActionText = "Rebirth"
+	rebirthPrompt.ObjectText = "Go Underground"
+	rebirthPrompt.HoldDuration = 0
+	rebirthPrompt.MaxActivationDistance = 16
+	rebirthPrompt.RequiresLineOfSight = false
+	rebirthPrompt.Parent = rebirthPad
 	local att = Instance.new("Attachment")
 	att.Parent = portal
 	local portalFx = Instance.new("ParticleEmitter")

@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "1.0.0",
+	Version = "1.1.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -33,7 +33,7 @@ local GameInfo = {
 
 	-- Plots
 	PlotCount = 8,
-	PlotRadius = 85,
+	PlotRadius = 52,
 
 	-- Data
 	AutosaveSeconds = 60,

@@ -232,16 +232,7 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 		return false, "Claim a nest first"
 	end
 
-	-- Distance check vs shop pad
-	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	local shop = world and world:FindFirstChild("ShopPad", true)
-	if hrp and shop and shop:IsA("BasePart") then
-		if (hrp.Position - shop.Position).Magnitude > GameInfo.ShopPadMaxDistance then
-			return false, "Go to the Egg Shop to buy"
-		end
-	end
+	-- HUD shop is always available (distance check made the game unplayable)
 
 	local folder = plot:FindFirstChild("Eggs")
 	local maxSlots = PlotService.GetMaxSlots(player)
@@ -294,9 +285,7 @@ function EggService.NearSellPad(player: Player): boolean
 end
 
 function EggService.SellEggs(player: Player): (boolean, string?, number?)
-	if not EggService.NearSellPad(player) then
-		return false, "Go to the green SELL pad", 0
-	end
+	-- Allow sell from HUD or sell pad (pad was too easy to miss)
 	local plot = PlotService.GetPlot(player)
 	if not plot then
 		return false, "No nest", 0

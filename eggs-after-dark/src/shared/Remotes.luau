@@ -17,6 +17,7 @@ local REMOTE_EVENTS = {
 	"CarryChanged",
 	"CombatFx",
 	"OpenPanel",
+	"GuidePulse",
 }
 
 local REMOTE_FUNCTIONS = {
