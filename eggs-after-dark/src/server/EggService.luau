@@ -270,6 +270,15 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 		kind = "success",
 		text = "Got " .. (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName .. "!",
 	})
+	-- Physical Emporium ceremony
+	local okFx, EmporiumFX = pcall(function()
+		return require(script.Parent:WaitForChild("EmporiumFX"))
+	end)
+	if okFx and EmporiumFX then
+		task.spawn(function()
+			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
+		end)
+	end
 	return true, "Purchased!"
 end
 

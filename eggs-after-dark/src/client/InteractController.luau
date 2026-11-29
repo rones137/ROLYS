@@ -19,8 +19,8 @@ function InteractController.Start(hud)
 			end
 		elseif panelName == "BlackMarket" then
 			hud.CloseAllPanels()
-			hud.TogglePanel("Shop")
-			hud.Toast("Black Market open — night mutations are hotter!", "info")
+			hud.TogglePanel("BlackMarket")
+			hud.Toast("Black Market — night only deals. Watch your back.", "info")
 		elseif panelName == "Collection" then
 			hud.CloseAllPanels()
 			hud.TogglePanel("Bag")

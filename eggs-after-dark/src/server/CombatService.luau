@@ -57,7 +57,12 @@ function CombatService.TryHit(attacker: Player, targetUserId: number): (boolean,
 		return false, "Bad target"
 	end
 	local now = os.clock()
-	if (lastSwing[attacker.UserId] or 0) + GameInfo.FryingPanCooldownSeconds > now then
+	local cd = GameInfo.FryingPanCooldownSeconds
+	local panUntil = attacker:GetAttribute("NightPanUntil")
+	if typeof(panUntil) == "number" and workspace:GetServerTimeNow() < panUntil then
+		cd *= 0.45
+	end
+	if (lastSwing[attacker.UserId] or 0) + cd > now then
 		return false, "Cooldown"
 	end
 	local target = Players:GetPlayerByUserId(targetUserId)

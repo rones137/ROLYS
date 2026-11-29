@@ -347,6 +347,25 @@ function MapPlaza.SetNightMode(plaza: Folder, isNight: boolean)
 			light.Brightness = if isNight then 4 else 2.5
 			light.Color = if isNight then Color3.fromRGB(200, 120, 255) else GOLD
 		end
+		-- Night cracks on the shell
+		for _, c in plaza:GetChildren() do
+			if c.Name == "NightCrack" then
+				c:Destroy()
+			end
+		end
+		if isNight then
+			for i = 1, 5 do
+				local crack = Instance.new("Part")
+				crack.Name = "NightCrack"
+				crack.Anchored = true
+				crack.CanCollide = false
+				crack.Size = Vector3.new(0.25, 3 + i * 0.4, 0.25)
+				crack.Material = Enum.Material.Neon
+				crack.Color = Color3.fromRGB(255, 100, 200)
+				crack.CFrame = body.CFrame * CFrame.new((i - 3) * 1.4, 0, 4.5) * CFrame.Angles(0, 0, math.rad(15 * i))
+				crack.Parent = plaza
+			end
+		end
 	end
 end
 

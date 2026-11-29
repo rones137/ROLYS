@@ -307,6 +307,94 @@ function MapBuildings.Build(world: Folder)
 		end
 	end)
 
+	-- Three physical purchase stations
+	for i = 1, 3 do
+		local station = MapUtil.Part({
+			Name = "PurchaseStation" .. i,
+			Parent = emporium,
+			Size = Vector3.new(6, 4, 4),
+			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 3, 18),
+			Color = Color3.fromRGB(40, 80, 110),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+		station:SetAttribute("Interact", "Shop")
+		MapUtil.Label(station, "BUY STATION " .. i, GameInfo.Theme.Cyan, 3, 28)
+		MapUtil.Prompt(station, "OpenShopPrompt", "Buy Eggs", "Station " .. i, 14)
+		MapUtil.Part({
+			Name = "StationLight",
+			Parent = emporium,
+			Size = Vector3.new(5, 0.4, 3),
+			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 5.5, 18),
+			Color = GameInfo.Theme.Cyan,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+
+	-- Hatch preview room
+	MapUtil.Part({
+		Name = "HatchPreviewFloor",
+		Parent = emporium,
+		Size = Vector3.new(18, 1, 14),
+		CFrame = empCF * CFrame.new(22, 1, -16),
+		Color = Color3.fromRGB(45, 40, 70),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewGlass",
+		Parent = emporium,
+		Size = Vector3.new(16, 8, 0.4),
+		CFrame = empCF * CFrame.new(22, 5, -9),
+		Color = Color3.fromRGB(160, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
+		CanCollide = false,
+	})
+	MapUtil.Label(emporium:FindFirstChild("HatchPreviewFloor") :: BasePart, "HATCH PREVIEW", GameInfo.Theme.Gold, 6, 32)
+	MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+
+	-- Rare eggs locked case
+	local locked = MapUtil.Part({
+		Name = "LockedRareCase",
+		Parent = emporium,
+		Size = Vector3.new(10, 8, 6),
+		CFrame = empCF * CFrame.new(-22, 5, -8),
+		Color = Color3.fromRGB(80, 40, 100),
+		Material = Enum.Material.Glass,
+		Transparency = 0.4,
+		CanCollide = true,
+	})
+	MapUtil.Label(locked, "LOCKED — REBIRTH TO UNLOCK", GameInfo.Theme.Magenta, 5, 32)
+	MapUtil.EggShape(emporium, empCF * CFrame.new(-22, 5, -8), 1.4, GameInfo.Theme.Magenta)
+
+	-- Delivery arm (animated on purchase)
+	local arm = MapUtil.Part({
+		Name = "DeliveryArm",
+		Parent = emporium,
+		Size = Vector3.new(1.5, 1.5, 10),
+		CFrame = empCF * CFrame.new(-10, 6, 8),
+		Color = Color3.fromRGB(90, 90, 100),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	})
+	arm:SetAttribute("HomeCF", arm.CFrame)
+
+	-- Flash lights for purchase
+	for i = 1, 4 do
+		local flash = MapUtil.Part({
+			Name = "PurchaseFlash" .. i,
+			Parent = emporium,
+			Size = Vector3.new(2, 2, 2),
+			CFrame = empCF * CFrame.new(-15 + i * 6, 10, 5),
+			Color = GameInfo.Theme.Gold,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.85,
+		})
+		flash:SetAttribute("PurchaseFlash", true)
+	end
+
 	-- Back room
 	MapUtil.Part({
 		Name = "BackRoomFloor",
@@ -325,6 +413,16 @@ function MapBuildings.Build(world: Folder)
 		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
 		Transparency = 0.65,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "UnderLabGlow",
+		Parent = emporium,
+		Size = Vector3.new(24, 6, 16),
+		CFrame = empCF * CFrame.new(0, -4, 5),
+		Color = GameInfo.Theme.Purple,
+		Material = Enum.Material.Neon,
+		Transparency = 0.7,
 		CanCollide = false,
 	})
 

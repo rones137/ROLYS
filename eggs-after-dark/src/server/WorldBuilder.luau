@@ -16,6 +16,8 @@ local MapBuildings = require(script.Parent.MapBuildings)
 local MapPlots = require(script.Parent.MapPlots)
 local MapDistricts = require(script.Parent.MapDistricts)
 local MapExtras = require(script.Parent.MapExtras)
+local MapLife = require(script.Parent.MapLife)
+local MapBlackMarket = require(script.Parent.MapBlackMarket)
 
 local WorldBuilder = {}
 
@@ -104,6 +106,11 @@ function WorldBuilder.Build()
 	print("[EggsAfterDark] Phase 5: Sky Nest, sewers, secrets...")
 	MapExtras.BuildAll(world)
 
+	print("[EggsAfterDark] Phase 5b: Neon District + Black Market + city life...")
+	MapLife.Build(world)
+	local interactiveFolder = world:FindFirstChild("InteractiveObjects")
+	MapBlackMarket.Build(world, interactiveFolder)
+
 	print("[EggsAfterDark] Phase 6: Lighting...")
 	setupLighting()
 
@@ -123,6 +130,7 @@ function WorldBuilder.Build()
 		goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 	end
 
+	world:SetAttribute("MapVersion", 3)
 	print("[EggsAfterDark] Egg City build complete.")
 	return world
 end
@@ -133,17 +141,29 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
 	local isNight = phase == GameInfo.Phases.Night
 
-	-- Toggle NightLight parts
 	if world then
 		for _, desc in world:GetDescendants() do
 			if desc:IsA("BasePart") and desc:GetAttribute("NightLight") then
 				local light = desc:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Brightness = if isNight then light.Brightness * 1.05 + 0.8 else math.max(0.6, light.Brightness * 0.7)
 					light.Enabled = true
+					light.Brightness = if isNight then 2.4 else 1.0
 				end
 				if desc.Material == Enum.Material.Neon then
-					desc.Transparency = if isNight then math.max(0, desc.Transparency - 0.1) else math.min(0.5, desc.Transparency + 0.05)
+					desc.Transparency = if isNight then math.min(desc.Transparency, 0.15) else math.max(desc.Transparency, 0.35)
+				end
+			end
+			-- NightOnly interact prompts
+			if desc:IsA("ProximityPrompt") then
+				local parent = desc.Parent
+				if parent and parent:GetAttribute("NightOnly") then
+					desc.Enabled = isNight
+				end
+			end
+			if desc:IsA("BasePart") and desc:GetAttribute("NightOnly") then
+				local prompt = desc:FindFirstChildOfClass("ProximityPrompt")
+				if prompt then
+					prompt.Enabled = isNight
 				end
 			end
 		end
@@ -153,56 +173,57 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 			MapPlaza.SetNightMode(plaza, isNight)
 		end
 
-		-- Black market visual open/close
-		local bm = world:FindFirstChild("BlackMarketPad", true)
-		if bm and bm:IsA("BasePart") then
-			bm.Transparency = if isNight then 0 else 0.45
-			local prompt = bm:FindFirstChildOfClass("ProximityPrompt")
-			if prompt then
-				prompt.Enabled = isNight
+		for _, bm in world:GetDescendants() do
+			if bm.Name == "BlackMarketPad" and bm:IsA("BasePart") then
+				bm.Transparency = if isNight then 0 else 0.5
+				local prompt = bm:FindFirstChildOfClass("ProximityPrompt")
+				if prompt then
+					prompt.Enabled = isNight
+				end
 			end
 		end
-	end
 
-	-- All fireflies
-	if world then
 		for _, desc in world:GetDescendants() do
 			if desc:IsA("ParticleEmitter") and desc.Name == "Fireflies" then
 				desc.Enabled = isNight
 			end
 		end
+
+		MapLife.ApplyNight(world, isNight)
 	end
 
 	if isNight then
 		Lighting.ClockTime = 0.15
-		Lighting.Brightness = 0.5
+		Lighting.Brightness = 0.45
 		Lighting.Ambient = Color3.fromRGB(25, 15, 50)
 		Lighting.OutdoorAmbient = Color3.fromRGB(40, 25, 70)
 		if atmosphere then
-			atmosphere.Density = 0.4
+			atmosphere.Density = 0.42
 			atmosphere.Color = Color3.fromRGB(50, 25, 90)
-			atmosphere.Haze = 1.6
+			atmosphere.Haze = 1.7
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.28
-			cc.Contrast = 0.16
+			cc.Saturation = 0.3
+			cc.Contrast = 0.18
 			cc.TintColor = Color3.fromRGB(180, 140, 255)
 		end
 	else
 		Lighting.ClockTime = 14
-		Lighting.Brightness = 2.4
-		Lighting.Ambient = Color3.fromRGB(90, 95, 110)
-		Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
+		Lighting.Brightness = 2.5
+		Lighting.Ambient = Color3.fromRGB(95, 100, 115)
+		Lighting.OutdoorAmbient = Color3.fromRGB(115, 120, 135)
 		if atmosphere then
-			atmosphere.Density = 0.22
-			atmosphere.Color = Color3.fromRGB(180, 200, 230)
-			atmosphere.Haze = 0.35
+			atmosphere.Density = 0.2
+			atmosphere.Color = Color3.fromRGB(180, 205, 235)
+			atmosphere.Haze = 0.3
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.12
-			cc.Contrast = 0.06
+			cc.Saturation = 0.14
+			cc.Contrast = 0.05
 			cc.TintColor = Color3.fromRGB(255, 255, 255)
 		end
+		-- Clear event beam daytime
+		WorldBuilder.ApplyEventBeam(nil)
 	end
 end
 
@@ -215,6 +236,14 @@ function WorldBuilder.ApplyEventTint(color: Color3?, fogDensity: number?)
 	if atmosphere and fogDensity then
 		atmosphere.Density = fogDensity
 	end
+end
+
+function WorldBuilder.ApplyEventBeam(color: Color3?)
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return
+	end
+	MapLife.ApplyEventBeam(world, color)
 end
 
 return WorldBuilder

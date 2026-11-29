@@ -235,6 +235,44 @@ function MapExtras.BuildSkyNest(world: Folder)
 		end
 	end)
 
+	-- Event-only bridge (mostly invisible until Sky Nest event)
+	local bridge = MapUtil.Part({
+		Name = "EventBridge",
+		Parent = folder,
+		Size = Vector3.new(10, 1.5, 80),
+		CFrame = CFrame.new(0, 35, -300),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.85,
+	})
+	bridge:SetAttribute("EventBridge", true)
+
+	-- Hidden treasure room under island
+	MapUtil.Part({
+		Name = "DragonCave",
+		Parent = folder,
+		Size = Vector3.new(24, 12, 20),
+		CFrame = CFrame.new(cx - 15, cy - 5, cz - 10),
+		Color = Color3.fromRGB(40, 30, 60),
+		CanCollide = true,
+	})
+	local treasure = MapUtil.EggShape(folder, CFrame.new(cx - 15, cy - 2, cz - 10), 2, GOLD, Color3.fromRGB(255, 240, 180))
+	treasure.Name = "HiddenEgg_DragonCave"
+	if treasure.PrimaryPart then
+		treasure.PrimaryPart:SetAttribute("SecretId", "DragonCave")
+	end
+
+	-- Crystal side cave on sky nest
+	MapUtil.Part({
+		Name = "SkyCrystalCave",
+		Parent = folder,
+		Size = Vector3.new(16, 10, 18),
+		CFrame = CFrame.new(cx + 30, cy + 14, cz - 20),
+		Color = Color3.fromRGB(50, 40, 90),
+		CanCollide = true,
+	})
+
 	MapUtil.SignPost(folder, CFrame.new(10, 1, -270), "SKY NEST ↑", GOLD)
 	return folder
 end
@@ -255,6 +293,7 @@ function MapExtras.BuildSewers(world: Folder)
 		{ CFrame.new(80, y, -40), Vector3.new(12, 10, 80) },
 	}
 	for i, t in tunnels do
+		-- Visual shell only (non-colliding) so players walk the floor
 		MapUtil.Part({
 			Name = "Tunnel" .. i,
 			Parent = folder,
@@ -262,9 +301,10 @@ function MapExtras.BuildSewers(world: Folder)
 			CFrame = t[1],
 			Color = Color3.fromRGB(55, 55, 60),
 			Material = Enum.Material.Concrete,
-			CanCollide = true,
+			CanCollide = false,
+			Transparency = 0.15,
 		})
-		-- Walkable floor inset
+		-- Walkable floor + side walls
 		MapUtil.Part({
 			Name = "TunnelFloor" .. i,
 			Parent = folder,
@@ -273,6 +313,41 @@ function MapExtras.BuildSewers(world: Folder)
 			Color = Color3.fromRGB(40, 45, 50),
 			CanCollide = true,
 		})
+		if t[2].X > t[2].Z then
+			MapUtil.Part({
+				Name = "TunnelWallN",
+				Parent = folder,
+				Size = Vector3.new(t[2].X, t[2].Y - 2, 1),
+				CFrame = t[1] * CFrame.new(0, 0, -t[2].Z / 2 + 0.5),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "TunnelWallS",
+				Parent = folder,
+				Size = Vector3.new(t[2].X, t[2].Y - 2, 1),
+				CFrame = t[1] * CFrame.new(0, 0, t[2].Z / 2 - 0.5),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+		else
+			MapUtil.Part({
+				Name = "TunnelWallW",
+				Parent = folder,
+				Size = Vector3.new(1, t[2].Y - 2, t[2].Z),
+				CFrame = t[1] * CFrame.new(-t[2].X / 2 + 0.5, 0, 0),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "TunnelWallE",
+				Parent = folder,
+				Size = Vector3.new(1, t[2].Y - 2, t[2].Z),
+				CFrame = t[1] * CFrame.new(t[2].X / 2 - 0.5, 0, 0),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+		end
 		-- Water channel
 		MapUtil.Part({
 			Name = "Channel" .. i,
@@ -340,11 +415,11 @@ function MapExtras.BuildSewers(world: Folder)
 		CanCollide = true,
 	})
 
-	-- Entrances (teleport pads at surface)
+	-- Walkable stair wells (not instant teleports) + optional hatch prompt
 	local entrances = {
-		{ Name = "SewerEntrance_NightMarket", Pos = Vector3.new(15, 1.5, 130), Dest = CFrame.new(0, y + 2, 60) },
-		{ Name = "SewerEntrance_Museum", Pos = Vector3.new(-130, 1.5, 15), Dest = CFrame.new(-80, y + 2, 0) },
-		{ Name = "SewerEntrance_Outer", Pos = Vector3.new(0, 1.5, 200), Dest = CFrame.new(0, y + 2, 0) },
+		{ Name = "SewerEntrance_NightMarket", Pos = Vector3.new(15, 1.5, 130), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 60) },
+		{ Name = "SewerEntrance_Museum", Pos = Vector3.new(-130, 1.5, 15), Dir = Vector3.new(1, 0, 0), Dest = CFrame.new(-80, y + 2, 0) },
+		{ Name = "SewerEntrance_Outer", Pos = Vector3.new(0, 1.5, 200), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 0) },
 	}
 	for _, e in entrances do
 		local hatch = MapUtil.Part({
@@ -357,7 +432,19 @@ function MapExtras.BuildSewers(world: Folder)
 			CanCollide = true,
 		})
 		MapUtil.Label(hatch, "SEWER ENTRANCE", Color3.fromRGB(160, 160, 170), 2, 24)
-		local p = MapUtil.Prompt(hatch, "EnterSewer", "Enter Sewers", "Hatch", 12)
+		-- Stairs down
+		for step = 1, 12 do
+			MapUtil.Part({
+				Name = "SewerStair",
+				Parent = folder,
+				Size = Vector3.new(7, 0.5, 3),
+				CFrame = CFrame.new(e.Pos + e.Dir * (step * 2) + Vector3.new(0, -step * 1.4, 0)),
+				Color = Color3.fromRGB(50, 55, 60),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
+		end
+		local p = MapUtil.Prompt(hatch, "EnterSewer", "Drop In", "Sewer Hatch", 12)
 		local dest = e.Dest
 		p.Triggered:Connect(function(player)
 			local char = player.Character
@@ -367,6 +454,59 @@ function MapExtras.BuildSewers(world: Folder)
 			end
 		end)
 	end
+
+	-- Rats
+	for i = 1, 6 do
+		local rat = MapUtil.Part({
+			Name = "Rat",
+			Parent = folder,
+			Size = Vector3.new(1.5, 0.8, 2.5),
+			CFrame = CFrame.new(math.cos(i) * 30, y - 2, math.sin(i) * 20),
+			Color = Color3.fromRGB(60, 50, 45),
+			CanCollide = false,
+		})
+		MapUtil.Label(rat, "rat", Color3.fromRGB(180, 160, 140), 1.5, 18)
+	end
+
+	-- Trap plate
+	local trap = MapUtil.Part({
+		Name = "SewerTrap",
+		Parent = folder,
+		Size = Vector3.new(10, 0.5, 10),
+		CFrame = CFrame.new(-30, y - 3.5, 20),
+		Color = Color3.fromRGB(80, 20, 20),
+		Material = Enum.Material.Neon,
+		CanCollide = true,
+	})
+	MapUtil.Label(trap, "UNSTABLE FLOOR", Color3.fromRGB(255, 80, 80), 2, 24)
+	trap.Touched:Connect(function(hit)
+		local char = hit.Parent
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 8
+			task.delay(2, function()
+				if hum.Parent then
+					hum.WalkSpeed = 16
+				end
+			end)
+		end
+	end)
+
+	-- Locked door dead-end
+	MapUtil.Part({
+		Name = "LockedDoor",
+		Parent = folder,
+		Size = Vector3.new(8, 9, 1),
+		CFrame = CFrame.new(-60, y, -40),
+		Color = Color3.fromRGB(30, 30, 35),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	})
+	MapUtil.Label(folder:FindFirstChild("LockedDoor") :: BasePart, "LOCKED", Color3.fromRGB(150, 150, 160), 5, 28)
+
+	-- Tag golden chest as secret
+	chest:SetAttribute("SecretId", "SewerChest")
+	MapUtil.Prompt(chest, "ClaimSecret", "Open Chest", "Golden Chest", 10)
 
 	-- Exit pad underground
 	local exitPad = MapUtil.Part({
@@ -406,13 +546,29 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 		CanCollide = true,
 	})
 	MapUtil.Label(room, "DEV ROOM — THANKS FOR PLAYING", GOLD, 6, 36)
-	MapUtil.EggShape(secrets, CFrame.new(-150, 4, -30), 1.5, Color3.fromRGB(255, 100, 200)).Name = "HiddenEgg_Dev"
+	local devEgg = MapUtil.EggShape(secrets, CFrame.new(-150, 4, -30), 1.5, Color3.fromRGB(255, 100, 200))
+	devEgg.Name = "HiddenEgg_Dev"
 
 	-- Rooftop egg on emporium area
-	MapUtil.EggShape(secrets, CFrame.new(0, 28, -115), 1.2, GOLD).Name = "HiddenEgg_Rooftop"
+	local roofEgg = MapUtil.EggShape(secrets, CFrame.new(0, 28, -115), 1.2, GOLD)
+	roofEgg.Name = "HiddenEgg_Rooftop"
+
+	-- Abandoned nest marker in forest (extra)
+	local abandoned = MapUtil.Part({
+		Name = "AbandonedNest",
+		Parent = secrets,
+		Size = Vector3.new(10, 2, 10),
+		CFrame = CFrame.new(-320, 2, -200),
+		Color = Color3.fromRGB(120, 90, 50),
+		Material = Enum.Material.Grass,
+		CanCollide = true,
+	})
+	abandoned:SetAttribute("SecretId", "AbandonedNest")
+	MapUtil.Label(abandoned, "ABANDONED NEST", Color3.fromRGB(200, 180, 120), 3, 28)
+	MapUtil.Prompt(abandoned, "ClaimSecret", "Search Nest", "Abandoned", 12)
 
 	-- Alley secret NPC spot
-	MapUtil.Part({
+	local alley = MapUtil.Part({
 		Name = "SecretAlley",
 		Parent = secrets,
 		Size = Vector3.new(8, 8, 20),
@@ -420,7 +576,9 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 		Color = Color3.fromRGB(35, 25, 45),
 		CanCollide = true,
 	})
-	MapUtil.Label(secrets:FindFirstChild("SecretAlley") :: BasePart, "???", PURPLE, 5, 28)
+	alley:SetAttribute("SecretId", "SecretNPC")
+	MapUtil.Label(alley, "??? NPC", PURPLE, 5, 28)
+	MapUtil.Prompt(alley, "ClaimSecret", "Talk", "Shadow Figure", 12)
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decorations"

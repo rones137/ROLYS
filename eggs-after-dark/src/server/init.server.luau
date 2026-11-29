@@ -92,6 +92,23 @@ TutorialService.Init({
 	DataService = DataService,
 })
 
+local SecretsService = require(script:WaitForChild("SecretsService"))
+SecretsService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
+	EggService = EggService,
+	PlotService = PlotService,
+})
+
+local BlackMarketService = require(script:WaitForChild("BlackMarketService"))
+BlackMarketService.Init({
+	CycleService = CycleService,
+	PlayerService = PlayerService,
+	EggService = EggService,
+	PlotService = PlotService,
+	DataService = DataService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {
@@ -192,6 +209,13 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
 	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
+	elseif prompt.Name == "EnterBlackMarket" then
+		local CycleService = require(script:WaitForChild("CycleService"))
+		if CycleService.IsNight() then
+			Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
+		else
+			Remotes.Event("Notify"):FireClient(player, { kind = "error", text = "Black Market opens at night only" })
+		end
 	end
 end)
 

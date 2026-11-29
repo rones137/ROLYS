@@ -115,6 +115,101 @@ function ShopUI.Start(hud)
 	end)
 
 	hud.RegisterPanel("Shop", panel)
+
+	----------------------------------------------------------------
+	-- Black Market night panel
+	----------------------------------------------------------------
+	local bm = Instance.new("Frame")
+	bm.Name = "BlackMarketPanel"
+	bm.AnchorPoint = Vector2.new(0.5, 0.5)
+	bm.Position = UDim2.fromScale(0.5, 0.52)
+	bm.Size = UDim2.new(0, 360, 0, 460)
+	bm.BackgroundColor3 = Color3.fromRGB(28, 10, 24)
+	bm.Visible = false
+	bm.ZIndex = 60
+	bm.Parent = gui
+	Instance.new("UICorner", bm).CornerRadius = UDim.new(0, 14)
+	local bmStroke = Instance.new("UIStroke")
+	bmStroke.Color = Color3.fromRGB(255, 60, 180)
+	bmStroke.Thickness = 3
+	bmStroke.Parent = bm
+
+	local bmTitle = Instance.new("TextLabel")
+	bmTitle.BackgroundTransparency = 1
+	bmTitle.Size = UDim2.new(1, -56, 0, 40)
+	bmTitle.Position = UDim2.new(0, 12, 0, 8)
+	bmTitle.Font = Enum.Font.GothamBlack
+	bmTitle.TextScaled = true
+	bmTitle.TextColor3 = Color3.fromRGB(255, 100, 180)
+	bmTitle.TextXAlignment = Enum.TextXAlignment.Left
+	bmTitle.Text = "BLACK MARKET"
+	bmTitle.Parent = bm
+
+	local bmClose = Instance.new("TextButton")
+	bmClose.Size = UDim2.new(0, 36, 0, 36)
+	bmClose.Position = UDim2.new(1, -44, 0, 8)
+	bmClose.BackgroundColor3 = Color3.fromRGB(50, 20, 40)
+	bmClose.Text = "X"
+	bmClose.Font = Enum.Font.GothamBlack
+	bmClose.TextScaled = true
+	bmClose.TextColor3 = Color3.fromRGB(255, 200, 200)
+	bmClose.Parent = bm
+	Instance.new("UICorner", bmClose).CornerRadius = UDim.new(0, 8)
+	bmClose.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
+
+	local bmHint = Instance.new("TextLabel")
+	bmHint.BackgroundTransparency = 1
+	bmHint.Position = UDim2.new(0, 12, 0, 48)
+	bmHint.Size = UDim2.new(1, -24, 0, 28)
+	bmHint.Font = Enum.Font.Gotham
+	bmHint.TextScaled = true
+	bmHint.TextColor3 = Color3.fromRGB(220, 160, 200)
+	bmHint.Text = "Night only. Escape tunnel behind you."
+	bmHint.Parent = bm
+
+	local bmList = Instance.new("ScrollingFrame")
+	bmList.BackgroundTransparency = 1
+	bmList.Position = UDim2.new(0, 10, 0, 84)
+	bmList.Size = UDim2.new(1, -20, 1, -100)
+	bmList.ScrollBarThickness = 5
+	bmList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	bmList.CanvasSize = UDim2.new()
+	bmList.Parent = bm
+	Instance.new("UIListLayout", bmList).Padding = UDim.new(0, 6)
+
+	local deals = {
+		{ Id = "RiskyEpic", Text = "Risky Epic Egg  $180", Color = Color3.fromRGB(180, 90, 255) },
+		{ Id = "StolenLegendary", Text = "Hot Legendary  $420", Color = Color3.fromRGB(255, 190, 60) },
+		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
+		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
+		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
+	}
+	for i, deal in deals do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, 0, 0, 48)
+		btn.BackgroundColor3 = Color3.fromRGB(40, 18, 35)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.TextColor3 = deal.Color
+		btn.Text = deal.Text
+		btn.LayoutOrder = i
+		btn.Parent = bmList
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+		btn.MouseButton1Click:Connect(function()
+			local ok, result = pcall(function()
+				return Remotes.Function("BuyBlackMarket"):InvokeServer(deal.Id)
+			end)
+			if ok and typeof(result) == "table" then
+				hud.Toast(result.message or "", result.ok and "success" or "error")
+			else
+				hud.Toast("Deal failed", "error")
+			end
+		end)
+	end
+
+	hud.RegisterPanel("BlackMarket", bm)
 end
 
 return ShopUI

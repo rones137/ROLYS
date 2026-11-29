@@ -390,16 +390,17 @@ return EggModelFactory
 			Id = "BloodMoon",
 			DisplayName = "BLOOD MOON",
 			Description = "Eggs worth more. Steals are faster. Risk is high.",
-			Weight = 14,
+			Weight = 12,
 			EggValueMult = 2,
 			StealHoldMult = 0.5,
 			Tint = Color3.fromRGB(180, 30, 40),
+			Beam = true,
 		},
 		{
 			Id = "Blackout",
 			DisplayName = "BLACKOUT",
 			Description = "City lights die. Nest lights only. Stay sharp.",
-			Weight = 12,
+			Weight = 10,
 			BrightnessMult = 0.35,
 			Tint = Color3.fromRGB(20, 20, 40),
 		},
@@ -407,7 +408,7 @@ return EggModelFactory
 			Id = "FogNight",
 			DisplayName = "FOG NIGHT",
 			Description = "Names fade in the mist. Rare loot may appear.",
-			Weight = 12,
+			Weight = 10,
 			FogDensity = 0.55,
 			Tint = Color3.fromRGB(80, 90, 120),
 		},
@@ -415,39 +416,42 @@ return EggModelFactory
 			Id = "DoubleTrouble",
 			DisplayName = "DOUBLE TROUBLE",
 			Description = "Steal rewards up. Guards get spicy.",
-			Weight = 12,
+			Weight = 10,
 			StealRewardMult = 2,
 			Tint = Color3.fromRGB(255, 100, 40),
 		},
 		{
 			Id = "GoldenHour",
-			DisplayName = "GOLDEN HOUR",
-			Description = "A Golden Egg event may spawn in the plaza.",
+			DisplayName = "GOLDEN RUSH",
+			Description = "Golden eggs spawn in the plaza AND arena!",
 			Weight = 10,
 			SpawnGoldenEgg = true,
+			SpawnArenaGolden = true,
 			Tint = Color3.fromRGB(255, 200, 60),
+			Beam = true,
 		},
 		{
 			Id = "LuckyNight",
 			DisplayName = "LUCKY NIGHT",
 			Description = "Mutation odds boosted for hatches tonight.",
-			Weight = 12,
+			Weight = 10,
 			MutationLuck = 1.5,
 			Tint = Color3.fromRGB(120, 255, 180),
 		},
 		{
 			Id = "EggRain",
 			DisplayName = "EGG RAIN",
-			Description = "Eggs fall across the city. Grab them!",
-			Weight = 10,
+			Description = "Eggs fall across the Event Arena. Grab them!",
+			Weight = 11,
 			SpawnEggRain = true,
+			ArenaCentered = true,
 			Tint = Color3.fromRGB(255, 160, 220),
 		},
 		{
 			Id = "PowerSurge",
 			DisplayName = "POWER SURGE",
 			Description = "Temporary speed boosts crackle through the streets.",
-			Weight = 10,
+			Weight = 8,
 			SpeedBoost = 1.25,
 			Tint = Color3.fromRGB(80, 200, 255),
 		},
@@ -455,9 +459,43 @@ return EggModelFactory
 			Id = "SecuritySweep",
 			DisplayName = "SECURITY SWEEP",
 			Description = "Patrols increase. Safe zones matter.",
-			Weight = 8,
+			Weight = 7,
 			ExtraGuards = true,
 			Tint = Color3.fromRGB(255, 80, 80),
+		},
+		{
+			Id = "SkyNestLegend",
+			DisplayName = "SKY NEST AWAKENING",
+			Description = "A legendary egg appears on Sky Nest — RUSH NORTH!",
+			Weight = 8,
+			SpawnSkyLegendary = true,
+			WakeDragon = true,
+			Tint = Color3.fromRGB(180, 120, 255),
+			Beam = true,
+		},
+		{
+			Id = "MeteorEggs",
+			DisplayName = "METEOR EGGS",
+			Description = "Meteorites crash into the arena revealing eggs!",
+			Weight = 8,
+			SpawnMeteorEggs = true,
+			Tint = Color3.fromRGB(255, 120, 40),
+		},
+		{
+			Id = "KingOfNest",
+			DisplayName = "KING OF THE NEST",
+			Description = "Hold the arena center to earn cash pulses!",
+			Weight = 7,
+			KingOfNest = true,
+			Tint = Color3.fromRGB(255, 220, 100),
+		},
+		{
+			Id = "ChickenChaos",
+			DisplayName = "CHICKEN CHAOS",
+			Description = "Giant chickens stampede the arena!",
+			Weight = 6,
+			ChickenChaos = true,
+			Tint = Color3.fromRGB(255, 200, 80),
 		},
 	},
 }
@@ -500,7 +538,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.0.0",
+	Version = "2.1.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -736,6 +774,7 @@ function GameInfo.DefaultProfile()
 		Settings = { SkipHatchAnim = false, Music = true, Sfx = true },
 		TutorialDone = false,
 		Title = "Egg Employee",
+		Secrets = {},
 		Stats = {
 			Hatched = 0,
 			Sold = 0,
@@ -906,6 +945,7 @@ local REMOTE_FUNCTIONS = {
 	"GetCollection",
 	"GetLeaderboards",
 	"UseFryingPan",
+	"BuyBlackMarket",
 }
 
 local Remotes = {}
@@ -1070,6 +1110,23 @@ TutorialService.Init({
 	DataService = DataService,
 })
 
+local SecretsService = require(script:WaitForChild("SecretsService"))
+SecretsService.Init({
+	PlayerService = PlayerService,
+	DataService = DataService,
+	EggService = EggService,
+	PlotService = PlotService,
+})
+
+local BlackMarketService = require(script:WaitForChild("BlackMarketService"))
+BlackMarketService.Init({
+	CycleService = CycleService,
+	PlayerService = PlayerService,
+	EggService = EggService,
+	PlotService = PlotService,
+	DataService = DataService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {
@@ -1170,6 +1227,13 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
 	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
+	elseif prompt.Name == "EnterBlackMarket" then
+		local CycleService = require(script:WaitForChild("CycleService"))
+		if CycleService.IsNight() then
+			Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
+		else
+			Remotes.Event("Notify"):FireClient(player, { kind = "error", text = "Black Market opens at night only" })
+		end
 	end
 end)
 
@@ -1177,6 +1241,155 @@ print(string.format("[%s] server online — v%s (Egg City — The Neon Nest)", G
 ]]></string>
       </Properties>
       <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">BlackMarketService</string>
+          <string name="Source"><![CDATA[-- Night-only black market deals: risky eggs, buffs, tools (temporary).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
+
+local BlackMarketService = {}
+
+local CycleService
+local PlayerService
+local EggService
+local PlotService
+local DataService
+
+local DEALS = {
+	{
+		Id = "RiskyEpic",
+		DisplayName = "Risky Epic Egg",
+		Price = 180,
+		Kind = "egg",
+		Rarity = "Epic",
+		MutationLuck = 2,
+	},
+	{
+		Id = "StolenLegendary",
+		DisplayName = "Hot Legendary",
+		Price = 420,
+		Kind = "egg",
+		Rarity = "Legendary",
+		MutationLuck = 1.5,
+	},
+	{
+		Id = "SpeedBuff",
+		DisplayName = "Night Speed Shot",
+		Price = 80,
+		Kind = "buff",
+		Speed = 22,
+		Duration = 45,
+	},
+	{
+		Id = "MysteryBox",
+		DisplayName = "Mystery Box",
+		Price = 120,
+		Kind = "mystery",
+	},
+	{
+		Id = "NightPan",
+		DisplayName = "Shadow Pan Charge",
+		Price = 60,
+		Kind = "tool",
+	},
+}
+
+function BlackMarketService.GetDeals()
+	return DEALS
+end
+
+function BlackMarketService.Buy(player: Player, dealId: string): (boolean, string?)
+	if not CycleService.IsNight() then
+		return false, "Black Market is closed until night"
+	end
+	local deal = nil
+	for _, d in DEALS do
+		if d.Id == dealId then
+			deal = d
+			break
+		end
+	end
+	if not deal then
+		return false, "Unknown deal"
+	end
+	if not PlayerService.SpendCash(player, deal.Price) then
+		return false, "Need $" .. deal.Price
+	end
+
+	if deal.Kind == "egg" then
+		local plot = PlotService.GetPlot(player)
+		if not plot then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Claim a nest first"
+		end
+		local mutationId = Mutations.Roll(nil, deal.MutationLuck or 1)
+		local rarity = GameInfo.GetRarity(deal.Rarity)
+		local mutation = Mutations.Get(mutationId)
+		local value = math.floor(rarity.BaseValue * mutation.Multiplier)
+		local egg = EggService.CreateEggOnPlot(plot, deal.Rarity, mutationId, value)
+		if not egg then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Nest full"
+		end
+		return true, "Shady egg acquired: " .. rarity.DisplayName
+	elseif deal.Kind == "buff" then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = deal.Speed or 20
+			task.delay(deal.Duration or 30, function()
+				if hum.Parent then
+					hum.WalkSpeed = 16
+				end
+			end)
+		end
+		return true, "Speed buff active!"
+	elseif deal.Kind == "mystery" then
+		local roll = math.random()
+		if roll < 0.4 then
+			PlayerService.AddCash(player, 200)
+			return true, "Mystery: +$200!"
+		elseif roll < 0.75 then
+			local plot = PlotService.GetPlot(player)
+			if plot then
+				EggService.CreateEggOnPlot(plot, "Rare", "Golden", 200)
+			end
+			return true, "Mystery: Golden Rare egg!"
+		else
+			return true, "Mystery: empty box... Vex laughs."
+		end
+	elseif deal.Kind == "tool" then
+		-- Shorter frying pan cooldown via attribute
+		player:SetAttribute("NightPanUntil", workspace:GetServerTimeNow() + 60)
+		return true, "Shadow Pan charged for 60s (faster swings)"
+	end
+	return false, "Deal failed"
+end
+
+function BlackMarketService.Init(deps)
+	CycleService = deps.CycleService
+	PlayerService = deps.PlayerService
+	EggService = deps.EggService
+	PlotService = deps.PlotService
+	DataService = deps.DataService
+
+	Remotes.Function("BuyBlackMarket").OnServerInvoke = function(player, dealId)
+		if typeof(dealId) ~= "string" then
+			return { ok = false, message = "Bad request" }
+		end
+		local ok, message = BlackMarketService.Buy(player, dealId)
+		return { ok = ok, message = message }
+	end
+end
+
+return BlackMarketService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">CollectionService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1254,7 +1467,7 @@ return CollectionService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">CombatService</string>
           <string name="Source"><![CDATA[-- Frying Pan: non-lethal tag tool. Replaces proximity busting.
@@ -1316,7 +1529,12 @@ function CombatService.TryHit(attacker: Player, targetUserId: number): (boolean,
 		return false, "Bad target"
 	end
 	local now = os.clock()
-	if (lastSwing[attacker.UserId] or 0) + GameInfo.FryingPanCooldownSeconds > now then
+	local cd = GameInfo.FryingPanCooldownSeconds
+	local panUntil = attacker:GetAttribute("NightPanUntil")
+	if typeof(panUntil) == "number" and workspace:GetServerTimeNow() < panUntil then
+		cd *= 0.45
+	end
+	if (lastSwing[attacker.UserId] or 0) + cd > now then
 		return false, "Cooldown"
 	end
 	local target = Players:GetPlayerByUserId(targetUserId)
@@ -1380,7 +1598,7 @@ return CombatService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">CycleService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1492,7 +1710,7 @@ return CycleService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">DataService</string>
           <string name="Source"><![CDATA[--[[
@@ -1673,7 +1891,7 @@ return DataService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">EggService</string>
           <string name="Source"><![CDATA[local HttpService = game:GetService("HttpService")
@@ -1948,6 +2166,15 @@ function EggService.BuyEgg(player: Player, rarityId: string): (boolean, string?)
 		kind = "success",
 		text = "Got " .. (mutationId ~= "Normal" and (mutation.DisplayName .. " ") or "") .. rarity.DisplayName .. "!",
 	})
+	-- Physical Emporium ceremony
+	local okFx, EmporiumFX = pcall(function()
+		return require(script.Parent:WaitForChild("EmporiumFX"))
+	end)
+	if okFx and EmporiumFX then
+		task.spawn(function()
+			EmporiumFX.PlayPurchase(player, rarity.DisplayName, rarity.Color)
+		end)
+	end
 	return true, "Purchased!"
 end
 
@@ -2139,7 +2366,93 @@ return EggService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
+        <Properties>
+          <string name="Name">EmporiumFX</string>
+          <string name="Source"><![CDATA[-- Physical purchase ceremony at Egg Emporium: conveyor egg, flash, arm, announce.
+
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local EmporiumFX = {}
+
+function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3?)
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local emporium = world and world:FindFirstChild("EggEmporium", true)
+	if not emporium then
+		return
+	end
+
+	local eggColor = color or Color3.fromRGB(255, 230, 180)
+	local start = CFrame.new(-18, 4, -107)
+	local mid = CFrame.new(0, 4, -107)
+	local finish = CFrame.new(10, 4, -100)
+
+	local egg = Instance.new("Part")
+	egg.Name = "PurchasedEggFX"
+	egg.Shape = Enum.PartType.Ball
+	egg.Size = Vector3.new(2.2, 2.8, 2.2)
+	egg.Anchored = true
+	egg.CanCollide = false
+	egg.Color = eggColor
+	egg.Material = Enum.Material.SmoothPlastic
+	egg.CFrame = start
+	egg.Parent = emporium
+
+	-- Flash lights
+	for _, d in emporium:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("PurchaseFlash") then
+			d.Transparency = 0
+			d.Color = eggColor
+			task.delay(0.35, function()
+				if d.Parent then
+					d.Transparency = 0.85
+				end
+			end)
+		end
+	end
+
+	-- Arm reach
+	local arm = emporium:FindFirstChild("DeliveryArm")
+	if arm and arm:IsA("BasePart") then
+		local home = arm:GetAttribute("HomeCF")
+		TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = mid * CFrame.new(0, 2, 0) }):Play()
+		task.delay(0.9, function()
+			if arm.Parent and typeof(home) == "CFrame" then
+				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = home }):Play()
+			elseif arm.Parent then
+				TweenService:Create(arm, TweenInfo.new(0.4), { CFrame = CFrame.new(-10, 6, -107) }):Play()
+			end
+		end)
+	end
+
+	TweenService:Create(egg, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = mid }):Play()
+	task.delay(0.75, function()
+		if not egg.Parent then
+			return
+		end
+		TweenService:Create(egg, TweenInfo.new(0.55), { CFrame = finish }):Play()
+		task.delay(0.6, function()
+			if egg.Parent then
+				egg:Destroy()
+			end
+		end)
+	end)
+
+	Remotes.Event("Announcement"):FireAllClients({
+		kind = "purchase",
+		text = player.DisplayName .. " bought a " .. rarityId .. " egg at the Emporium!",
+	})
+end
+
+return EmporiumFX
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">EventService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -2158,9 +2471,20 @@ local WorldBuilder
 local PlayerService
 local activeEvent = nil
 local goldenEgg = nil
+local eventParts: { Instance } = {}
+local kingRunning = false
 
 function EventService.GetActiveNightEvent()
 	return activeEvent
+end
+
+local function clearEventParts()
+	for _, p in eventParts do
+		if p and p.Parent then
+			p:Destroy()
+		end
+	end
+	table.clear(eventParts)
 end
 
 local function clearGolden()
@@ -2170,67 +2494,223 @@ local function clearGolden()
 	end
 end
 
-local function spawnGoldenEgg()
-	clearGolden()
-	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	local spot = world and world:FindFirstChild("GoldenEggSpot", true)
-	local parent = world and world:FindFirstChild("InteractiveObjects") or world
-	if not parent then
-		return
-	end
-	local cf = if spot and spot:IsA("BasePart") then spot.CFrame * CFrame.new(0, 3, 0) else CFrame.new(0, 5, 0)
-	local model = EggModelFactory.Create("Mythic", "Golden", 5000)
-	model.Name = "EventGoldenEgg"
+local function arenaCenter(): Vector3
+	return Vector3.new(-225, 4, 220)
+end
+
+local function track(inst: Instance)
+	table.insert(eventParts, inst)
+	return inst
+end
+
+local function spawnClaimEgg(parent: Instance, cf: CFrame, rarity: string, mutation: string, value: number, name: string, promptName: string)
+	local model = EggModelFactory.Create(rarity, mutation, value)
+	model.Name = name
 	model:PivotTo(cf)
 	model.Parent = parent
+	track(model)
 	local body = model.PrimaryPart
 	if body then
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ClaimGoldenPrompt"
-		prompt.ActionText = "Claim Golden Egg"
-		prompt.HoldDuration = 1.5
+		prompt.Name = promptName
+		prompt.ActionText = "Claim"
+		prompt.HoldDuration = 0.5
 		prompt.MaxActivationDistance = 12
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = body
 	end
-	goldenEgg = model
+	return model
+end
+
+local function spawnGoldenEgg(atArena: boolean?)
+	clearGolden()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local parent = world and world:FindFirstChild("InteractiveObjects") or world
+	if not parent then
+		return
+	end
+	local cf
+	if atArena then
+		cf = CFrame.new(arenaCenter() + Vector3.new(0, 3, 0))
+	else
+		local spot = world and world:FindFirstChild("GoldenEggSpot", true)
+		cf = if spot and spot:IsA("BasePart") then spot.CFrame * CFrame.new(0, 3, 0) else CFrame.new(0, 5, 0)
+	end
+	goldenEgg = spawnClaimEgg(parent, cf, "Mythic", "Golden", 5000, "EventGoldenEgg", "ClaimGoldenPrompt")
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "event",
-		text = "A GOLDEN EGG appeared in the plaza!",
+		text = if atArena then "GOLDEN EGG in the ARENA!" else "A GOLDEN EGG appeared in the plaza!",
 	})
 end
 
-local function spawnEggRain()
+local function spawnEggRain(arena: boolean?)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
 	local folder = world and world:FindFirstChild("InteractiveObjects")
 	if not folder then
 		return
 	end
-	for i = 1, 8 do
-		local x = math.random(-40, 40)
-		local z = math.random(-40, 40)
-		local model = EggModelFactory.Create("Rare", "Normal", 120)
-		model.Name = "RainEgg"
-		model:PivotTo(CFrame.new(x, 4, z))
-		model.Parent = folder
-		local body = model.PrimaryPart
-		if body then
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "ClaimRainPrompt"
-			prompt.ActionText = "Grab"
-			prompt.HoldDuration = 0.4
-			prompt.MaxActivationDistance = 10
-			prompt.Parent = body
-		end
-		task.delay(GameInfo.NightLengthSeconds, function()
-			if model.Parent then
-				model:Destroy()
-			end
-		end)
+	local origin = if arena then arenaCenter() else Vector3.new(0, 4, 0)
+	for i = 1, 10 do
+		local x = origin.X + math.random(-45, 45)
+		local z = origin.Z + math.random(-45, 45)
+		spawnClaimEgg(folder, CFrame.new(x, origin.Y, z), "Rare", "Normal", 120, "RainEgg", "ClaimRainPrompt")
 	end
 end
 
+local function spawnMeteorEggs()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local folder = world and world:FindFirstChild("InteractiveObjects")
+	if not folder then
+		return
+	end
+	local origin = arenaCenter()
+	for i = 1, 5 do
+		local offset = Vector3.new(math.random(-35, 35), 0, math.random(-35, 35))
+		local crater = Instance.new("Part")
+		crater.Name = "MeteorCrater"
+		crater.Anchored = true
+		crater.Size = Vector3.new(8, 1, 8)
+		crater.CFrame = CFrame.new(origin + offset)
+		crater.Color = Color3.fromRGB(40, 30, 30)
+		crater.Material = Enum.Material.Basalt
+		crater.Parent = folder
+		track(crater)
+		spawnClaimEgg(folder, CFrame.new(origin + offset + Vector3.new(0, 3, 0)), "Epic", "Normal", 280, "MeteorEgg", "ClaimRainPrompt")
+	end
+end
+
+local function spawnSkyLegendary()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local sky = world and world:FindFirstChild("SkyNest")
+	local folder = world and world:FindFirstChild("InteractiveObjects") or sky
+	if not folder then
+		return
+	end
+	spawnClaimEgg(folder, CFrame.new(0, 88, -330), "Legendary", "Golden", 3500, "SkyLegendaryEgg", "ClaimGoldenPrompt")
+	Remotes.Event("Announcement"):FireAllClients({
+		kind = "event",
+		text = "LEGENDARY EGG at SKY NEST — LAUNCH NORTH!",
+	})
+	-- Wake dragon visual
+	if sky then
+		local dragon = sky:FindFirstChild("DragonStatue")
+		if dragon then
+			for _, p in dragon:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Color = Color3.fromRGB(180, 40, 40)
+					local light = Instance.new("PointLight")
+					light.Brightness = 3
+					light.Range = 30
+					light.Color = Color3.fromRGB(255, 80, 40)
+					light.Parent = p
+					track(light)
+					break
+				end
+			end
+		end
+		-- Open event bridge visual
+		local bridge = sky:FindFirstChild("EventBridge")
+		if bridge and bridge:IsA("BasePart") then
+			bridge.Transparency = 0.2
+			bridge.CanCollide = true
+		end
+	end
+end
+
+local function spawnChickenChaos()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local folder = world and world:FindFirstChild("InteractiveObjects")
+	if not folder then
+		return
+	end
+	local origin = arenaCenter()
+	for i = 1, 4 do
+		local chicken = Instance.new("Part")
+		chicken.Name = "ChaosChicken"
+		chicken.Shape = Enum.PartType.Ball
+		chicken.Size = Vector3.new(8, 8, 8)
+		chicken.Anchored = true
+		chicken.CanCollide = false
+		chicken.Color = Color3.fromRGB(255, 220, 80)
+		chicken.CFrame = CFrame.new(origin + Vector3.new(math.cos(i) * 20, 5, math.sin(i) * 20))
+		chicken.Parent = folder
+		track(chicken)
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromOffset(120, 30)
+		bb.StudsOffset = Vector3.new(0, 5, 0)
+		bb.Parent = chicken
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = Enum.Font.GothamBlack
+		t.TextScaled = true
+		t.TextColor3 = Color3.fromRGB(255, 180, 40)
+		t.Text = "CHICKEN!"
+		t.Parent = bb
+	end
+	-- Simple chase motion
+	task.spawn(function()
+		local t = 0
+		while activeEvent and activeEvent.ChickenChaos do
+			t += 0.05
+			for i, c in ipairs(eventParts) do
+				if c.Name == "ChaosChicken" and c:IsA("BasePart") then
+					local a = t * 0.8 + i
+					c.CFrame = CFrame.new(origin + Vector3.new(math.cos(a) * 25, 5, math.sin(a) * 25))
+					-- Slow nearby players slightly
+					for _, player in Players:GetPlayers() do
+						local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+						local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+						if hrp and hum and (hrp.Position - c.Position).Magnitude < 12 then
+							hum.WalkSpeed = 10
+							task.delay(1, function()
+								if hum.Parent then
+									hum.WalkSpeed = 16
+								end
+							end)
+						end
+					end
+				end
+			end
+			task.wait(0.08)
+		end
+	end)
+end
+
+local function startKingOfNest()
+	kingRunning = true
+	local origin = arenaCenter()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local folder = world and world:FindFirstChild("InteractiveObjects")
+	if folder then
+		local zone = Instance.new("Part")
+		zone.Name = "KingZone"
+		zone.Anchored = true
+		zone.CanCollide = false
+		zone.Size = Vector3.new(20, 1, 20)
+		zone.CFrame = CFrame.new(origin)
+		zone.Color = Color3.fromRGB(255, 220, 80)
+		zone.Material = Enum.Material.Neon
+		zone.Transparency = 0.4
+		zone.Parent = folder
+		track(zone)
+	end
+	task.spawn(function()
+		while kingRunning and activeEvent and activeEvent.KingOfNest do
+			for _, player in Players:GetPlayers() do
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if hrp and (Vector3.new(hrp.Position.X, origin.Y, hrp.Position.Z) - origin).Magnitude < 12 then
+					PlayerService.AddCash(player, 8)
+					Remotes.Event("Notify"):FireClient(player, { kind = "success", text = "King pulse +$8" })
+				end
+			end
+			task.wait(2)
+		end
+	end)
+end
+
 function EventService.StartNightEvent()
+	clearEventParts()
 	activeEvent = EventsConfig.RollNightEvent()
 	Remotes.Event("EventChanged"):FireAllClients({
 		id = activeEvent.Id,
@@ -2243,12 +2723,40 @@ function EventService.StartNightEvent()
 	})
 	if WorldBuilder and activeEvent.Tint then
 		WorldBuilder.ApplyEventTint(activeEvent.Tint, activeEvent.FogDensity)
+		if activeEvent.Beam and WorldBuilder.ApplyEventBeam then
+			WorldBuilder.ApplyEventBeam(activeEvent.Tint)
+		end
 	end
 	if activeEvent.SpawnGoldenEgg then
-		spawnGoldenEgg()
+		spawnGoldenEgg(false)
+	end
+	if activeEvent.SpawnArenaGolden then
+		task.delay(2, function()
+			spawnGoldenEgg(true)
+		end)
 	end
 	if activeEvent.SpawnEggRain then
-		spawnEggRain()
+		spawnEggRain(activeEvent.ArenaCentered == true)
+	end
+	if activeEvent.SpawnMeteorEggs then
+		spawnMeteorEggs()
+	end
+	if activeEvent.SpawnSkyLegendary then
+		spawnSkyLegendary()
+	end
+	if activeEvent.ChickenChaos then
+		spawnChickenChaos()
+	end
+	if activeEvent.KingOfNest then
+		startKingOfNest()
+	end
+	if activeEvent.SpeedBoost then
+		for _, player in Players:GetPlayers() do
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = 16 * activeEvent.SpeedBoost
+			end
+		end
 	end
 	for _, player in Players:GetPlayers() do
 		PlayerService.BumpStat(player, "EventsJoined", 1)
@@ -2256,14 +2764,30 @@ function EventService.StartNightEvent()
 end
 
 function EventService.EndNightEvent()
+	kingRunning = false
 	clearGolden()
+	clearEventParts()
 	activeEvent = nil
 	Remotes.Event("EventChanged"):FireAllClients({ id = nil })
 	if WorldBuilder then
 		WorldBuilder.ApplyEventTint(Color3.fromRGB(255, 255, 255), 0.28)
+		if WorldBuilder.ApplyEventBeam then
+			WorldBuilder.ApplyEventBeam(nil)
+		end
 	end
 	for _, player in Players:GetPlayers() do
 		PlayerService.BumpStat(player, "NightsSurvived", 1)
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 16
+		end
+	end
+	-- Close sky bridge
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	local bridge = world and world:FindFirstChild("EventBridge", true)
+	if bridge and bridge:IsA("BasePart") then
+		bridge.Transparency = 0.85
+		bridge.CanCollide = false
 	end
 end
 
@@ -2289,10 +2813,10 @@ function EventService.Init(deps)
 				local rarity = model:GetAttribute("Rarity") or "Rare"
 				local mutation = model:GetAttribute("Mutation") or "Normal"
 				local value = model:GetAttribute("Value") or 100
-				model:Destroy()
 				if model == goldenEgg then
 					goldenEgg = nil
 				end
+				model:Destroy()
 				local EggService = require(script.Parent:WaitForChild("EggService"))
 				local PlotService = require(script.Parent:WaitForChild("PlotService"))
 				local plot = PlotService.GetPlot(player)
@@ -2319,7 +2843,7 @@ return EventService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">HatchService</string>
           <string name="Source"><![CDATA[local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -2545,7 +3069,7 @@ return HatchService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">LeaderboardService</string>
           <string name="Source"><![CDATA[local DataStoreService = game:GetService("DataStoreService")
@@ -2683,7 +3207,310 @@ return LeaderboardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="24">
+        <Properties>
+          <string name="Name">MapBlackMarket</string>
+          <string name="Source"><![CDATA[-- Underground Black Market beneath the eastern Neon District.
+-- Opens only at night. Escape tunnel back toward plaza/sewers.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MapUtil = require(script.Parent.MapUtil)
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+
+local MapBlackMarket = {}
+
+local MAGENTA = Color3.fromRGB(255, 60, 180)
+local RED = Color3.fromRGB(200, 40, 60)
+local PURPLE = Color3.fromRGB(90, 30, 120)
+local GOLD = Color3.fromRGB(255, 200, 70)
+local CYAN = Color3.fromRGB(80, 220, 255)
+
+function MapBlackMarket.Build(world: Folder, interactive: Folder?)
+	local folder = Instance.new("Folder")
+	folder.Name = "BlackMarket"
+	folder.Parent = world
+
+	local y = -22
+	local cx, cz = 140, 30
+
+	-- Main underground hall
+	MapUtil.Part({
+		Name = "HallFloor",
+		Parent = folder,
+		Size = Vector3.new(70, 1, 45),
+		CFrame = CFrame.new(cx, y, cz),
+		Color = Color3.fromRGB(25, 15, 30),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HallCeiling",
+		Parent = folder,
+		Size = Vector3.new(70, 1, 45),
+		CFrame = CFrame.new(cx, y + 12, cz),
+		Color = Color3.fromRGB(20, 10, 25),
+		CanCollide = true,
+	})
+	for _, wall in {
+		{ Vector3.new(70, 12, 1), CFrame.new(cx, y + 6, cz - 22) },
+		{ Vector3.new(70, 12, 1), CFrame.new(cx, y + 6, cz + 22) },
+		{ Vector3.new(1, 12, 45), CFrame.new(cx - 35, y + 6, cz) },
+		{ Vector3.new(1, 12, 45), CFrame.new(cx + 35, y + 6, cz) },
+	} do
+		MapUtil.Part({
+			Name = "Wall",
+			Parent = folder,
+			Size = wall[1],
+			CFrame = wall[2],
+			Color = PURPLE,
+			CanCollide = true,
+		})
+	end
+
+	-- Neon signage inside
+	MapUtil.Part({
+		Name = "BMSign",
+		Parent = folder,
+		Size = Vector3.new(30, 4, 0.6),
+		CFrame = CFrame.new(cx, y + 10, cz - 21),
+		Color = MAGENTA,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(folder:FindFirstChild("BMSign") :: BasePart, "BLACK MARKET — NO REFUNDS", MAGENTA, 0.5, 40)
+
+	-- Stalls: risky eggs, stolen deals, buffs, tools, mystery, illegal mutation
+	local stalls = {
+		{ "RISKY EGGS", Color3.fromRGB(255, 100, 80), -24 },
+		{ "STOLEN DEALS", Color3.fromRGB(255, 180, 60), -12 },
+		{ "TEMP BUFFS", Color3.fromRGB(80, 255, 160), 0 },
+		{ "NIGHT TOOLS", Color3.fromRGB(100, 180, 255), 12 },
+		{ "MYSTERY BOX", Color3.fromRGB(200, 100, 255), 24 },
+	}
+	for _, s in stalls do
+		local stall = MapUtil.Part({
+			Name = "Stall_" .. s[1],
+			Parent = folder,
+			Size = Vector3.new(10, 5, 6),
+			CFrame = CFrame.new(cx + s[3], y + 3, cz - 10),
+			Color = Color3.fromRGB(40, 20, 45),
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "StallNeon",
+			Parent = folder,
+			Size = Vector3.new(10, 0.5, 6.5),
+			CFrame = CFrame.new(cx + s[3], y + 6, cz - 10),
+			Color = s[2],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.25,
+		})
+		MapUtil.Label(stall, s[1], s[2], 4, 28)
+	end
+
+	-- Illegal mutation machine
+	local illegal = MapUtil.Part({
+		Name = "IllegalMutator",
+		Parent = folder,
+		Size = Vector3.new(12, 10, 10),
+		CFrame = CFrame.new(cx, y + 6, cz + 12),
+		Color = Color3.fromRGB(60, 10, 40),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "IllegalDome",
+		Parent = folder,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(10, 10, 10),
+		CFrame = CFrame.new(cx, y + 12, cz + 12),
+		Color = RED,
+		Material = Enum.Material.ForceField,
+		CanCollide = false,
+	})
+	MapUtil.Label(illegal, "ILLEGAL MUTATOR", RED, 7, 32)
+	MapUtil.Light(illegal, RED, 2, 20)
+
+	-- Questionable NPC
+	local npc = Instance.new("Model")
+	npc.Name = "VexDealer"
+	npc.Parent = folder
+	local torso = MapUtil.Part({
+		Name = "Torso",
+		Parent = npc,
+		Size = Vector3.new(2, 2.2, 1.2),
+		CFrame = CFrame.new(cx - 10, y + 2.5, cz + 8),
+		Color = Color3.fromRGB(70, 20, 50),
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "Head",
+		Parent = npc,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1.5, 1.5, 1.5),
+		CFrame = CFrame.new(cx - 10, y + 4.2, cz + 8),
+		Color = Color3.fromRGB(200, 170, 150),
+		CanCollide = false,
+	})
+	MapUtil.Label(torso, "Vex — Don't Ask Questions", MAGENTA, 3.5, 32)
+
+	-- Underground vault (high-risk secret)
+	MapUtil.Part({
+		Name = "UndergroundVault",
+		Parent = folder,
+		Size = Vector3.new(16, 8, 14),
+		CFrame = CFrame.new(cx + 28, y + 4, cz + 14),
+		Color = Color3.fromRGB(30, 10, 20),
+		CanCollide = true,
+	})
+	local vaultChest = MapUtil.Part({
+		Name = "Secret_BMVault",
+		Parent = folder,
+		Size = Vector3.new(4, 3, 3),
+		CFrame = CFrame.new(cx + 28, y + 2, cz + 14),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		CanCollide = true,
+	})
+	vaultChest:SetAttribute("SecretId", "BMVault")
+	vaultChest:SetAttribute("SecretReward", "cash")
+	vaultChest:SetAttribute("SecretAmount", 400)
+	MapUtil.Label(vaultChest, "VAULT — HIGH RISK", GOLD, 3, 28)
+	MapUtil.Prompt(vaultChest, "ClaimSecret", "Crack Vault", "Black Market Vault", 10)
+
+	-- Interact pad (night only)
+	local parentInteractive = interactive or world:FindFirstChild("InteractiveObjects")
+	if parentInteractive then
+		local pad = MapUtil.Part({
+			Name = "BlackMarketPad",
+			Parent = parentInteractive,
+			Size = Vector3.new(14, 1, 10),
+			CFrame = CFrame.new(cx, y + 1.2, cz - 5),
+			Color = MAGENTA,
+			Material = Enum.Material.Neon,
+			CanCollide = true,
+		})
+		pad:SetAttribute("Interact", "BlackMarket")
+		pad:SetAttribute("NightOnly", true)
+		MapUtil.Label(pad, "BROWSE BLACK MARKET", MAGENTA, 3, 36)
+		MapUtil.Prompt(pad, "OpenBlackMarketPrompt", "Browse Deals", "Black Market", 16)
+	end
+
+	-- Stairwell from alley surface (130, 0, 25) down
+	for step = 1, 14 do
+		MapUtil.Part({
+			Name = "BMStair",
+			Parent = folder,
+			Size = Vector3.new(8, 0.6, 3),
+			CFrame = CFrame.new(130, 1 - step * 1.5, 25 + step * 1.2),
+			Color = Color3.fromRGB(40, 35, 50),
+			Material = Enum.Material.Concrete,
+			CanCollide = true,
+		})
+	end
+	-- Landing into hall
+	MapUtil.Part({
+		Name = "Landing",
+		Parent = folder,
+		Size = Vector3.new(12, 1, 12),
+		CFrame = CFrame.new(130, y + 0.5, 42),
+		Color = Color3.fromRGB(35, 30, 45),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "Connector",
+		Parent = folder,
+		Size = Vector3.new(10, 8, 20),
+		CFrame = CFrame.new(135, y + 4, 36),
+		Color = Color3.fromRGB(30, 20, 35),
+		CanCollide = true,
+	})
+
+	-- Escape tunnel toward plaza sewers (risky shortcut — long walk)
+	for i = 1, 12 do
+		local tx = cx - 30 - i * 10
+		MapUtil.Part({
+			Name = "EscapeTunnel",
+			Parent = folder,
+			Size = Vector3.new(8, 7, 12),
+			CFrame = CFrame.new(tx, y + 3, cz - 5),
+			Color = Color3.fromRGB(35, 40, 45),
+			Material = Enum.Material.Concrete,
+			CanCollide = false,
+			Transparency = 0.2,
+		})
+		MapUtil.Part({
+			Name = "EscapeFloor",
+			Parent = folder,
+			Size = Vector3.new(7, 1, 11),
+			CFrame = CFrame.new(tx, y - 0.5, cz - 5),
+			Color = Color3.fromRGB(30, 35, 40),
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "EscapeWallL",
+			Parent = folder,
+			Size = Vector3.new(1, 6, 11),
+			CFrame = CFrame.new(tx, y + 3, cz - 5) * CFrame.new(-3.5, 0, 0),
+			Color = Color3.fromRGB(40, 35, 45),
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "EscapeWallR",
+			Parent = folder,
+			Size = Vector3.new(1, 6, 11),
+			CFrame = CFrame.new(tx, y + 3, cz - 5) * CFrame.new(3.5, 0, 0),
+			Color = Color3.fromRGB(40, 35, 45),
+			CanCollide = true,
+		})
+	end
+	local escapeExit = MapUtil.Part({
+		Name = "EscapeExit",
+		Parent = folder,
+		Size = Vector3.new(8, 1, 8),
+		CFrame = CFrame.new(cx - 160, y + 0.5, cz - 5),
+		Color = CYAN,
+		Material = Enum.Material.Neon,
+		CanCollide = true,
+	})
+	MapUtil.Label(escapeExit, "ESCAPE → SURFACE", CYAN, 2, 28)
+	local exitPrompt = MapUtil.Prompt(escapeExit, "BMEscape", "Climb Out", "Escape Tunnel", 12)
+	exitPrompt.Triggered:Connect(function(player)
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			hrp.CFrame = CFrame.new(40, 5, 20) -- near plaza edge — still a chase risk
+		end
+	end)
+
+	-- Surface alley prompt teleports down only at night (also stairs exist)
+	local alley = world:FindFirstChild("BlackMarketAlleyDoor", true)
+	if alley and alley:IsA("BasePart") then
+		local p = MapUtil.Prompt(alley, "EnterBlackMarket", "Enter Black Market", "Suspicious Alley", 14)
+		p.Enabled = false
+		p.Triggered:Connect(function(player)
+			local CycleService = require(script.Parent.CycleService)
+			if not CycleService.IsNight() then
+				return
+			end
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				hrp.CFrame = CFrame.new(cx, y + 4, cz)
+			end
+		end)
+	end
+
+	return folder
+end
+
+return MapBlackMarket
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">MapBuildings</string>
           <string name="Source"><![CDATA[-- Four major plaza buildings with real interiors + interact pads.
@@ -2995,6 +3822,94 @@ function MapBuildings.Build(world: Folder)
 		end
 	end)
 
+	-- Three physical purchase stations
+	for i = 1, 3 do
+		local station = MapUtil.Part({
+			Name = "PurchaseStation" .. i,
+			Parent = emporium,
+			Size = Vector3.new(6, 4, 4),
+			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 3, 18),
+			Color = Color3.fromRGB(40, 80, 110),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+		station:SetAttribute("Interact", "Shop")
+		MapUtil.Label(station, "BUY STATION " .. i, GameInfo.Theme.Cyan, 3, 28)
+		MapUtil.Prompt(station, "OpenShopPrompt", "Buy Eggs", "Station " .. i, 14)
+		MapUtil.Part({
+			Name = "StationLight",
+			Parent = emporium,
+			Size = Vector3.new(5, 0.4, 3),
+			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 5.5, 18),
+			Color = GameInfo.Theme.Cyan,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+
+	-- Hatch preview room
+	MapUtil.Part({
+		Name = "HatchPreviewFloor",
+		Parent = emporium,
+		Size = Vector3.new(18, 1, 14),
+		CFrame = empCF * CFrame.new(22, 1, -16),
+		Color = Color3.fromRGB(45, 40, 70),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewGlass",
+		Parent = emporium,
+		Size = Vector3.new(16, 8, 0.4),
+		CFrame = empCF * CFrame.new(22, 5, -9),
+		Color = Color3.fromRGB(160, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
+		CanCollide = false,
+	})
+	MapUtil.Label(emporium:FindFirstChild("HatchPreviewFloor") :: BasePart, "HATCH PREVIEW", GameInfo.Theme.Gold, 6, 32)
+	MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+
+	-- Rare eggs locked case
+	local locked = MapUtil.Part({
+		Name = "LockedRareCase",
+		Parent = emporium,
+		Size = Vector3.new(10, 8, 6),
+		CFrame = empCF * CFrame.new(-22, 5, -8),
+		Color = Color3.fromRGB(80, 40, 100),
+		Material = Enum.Material.Glass,
+		Transparency = 0.4,
+		CanCollide = true,
+	})
+	MapUtil.Label(locked, "LOCKED — REBIRTH TO UNLOCK", GameInfo.Theme.Magenta, 5, 32)
+	MapUtil.EggShape(emporium, empCF * CFrame.new(-22, 5, -8), 1.4, GameInfo.Theme.Magenta)
+
+	-- Delivery arm (animated on purchase)
+	local arm = MapUtil.Part({
+		Name = "DeliveryArm",
+		Parent = emporium,
+		Size = Vector3.new(1.5, 1.5, 10),
+		CFrame = empCF * CFrame.new(-10, 6, 8),
+		Color = Color3.fromRGB(90, 90, 100),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	})
+	arm:SetAttribute("HomeCF", arm.CFrame)
+
+	-- Flash lights for purchase
+	for i = 1, 4 do
+		local flash = MapUtil.Part({
+			Name = "PurchaseFlash" .. i,
+			Parent = emporium,
+			Size = Vector3.new(2, 2, 2),
+			CFrame = empCF * CFrame.new(-15 + i * 6, 10, 5),
+			Color = GameInfo.Theme.Gold,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.85,
+		})
+		flash:SetAttribute("PurchaseFlash", true)
+	end
+
 	-- Back room
 	MapUtil.Part({
 		Name = "BackRoomFloor",
@@ -3013,6 +3928,16 @@ function MapBuildings.Build(world: Folder)
 		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
 		Transparency = 0.65,
+		CanCollide = false,
+	})
+	MapUtil.Part({
+		Name = "UnderLabGlow",
+		Parent = emporium,
+		Size = Vector3.new(24, 6, 16),
+		CFrame = empCF * CFrame.new(0, -4, 5),
+		Color = GameInfo.Theme.Purple,
+		Material = Enum.Material.Neon,
+		Transparency = 0.7,
 		CanCollide = false,
 	})
 
@@ -3362,7 +4287,7 @@ return MapBuildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">MapDistricts</string>
           <string name="Source"><![CDATA[-- Emerald Gardens, Harbor, Crystal Caverns, Event Arena.
@@ -3908,7 +4833,7 @@ return MapDistricts
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">MapExtras</string>
           <string name="Source"><![CDATA[-- Sky Nest, sewers, secrets, ambient decorations.
@@ -4148,6 +5073,44 @@ function MapExtras.BuildSkyNest(world: Folder)
 		end
 	end)
 
+	-- Event-only bridge (mostly invisible until Sky Nest event)
+	local bridge = MapUtil.Part({
+		Name = "EventBridge",
+		Parent = folder,
+		Size = Vector3.new(10, 1.5, 80),
+		CFrame = CFrame.new(0, 35, -300),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.85,
+	})
+	bridge:SetAttribute("EventBridge", true)
+
+	-- Hidden treasure room under island
+	MapUtil.Part({
+		Name = "DragonCave",
+		Parent = folder,
+		Size = Vector3.new(24, 12, 20),
+		CFrame = CFrame.new(cx - 15, cy - 5, cz - 10),
+		Color = Color3.fromRGB(40, 30, 60),
+		CanCollide = true,
+	})
+	local treasure = MapUtil.EggShape(folder, CFrame.new(cx - 15, cy - 2, cz - 10), 2, GOLD, Color3.fromRGB(255, 240, 180))
+	treasure.Name = "HiddenEgg_DragonCave"
+	if treasure.PrimaryPart then
+		treasure.PrimaryPart:SetAttribute("SecretId", "DragonCave")
+	end
+
+	-- Crystal side cave on sky nest
+	MapUtil.Part({
+		Name = "SkyCrystalCave",
+		Parent = folder,
+		Size = Vector3.new(16, 10, 18),
+		CFrame = CFrame.new(cx + 30, cy + 14, cz - 20),
+		Color = Color3.fromRGB(50, 40, 90),
+		CanCollide = true,
+	})
+
 	MapUtil.SignPost(folder, CFrame.new(10, 1, -270), "SKY NEST ↑", GOLD)
 	return folder
 end
@@ -4168,6 +5131,7 @@ function MapExtras.BuildSewers(world: Folder)
 		{ CFrame.new(80, y, -40), Vector3.new(12, 10, 80) },
 	}
 	for i, t in tunnels do
+		-- Visual shell only (non-colliding) so players walk the floor
 		MapUtil.Part({
 			Name = "Tunnel" .. i,
 			Parent = folder,
@@ -4175,9 +5139,10 @@ function MapExtras.BuildSewers(world: Folder)
 			CFrame = t[1],
 			Color = Color3.fromRGB(55, 55, 60),
 			Material = Enum.Material.Concrete,
-			CanCollide = true,
+			CanCollide = false,
+			Transparency = 0.15,
 		})
-		-- Walkable floor inset
+		-- Walkable floor + side walls
 		MapUtil.Part({
 			Name = "TunnelFloor" .. i,
 			Parent = folder,
@@ -4186,6 +5151,41 @@ function MapExtras.BuildSewers(world: Folder)
 			Color = Color3.fromRGB(40, 45, 50),
 			CanCollide = true,
 		})
+		if t[2].X > t[2].Z then
+			MapUtil.Part({
+				Name = "TunnelWallN",
+				Parent = folder,
+				Size = Vector3.new(t[2].X, t[2].Y - 2, 1),
+				CFrame = t[1] * CFrame.new(0, 0, -t[2].Z / 2 + 0.5),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "TunnelWallS",
+				Parent = folder,
+				Size = Vector3.new(t[2].X, t[2].Y - 2, 1),
+				CFrame = t[1] * CFrame.new(0, 0, t[2].Z / 2 - 0.5),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+		else
+			MapUtil.Part({
+				Name = "TunnelWallW",
+				Parent = folder,
+				Size = Vector3.new(1, t[2].Y - 2, t[2].Z),
+				CFrame = t[1] * CFrame.new(-t[2].X / 2 + 0.5, 0, 0),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+			MapUtil.Part({
+				Name = "TunnelWallE",
+				Parent = folder,
+				Size = Vector3.new(1, t[2].Y - 2, t[2].Z),
+				CFrame = t[1] * CFrame.new(t[2].X / 2 - 0.5, 0, 0),
+				Color = Color3.fromRGB(50, 50, 55),
+				CanCollide = true,
+			})
+		end
 		-- Water channel
 		MapUtil.Part({
 			Name = "Channel" .. i,
@@ -4253,11 +5253,11 @@ function MapExtras.BuildSewers(world: Folder)
 		CanCollide = true,
 	})
 
-	-- Entrances (teleport pads at surface)
+	-- Walkable stair wells (not instant teleports) + optional hatch prompt
 	local entrances = {
-		{ Name = "SewerEntrance_NightMarket", Pos = Vector3.new(15, 1.5, 130), Dest = CFrame.new(0, y + 2, 60) },
-		{ Name = "SewerEntrance_Museum", Pos = Vector3.new(-130, 1.5, 15), Dest = CFrame.new(-80, y + 2, 0) },
-		{ Name = "SewerEntrance_Outer", Pos = Vector3.new(0, 1.5, 200), Dest = CFrame.new(0, y + 2, 0) },
+		{ Name = "SewerEntrance_NightMarket", Pos = Vector3.new(15, 1.5, 130), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 60) },
+		{ Name = "SewerEntrance_Museum", Pos = Vector3.new(-130, 1.5, 15), Dir = Vector3.new(1, 0, 0), Dest = CFrame.new(-80, y + 2, 0) },
+		{ Name = "SewerEntrance_Outer", Pos = Vector3.new(0, 1.5, 200), Dir = Vector3.new(0, 0, -1), Dest = CFrame.new(0, y + 2, 0) },
 	}
 	for _, e in entrances do
 		local hatch = MapUtil.Part({
@@ -4270,7 +5270,19 @@ function MapExtras.BuildSewers(world: Folder)
 			CanCollide = true,
 		})
 		MapUtil.Label(hatch, "SEWER ENTRANCE", Color3.fromRGB(160, 160, 170), 2, 24)
-		local p = MapUtil.Prompt(hatch, "EnterSewer", "Enter Sewers", "Hatch", 12)
+		-- Stairs down
+		for step = 1, 12 do
+			MapUtil.Part({
+				Name = "SewerStair",
+				Parent = folder,
+				Size = Vector3.new(7, 0.5, 3),
+				CFrame = CFrame.new(e.Pos + e.Dir * (step * 2) + Vector3.new(0, -step * 1.4, 0)),
+				Color = Color3.fromRGB(50, 55, 60),
+				Material = Enum.Material.Concrete,
+				CanCollide = true,
+			})
+		end
+		local p = MapUtil.Prompt(hatch, "EnterSewer", "Drop In", "Sewer Hatch", 12)
 		local dest = e.Dest
 		p.Triggered:Connect(function(player)
 			local char = player.Character
@@ -4280,6 +5292,59 @@ function MapExtras.BuildSewers(world: Folder)
 			end
 		end)
 	end
+
+	-- Rats
+	for i = 1, 6 do
+		local rat = MapUtil.Part({
+			Name = "Rat",
+			Parent = folder,
+			Size = Vector3.new(1.5, 0.8, 2.5),
+			CFrame = CFrame.new(math.cos(i) * 30, y - 2, math.sin(i) * 20),
+			Color = Color3.fromRGB(60, 50, 45),
+			CanCollide = false,
+		})
+		MapUtil.Label(rat, "rat", Color3.fromRGB(180, 160, 140), 1.5, 18)
+	end
+
+	-- Trap plate
+	local trap = MapUtil.Part({
+		Name = "SewerTrap",
+		Parent = folder,
+		Size = Vector3.new(10, 0.5, 10),
+		CFrame = CFrame.new(-30, y - 3.5, 20),
+		Color = Color3.fromRGB(80, 20, 20),
+		Material = Enum.Material.Neon,
+		CanCollide = true,
+	})
+	MapUtil.Label(trap, "UNSTABLE FLOOR", Color3.fromRGB(255, 80, 80), 2, 24)
+	trap.Touched:Connect(function(hit)
+		local char = hit.Parent
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 8
+			task.delay(2, function()
+				if hum.Parent then
+					hum.WalkSpeed = 16
+				end
+			end)
+		end
+	end)
+
+	-- Locked door dead-end
+	MapUtil.Part({
+		Name = "LockedDoor",
+		Parent = folder,
+		Size = Vector3.new(8, 9, 1),
+		CFrame = CFrame.new(-60, y, -40),
+		Color = Color3.fromRGB(30, 30, 35),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	})
+	MapUtil.Label(folder:FindFirstChild("LockedDoor") :: BasePart, "LOCKED", Color3.fromRGB(150, 150, 160), 5, 28)
+
+	-- Tag golden chest as secret
+	chest:SetAttribute("SecretId", "SewerChest")
+	MapUtil.Prompt(chest, "ClaimSecret", "Open Chest", "Golden Chest", 10)
 
 	-- Exit pad underground
 	local exitPad = MapUtil.Part({
@@ -4319,13 +5384,29 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 		CanCollide = true,
 	})
 	MapUtil.Label(room, "DEV ROOM — THANKS FOR PLAYING", GOLD, 6, 36)
-	MapUtil.EggShape(secrets, CFrame.new(-150, 4, -30), 1.5, Color3.fromRGB(255, 100, 200)).Name = "HiddenEgg_Dev"
+	local devEgg = MapUtil.EggShape(secrets, CFrame.new(-150, 4, -30), 1.5, Color3.fromRGB(255, 100, 200))
+	devEgg.Name = "HiddenEgg_Dev"
 
 	-- Rooftop egg on emporium area
-	MapUtil.EggShape(secrets, CFrame.new(0, 28, -115), 1.2, GOLD).Name = "HiddenEgg_Rooftop"
+	local roofEgg = MapUtil.EggShape(secrets, CFrame.new(0, 28, -115), 1.2, GOLD)
+	roofEgg.Name = "HiddenEgg_Rooftop"
+
+	-- Abandoned nest marker in forest (extra)
+	local abandoned = MapUtil.Part({
+		Name = "AbandonedNest",
+		Parent = secrets,
+		Size = Vector3.new(10, 2, 10),
+		CFrame = CFrame.new(-320, 2, -200),
+		Color = Color3.fromRGB(120, 90, 50),
+		Material = Enum.Material.Grass,
+		CanCollide = true,
+	})
+	abandoned:SetAttribute("SecretId", "AbandonedNest")
+	MapUtil.Label(abandoned, "ABANDONED NEST", Color3.fromRGB(200, 180, 120), 3, 28)
+	MapUtil.Prompt(abandoned, "ClaimSecret", "Search Nest", "Abandoned", 12)
 
 	-- Alley secret NPC spot
-	MapUtil.Part({
+	local alley = MapUtil.Part({
 		Name = "SecretAlley",
 		Parent = secrets,
 		Size = Vector3.new(8, 8, 20),
@@ -4333,7 +5414,9 @@ function MapExtras.BuildSecretsAndDecor(world: Folder)
 		Color = Color3.fromRGB(35, 25, 45),
 		CanCollide = true,
 	})
-	MapUtil.Label(secrets:FindFirstChild("SecretAlley") :: BasePart, "???", PURPLE, 5, 28)
+	alley:SetAttribute("SecretId", "SecretNPC")
+	MapUtil.Label(alley, "??? NPC", PURPLE, 5, 28)
+	MapUtil.Prompt(alley, "ClaimSecret", "Talk", "Shadow Figure", 12)
 
 	local decor = Instance.new("Folder")
 	decor.Name = "Decorations"
@@ -4401,7 +5484,7 @@ return MapExtras
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">MapIsland</string>
           <string name="Source"><![CDATA[-- Island silhouette, ocean, cliffs, beaches, ring roads.
@@ -4670,7 +5753,515 @@ return MapIsland
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="29">
+        <Properties>
+          <string name="Name">MapLife</string>
+          <string name="Source"><![CDATA[-- Living-city details: Neon District, shutters, moon, birds, guards, ship, countdown.
+
+local TweenService = game:GetService("TweenService")
+local MapUtil = require(script.Parent.MapUtil)
+
+local MapLife = {}
+
+local MAGENTA = Color3.fromRGB(255, 60, 180)
+local CYAN = Color3.fromRGB(80, 220, 255)
+local GOLD = Color3.fromRGB(255, 200, 70)
+
+local nightFlag = false
+local function isNightNow(): boolean
+	return nightFlag
+end
+function MapLife.SetNightFlag(v: boolean)
+	nightFlag = v
+end
+
+function MapLife.Build(world: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "CityLife"
+	folder.Parent = world
+
+	----------------------------------------------------------------
+	-- Neon District (east alleys near Mutation Lab / Black Market)
+	----------------------------------------------------------------
+	local neon = Instance.new("Folder")
+	neon.Name = "NeonDistrict"
+	neon.Parent = folder
+
+	for i = 1, 6 do
+		local alley = MapUtil.Part({
+			Name = "Alley",
+			Parent = neon,
+			Size = Vector3.new(10, 0.5, 40),
+			CFrame = CFrame.new(95 + (i % 3) * 8, 1.1, -30 + i * 12),
+			Color = Color3.fromRGB(25, 20, 35),
+			Material = Enum.Material.Asphalt,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "AlleyNeon",
+			Parent = neon,
+			Size = Vector3.new(0.6, 0.2, 38),
+			CFrame = alley.CFrame * CFrame.new(0, 0.4, 0),
+			Color = if i % 2 == 0 then MAGENTA else CYAN,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.2,
+		})
+		MapUtil.Part({
+			Name = "AlleySign",
+			Parent = neon,
+			Size = Vector3.new(8, 2.5, 0.4),
+			CFrame = CFrame.new(100 + (i % 3) * 6, 8, -20 + i * 12),
+			Color = MAGENTA,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+	MapUtil.SignPost(neon, CFrame.new(90, 1, 40) * CFrame.Angles(0, math.rad(-90), 0), "NEON DISTRICT — DANGER AT NIGHT", MAGENTA)
+
+	-- Suspicious alley entrance to underground Black Market (east)
+	local alleyDoor = MapUtil.Part({
+		Name = "BlackMarketAlleyDoor",
+		Parent = neon,
+		Size = Vector3.new(8, 12, 1.5),
+		CFrame = CFrame.new(130, 7, 25),
+		Color = Color3.fromRGB(40, 10, 40),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+	})
+	alleyDoor:SetAttribute("NightOnly", true)
+	alleyDoor:SetAttribute("BlackMarketGate", true)
+	local glow = MapUtil.Part({
+		Name = "AlleyGlowSign",
+		Parent = neon,
+		Size = Vector3.new(10, 3, 0.5),
+		CFrame = CFrame.new(130, 14, 25),
+		Color = MAGENTA,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	glow:SetAttribute("NightLight", true)
+	MapUtil.Label(glow, "▼ BLACK MARKET ▼ NIGHT ONLY", MAGENTA, 2, 40)
+	MapUtil.Light(glow, MAGENTA, 2, 24)
+
+	----------------------------------------------------------------
+	-- Shop shutters (close at night on Emporium)
+	----------------------------------------------------------------
+	local shutter = MapUtil.Part({
+		Name = "EmporiumShutter",
+		Parent = folder,
+		Size = Vector3.new(14, 0.8, 1.2),
+		CFrame = CFrame.new(0, 14, -88),
+		Color = Color3.fromRGB(50, 55, 70),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		Transparency = 1,
+	})
+	shutter:SetAttribute("DayY", 14)
+	shutter:SetAttribute("NightY", 7)
+
+	----------------------------------------------------------------
+	-- Giant moon (night)
+	----------------------------------------------------------------
+	local moon = MapUtil.Part({
+		Name = "GiantMoon",
+		Parent = folder,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(80, 80, 80),
+		CFrame = CFrame.new(200, 220, -400),
+		Color = Color3.fromRGB(255, 240, 210),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 1,
+		CastShadow = false,
+	})
+	moon:SetAttribute("NightOnlyVisible", true)
+
+	----------------------------------------------------------------
+	-- Day birds (simple orbiting parts)
+	----------------------------------------------------------------
+	local birds = Instance.new("Folder")
+	birds.Name = "Birds"
+	birds.Parent = folder
+	for i = 1, 6 do
+		local bird = MapUtil.Part({
+			Name = "Bird",
+			Parent = birds,
+			Size = Vector3.new(1.2, 0.4, 2),
+			CFrame = CFrame.new(math.cos(i) * 40, 28 + i, math.sin(i) * 40),
+			Color = Color3.fromRGB(40, 40, 50),
+			CanCollide = false,
+		})
+		bird:SetAttribute("BirdIndex", i)
+	end
+	task.spawn(function()
+		local t = 0
+		while birds.Parent do
+			t += 0.03
+			for _, bird in birds:GetChildren() do
+				if bird:IsA("BasePart") then
+					local i = bird:GetAttribute("BirdIndex") or 1
+					local a = t * 0.4 + i
+					bird.CFrame = CFrame.new(math.cos(a) * (50 + i * 8), 26 + math.sin(t + i) * 3, math.sin(a) * (50 + i * 8))
+						* CFrame.Angles(0, -a + math.pi / 2, 0)
+					bird.Transparency = if isNightNow() then 1 else 0
+				end
+			end
+			task.wait(0.05)
+		end
+	end)
+
+	----------------------------------------------------------------
+	-- Night guards (patrol ring)
+	----------------------------------------------------------------
+	local guards = Instance.new("Folder")
+	guards.Name = "NightGuards"
+	guards.Parent = folder
+	for i = 1, 4 do
+		local g = Instance.new("Model")
+		g.Name = "Guard" .. i
+		g.Parent = guards
+		local torso = MapUtil.Part({
+			Name = "Torso",
+			Parent = g,
+			Size = Vector3.new(2, 2.4, 1.2),
+			CFrame = CFrame.new(math.cos(i) * 100, 3, math.sin(i) * 100),
+			Color = Color3.fromRGB(40, 50, 90),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "Head",
+			Parent = g,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1.4, 1.4, 1.4),
+			CFrame = torso.CFrame * CFrame.new(0, 1.8, 0),
+			Color = Color3.fromRGB(255, 220, 180),
+			CanCollide = false,
+		})
+		MapUtil.Label(torso, "GUARD", Color3.fromRGB(255, 100, 100), 3, 24)
+		g:SetAttribute("PatrolIndex", i)
+		g:SetAttribute("NightOnlyVisible", true)
+		for _, p in g:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Transparency = 1
+			end
+		end
+	end
+	task.spawn(function()
+		local t = 0
+		while guards.Parent do
+			t += 0.04
+			local night = isNightNow()
+			for _, g in guards:GetChildren() do
+				local i = g:GetAttribute("PatrolIndex") or 1
+				local a = t * 0.25 + (i / 4) * math.pi * 2
+				local pos = Vector3.new(math.cos(a) * 110, 3, math.sin(a) * 110)
+				local torso = g:FindFirstChild("Torso")
+				if torso and torso:IsA("BasePart") then
+					torso.CFrame = CFrame.new(pos) * CFrame.Angles(0, -a + math.pi / 2, 0)
+					local head = g:FindFirstChild("Head")
+					if head and head:IsA("BasePart") then
+						head.CFrame = torso.CFrame * CFrame.new(0, 1.8, 0)
+					end
+				end
+				for _, p in g:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.Transparency = if night then 0 else 1
+					end
+				end
+			end
+			task.wait(0.05)
+		end
+	end)
+
+	----------------------------------------------------------------
+	-- Harbor mysterious ship (arrives at night)
+	----------------------------------------------------------------
+	local ship = MapUtil.Part({
+		Name = "NightShip",
+		Parent = folder,
+		Size = Vector3.new(28, 10, 60),
+		CFrame = CFrame.new(360, -20, 280), -- hidden under water by day
+		Color = Color3.fromRGB(40, 30, 50),
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+	})
+	ship:SetAttribute("DayY", -20)
+	ship:SetAttribute("NightY", 4)
+	MapUtil.Label(ship, "MYSTERIOUS SHIP", MAGENTA, 8, 36)
+	MapUtil.Part({
+		Name = "ShipSail",
+		Parent = folder,
+		Size = Vector3.new(1, 24, 18),
+		CFrame = CFrame.new(360, -5, 280),
+		Color = Color3.fromRGB(80, 20, 60),
+		CanCollide = false,
+		Transparency = 1,
+	})
+
+	-- Cosmetic boat bob
+	task.spawn(function()
+		local harbor = world:FindFirstChild("Harbor")
+		if not harbor then
+			return
+		end
+		local t = 0
+		while harbor.Parent do
+			t += 0.05
+			for _, boat in harbor:GetChildren() do
+				if boat.Name == "Boat" and boat:IsA("BasePart") then
+					local base = boat:GetAttribute("BaseY")
+					if typeof(base) ~= "number" then
+						boat:SetAttribute("BaseY", boat.Position.Y)
+						base = boat.Position.Y
+					end
+					boat.CFrame = CFrame.new(boat.Position.X, base + math.sin(t + boat.Position.X) * 0.4, boat.Position.Z)
+						* CFrame.Angles(0, boat.Orientation.Y * math.pi / 180, math.sin(t) * 0.05)
+				end
+			end
+			task.wait(0.08)
+		end
+	end)
+
+	----------------------------------------------------------------
+	-- Falling leaves in forest
+	----------------------------------------------------------------
+	local gardens = world:FindFirstChild("EmeraldGardens")
+	if gardens then
+		local leafAnchor = MapUtil.Part({
+			Name = "LeafAnchor",
+			Parent = gardens,
+			Size = Vector3.new(1, 1, 1),
+			CFrame = CFrame.new(-300, 18, -220),
+			Transparency = 1,
+			CanCollide = false,
+		})
+		local att = Instance.new("Attachment")
+		att.Parent = leafAnchor
+		local leaves = Instance.new("ParticleEmitter")
+		leaves.Name = "FallingLeaves"
+		leaves.Rate = 6
+		leaves.Lifetime = NumberRange.new(3, 5)
+		leaves.Speed = NumberRange.new(1, 3)
+		leaves.SpreadAngle = Vector2.new(40, 40)
+		leaves.Size = NumberSequence.new(0.4, 0.1)
+		leaves.Color = ColorSequence.new(Color3.fromRGB(80, 160, 60), Color3.fromRGB(180, 140, 40))
+		leaves.Parent = att
+	end
+
+	----------------------------------------------------------------
+	-- Siren anchor (played via attribute toggle / announcement)
+	----------------------------------------------------------------
+	local siren = MapUtil.Part({
+		Name = "SirenBeacon",
+		Parent = folder,
+		Size = Vector3.new(4, 4, 4),
+		CFrame = CFrame.new(0, 40, 0),
+		Color = Color3.fromRGB(255, 60, 60),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 1,
+	})
+	siren:SetAttribute("Siren", true)
+
+	----------------------------------------------------------------
+	-- Extra outer ring road ~340
+	----------------------------------------------------------------
+	local roads = world:FindFirstChild("Roads")
+	if roads then
+		local outerR = 340
+		for i = 1, 36 do
+			local a0 = ((i - 1) / 36) * math.pi * 2
+			local a1 = (i / 36) * math.pi * 2
+			local mid = (a0 + a1) / 2
+			local chord = 2 * outerR * math.sin((a1 - a0) / 2) + 1
+			MapUtil.Part({
+				Name = "OuterRing340",
+				Parent = roads,
+				Size = Vector3.new(chord, 0.55, 24),
+				CFrame = CFrame.new(math.cos(mid) * outerR, 0.9, math.sin(mid) * outerR) * CFrame.Angles(0, -mid, 0),
+				Color = Color3.fromRGB(60, 60, 70),
+				Material = Enum.Material.Asphalt,
+				CanCollide = true,
+			})
+		end
+	end
+
+	-- More direction signs
+	local signs = world:FindFirstChild("DirectionSigns") or folder
+	MapUtil.SignPost(signs, CFrame.new(-180, 1, -120), "FOREST →", Color3.fromRGB(80, 220, 120))
+	MapUtil.SignPost(signs, CFrame.new(180, 1, 120), "HARBOR →", CYAN)
+	MapUtil.SignPost(signs, CFrame.new(180, 1, -120), "CRYSTAL CAVERNS →", Color3.fromRGB(160, 100, 255))
+	MapUtil.SignPost(signs, CFrame.new(-120, 1, 160), "EVENT ARENA →", Color3.fromRGB(255, 140, 50))
+	MapUtil.SignPost(signs, CFrame.new(0, 1, -260), "SKY NEST ↑", GOLD)
+
+	return folder
+end
+
+function MapLife.ApplyNight(world: Folder, isNight: boolean)
+	MapLife.SetNightFlag(isNight)
+	local life = world:FindFirstChild("CityLife")
+	if not life then
+		return
+	end
+
+	local moon = life:FindFirstChild("GiantMoon")
+	if moon and moon:IsA("BasePart") then
+		moon.Transparency = if isNight then 0.15 else 1
+	end
+
+	local shutter = life:FindFirstChild("EmporiumShutter")
+	if shutter and shutter:IsA("BasePart") then
+		local y = if isNight then (shutter:GetAttribute("NightY") or 7) else (shutter:GetAttribute("DayY") or 14)
+		TweenService:Create(shutter, TweenInfo.new(1.2), {
+			Position = Vector3.new(shutter.Position.X, y, shutter.Position.Z),
+			Transparency = if isNight then 0.1 else 1,
+			CanCollide = isNight,
+		}):Play()
+	end
+
+	local ship = life:FindFirstChild("NightShip")
+	if ship and ship:IsA("BasePart") then
+		local y = if isNight then (ship:GetAttribute("NightY") or 4) else (ship:GetAttribute("DayY") or -20)
+		TweenService:Create(ship, TweenInfo.new(2), {
+			Position = Vector3.new(ship.Position.X, y, ship.Position.Z),
+		}):Play()
+		local sail = life:FindFirstChild("ShipSail")
+		if sail and sail:IsA("BasePart") then
+			sail.Transparency = if isNight then 0.2 else 1
+			sail.Position = Vector3.new(sail.Position.X, y + 15, sail.Position.Z)
+		end
+	end
+
+	-- Neon district signs brighter at night
+	local neon = life:FindFirstChild("NeonDistrict")
+	if neon then
+		for _, p in neon:GetDescendants() do
+			if p:IsA("BasePart") and p.Material == Enum.Material.Neon then
+				p.Transparency = if isNight then 0 else 0.45
+			end
+		end
+		local door = neon:FindFirstChild("BlackMarketAlleyDoor")
+		if door and door:IsA("BasePart") then
+			door.CanCollide = not isNight -- open passage at night
+			door.Transparency = if isNight then 0.7 else 0
+			local prompt = door:FindFirstChildOfClass("ProximityPrompt")
+			if prompt then
+				prompt.Enabled = isNight
+			end
+		end
+	end
+
+	-- Forest darker
+	local gardens = world:FindFirstChild("EmeraldGardens")
+	if gardens then
+		for _, p in gardens:GetDescendants() do
+			if p:IsA("PointLight") then
+				p.Brightness = if isNight then 0.3 else 1.2
+			end
+		end
+	end
+
+	-- Plot defensive lights
+	local plots = world:FindFirstChild("Plots")
+	if plots then
+		for _, plot in plots:GetChildren() do
+			for _, d in plot:GetDescendants() do
+				if d:IsA("BasePart") and (d.Name == "Lamp" or d:GetAttribute("NightLight")) then
+					local light = d:FindFirstChildOfClass("PointLight")
+					if light then
+						light.Brightness = if isNight then 2.2 else 1
+						light.Enabled = true
+					end
+				end
+			end
+		end
+	end
+
+	-- Sewer entrance unlock visual
+	local sewers = world:FindFirstChild("Sewers")
+	if sewers then
+		for _, d in sewers:GetDescendants() do
+			if d:IsA("ProximityPrompt") and string.find(d.Name, "Sewer") then
+				d.Enabled = true -- always usable, but glow harder at night
+			end
+			if d:IsA("BasePart") and string.find(d.Name, "SewerEntrance") then
+				d.Color = if isNight then Color3.fromRGB(120, 60, 160) else Color3.fromRGB(40, 40, 45)
+			end
+		end
+	end
+
+	-- Plaza countdown board text
+	local countdown = world:FindFirstChild("EventCountdown", true)
+	if countdown and countdown:IsA("BasePart") then
+		local bb = countdown:FindFirstChild("Label")
+		local label = bb and bb:FindFirstChildOfClass("TextLabel")
+		if label then
+			label.Text = if isNight then "NIGHT ACTIVE — HEIST WINDOW" else "NEXT NIGHT → WATCH THE SKY"
+			label.TextColor3 = if isNight then MAGENTA else Color3.fromRGB(255, 120, 200)
+		end
+	end
+
+	-- Siren flash
+	if isNight then
+		local siren = life:FindFirstChild("SirenBeacon")
+		if siren and siren:IsA("BasePart") then
+			siren.Transparency = 0.3
+			task.delay(2.5, function()
+				if siren.Parent then
+					siren.Transparency = 1
+				end
+			end)
+		end
+	end
+end
+
+function MapLife.ApplyEventBeam(world: Folder, color: Color3?)
+	local plaza = world:FindFirstChild("CentralPlaza")
+	if not plaza then
+		return
+	end
+	local existing = plaza:FindFirstChild("EventBeam")
+	if existing then
+		existing:Destroy()
+	end
+	if not color then
+		return
+	end
+	local beam = MapUtil.Part({
+		Name = "EventBeam",
+		Parent = plaza,
+		Size = Vector3.new(4, 120, 4),
+		CFrame = CFrame.new(0, 70, 0),
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.35,
+	})
+	MapUtil.Light(beam, color, 3, 50)
+	-- Crack marks on floating egg
+	local egg = plaza:FindFirstChild("FloatingEgg")
+	local body = egg and egg:FindFirstChild("EggBody")
+	if body and body:IsA("BasePart") then
+		for i = 1, 4 do
+			MapUtil.Part({
+				Name = "Crack",
+				Parent = plaza,
+				Size = Vector3.new(0.3, 4, 0.3),
+				CFrame = body.CFrame * CFrame.new((i - 2.5) * 1.5, 0, 4) * CFrame.Angles(0, 0, math.rad(20 * i)),
+				Color = color,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+	end
+end
+
+return MapLife
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">MapPlaza</string>
           <string name="Source"><![CDATA[-- Central Plaza — multi-level landmark with floating egg fountain.
@@ -5022,6 +6613,25 @@ function MapPlaza.SetNightMode(plaza: Folder, isNight: boolean)
 			light.Brightness = if isNight then 4 else 2.5
 			light.Color = if isNight then Color3.fromRGB(200, 120, 255) else GOLD
 		end
+		-- Night cracks on the shell
+		for _, c in plaza:GetChildren() do
+			if c.Name == "NightCrack" then
+				c:Destroy()
+			end
+		end
+		if isNight then
+			for i = 1, 5 do
+				local crack = Instance.new("Part")
+				crack.Name = "NightCrack"
+				crack.Anchored = true
+				crack.CanCollide = false
+				crack.Size = Vector3.new(0.25, 3 + i * 0.4, 0.25)
+				crack.Material = Enum.Material.Neon
+				crack.Color = Color3.fromRGB(255, 100, 200)
+				crack.CFrame = body.CFrame * CFrame.new((i - 3) * 1.4, 0, 4.5) * CFrame.Angles(0, 0, math.rad(15 * i))
+				crack.Parent = plaza
+			end
+		end
 	end
 end
 
@@ -5029,7 +6639,7 @@ return MapPlaza
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">MapPlots</string>
           <string name="Source"><![CDATA[-- Eight player plots at exact Egg City coordinates.
@@ -5541,7 +7151,7 @@ return MapPlots
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">MapUtil</string>
           <string name="Source"><![CDATA[-- Shared construction helpers for Egg City. Decorative parts default CanCollide=false.
@@ -5772,7 +7382,7 @@ return MapUtil
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">PlayerService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -6034,7 +7644,7 @@ return PlayerService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">PlotService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -6182,7 +7792,7 @@ return PlotService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">QuestService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6338,7 +7948,7 @@ return QuestService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">RebirthService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6461,7 +8071,158 @@ return RebirthService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="37">
+        <Properties>
+          <string name="Name">SecretsService</string>
+          <string name="Source"><![CDATA[-- Claimable world secrets (one-time per player per server session + profile flag).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local SecretsService = {}
+
+local PlayerService
+local DataService
+local EggService
+local PlotService
+
+local claimedSession: { [number]: { [string]: boolean } } = {}
+
+local SECRET_DEFS = {
+	DevRoom = { reward = "cash", amount = 75, egg = nil, message = "Found the Dev Room! +$75 lore tip." },
+	SewerChest = { reward = "cash", amount = 250, message = "Golden sewer chest cracked! +$250" },
+	AbandonedNest = { reward = "egg", rarity = "Rare", mutation = "Normal", value = 120, message = "Abandoned nest egg claimed!" },
+	Lighthouse = { reward = "egg", rarity = "Epic", mutation = "Normal", value = 300, message = "Lighthouse vault egg!" },
+	Rooftop = { reward = "cash", amount = 100, message = "Rooftop daily egg stash +$100" },
+	DragonCave = { reward = "egg", rarity = "Legendary", mutation = "Golden", value = 2000, message = "DRAGON CAVE LEGENDARY!" },
+	SecretNPC = { reward = "cash", amount = 150, message = "Secret NPC slipped you $150..." },
+	BMVault = { reward = "cash", amount = 400, message = "Black Market vault emptied +$400" },
+}
+
+local function tagExistingSecrets()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return
+	end
+	-- Map named models/parts to secret ids
+	local map = {
+		HiddenEgg_Dev = "DevRoom",
+		HiddenEgg_GiantTree = "AbandonedNest",
+		HiddenEgg_Cave = "AbandonedNest",
+		HiddenEgg_Lighthouse = "Lighthouse",
+		HiddenEgg_Rooftop = "Rooftop",
+		HiddenEgg_Cavern = "Lighthouse",
+		GoldenChest = "SewerChest",
+		Secret_BMVault = "BMVault",
+		HiddenEgg_DragonCave = "DragonCave",
+		SecretAlley = "SecretNPC",
+		AbandonedNest = "AbandonedNest",
+	}
+	for _, desc in world:GetDescendants() do
+		local id = map[desc.Name]
+		if id and (desc:IsA("BasePart") or desc:IsA("Model")) then
+			local part = if desc:IsA("Model") then (desc.PrimaryPart or desc:FindFirstChildWhichIsA("BasePart")) else desc
+			if part and part:IsA("BasePart") then
+				part:SetAttribute("SecretId", id)
+				if not part:FindFirstChildOfClass("ProximityPrompt") then
+					local prompt = Instance.new("ProximityPrompt")
+					prompt.Name = "ClaimSecret"
+					prompt.ActionText = "Claim Secret"
+					prompt.ObjectText = id
+					prompt.HoldDuration = 0.6
+					prompt.MaxActivationDistance = 12
+					prompt.RequiresLineOfSight = false
+					prompt.Parent = part
+				end
+			end
+		end
+	end
+end
+
+function SecretsService.Claim(player: Player, secretId: string): (boolean, string?)
+	local def = SECRET_DEFS[secretId]
+	if not def then
+		return false, "Unknown secret"
+	end
+	claimedSession[player.UserId] = claimedSession[player.UserId] or {}
+	if claimedSession[player.UserId][secretId] then
+		return false, "Already claimed this session"
+	end
+	local profile = PlayerService.GetProfile(player)
+	if not profile then
+		return false, "No profile"
+	end
+	profile.Secrets = profile.Secrets or {}
+	-- Rooftop is daily; others once ever
+	if secretId ~= "Rooftop" and profile.Secrets[secretId] then
+		return false, "You already found this secret"
+	end
+
+	claimedSession[player.UserId][secretId] = true
+	profile.Secrets[secretId] = true
+	DataService.MarkDirty(player)
+
+	if def.reward == "cash" then
+		PlayerService.AddCash(player, def.amount or 50)
+	elseif def.reward == "egg" then
+		local plot = PlotService.GetPlot(player)
+		if plot then
+			EggService.CreateEggOnPlot(plot, def.rarity or "Rare", def.mutation or "Normal", def.value)
+		else
+			PlayerService.AddCash(player, def.value or 100)
+		end
+	end
+	PlayerService.AddXP(player, 40)
+	return true, def.message or "Secret found!"
+end
+
+function SecretsService.Init(deps)
+	PlayerService = deps.PlayerService
+	DataService = deps.DataService
+	EggService = deps.EggService
+	PlotService = deps.PlotService
+
+	task.defer(tagExistingSecrets)
+
+	local ProximityPromptService = game:GetService("ProximityPromptService")
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		if prompt.Name ~= "ClaimSecret" then
+			return
+		end
+		local part = prompt.Parent
+		if not part then
+			return
+		end
+		local id = part:GetAttribute("SecretId")
+		if typeof(id) ~= "string" then
+			id = prompt.ObjectText
+		end
+		local ok, msg = SecretsService.Claim(player, id)
+		Remotes.Event("Notify"):FireClient(player, {
+			kind = if ok then "success" else "error",
+			text = msg or "",
+		})
+		if ok then
+			Remotes.Event("Announcement"):FireAllClients({
+				kind = "secret",
+				text = player.DisplayName .. " found a secret!",
+			})
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		claimedSession[player.UserId] = nil
+	end)
+end
+
+return SecretsService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">SecurityService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -6738,7 +8499,7 @@ return SecurityService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">StealService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -7139,7 +8900,7 @@ return StealService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">TutorialService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7212,7 +8973,7 @@ return TutorialService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">WorldBuilder</string>
           <string name="Source"><![CDATA[--[[
@@ -7233,6 +8994,8 @@ local MapBuildings = require(script.Parent.MapBuildings)
 local MapPlots = require(script.Parent.MapPlots)
 local MapDistricts = require(script.Parent.MapDistricts)
 local MapExtras = require(script.Parent.MapExtras)
+local MapLife = require(script.Parent.MapLife)
+local MapBlackMarket = require(script.Parent.MapBlackMarket)
 
 local WorldBuilder = {}
 
@@ -7321,6 +9084,11 @@ function WorldBuilder.Build()
 	print("[EggsAfterDark] Phase 5: Sky Nest, sewers, secrets...")
 	MapExtras.BuildAll(world)
 
+	print("[EggsAfterDark] Phase 5b: Neon District + Black Market + city life...")
+	MapLife.Build(world)
+	local interactiveFolder = world:FindFirstChild("InteractiveObjects")
+	MapBlackMarket.Build(world, interactiveFolder)
+
 	print("[EggsAfterDark] Phase 6: Lighting...")
 	setupLighting()
 
@@ -7340,6 +9108,7 @@ function WorldBuilder.Build()
 		goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 	end
 
+	world:SetAttribute("MapVersion", 3)
 	print("[EggsAfterDark] Egg City build complete.")
 	return world
 end
@@ -7350,17 +9119,29 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
 	local isNight = phase == GameInfo.Phases.Night
 
-	-- Toggle NightLight parts
 	if world then
 		for _, desc in world:GetDescendants() do
 			if desc:IsA("BasePart") and desc:GetAttribute("NightLight") then
 				local light = desc:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Brightness = if isNight then light.Brightness * 1.05 + 0.8 else math.max(0.6, light.Brightness * 0.7)
 					light.Enabled = true
+					light.Brightness = if isNight then 2.4 else 1.0
 				end
 				if desc.Material == Enum.Material.Neon then
-					desc.Transparency = if isNight then math.max(0, desc.Transparency - 0.1) else math.min(0.5, desc.Transparency + 0.05)
+					desc.Transparency = if isNight then math.min(desc.Transparency, 0.15) else math.max(desc.Transparency, 0.35)
+				end
+			end
+			-- NightOnly interact prompts
+			if desc:IsA("ProximityPrompt") then
+				local parent = desc.Parent
+				if parent and parent:GetAttribute("NightOnly") then
+					desc.Enabled = isNight
+				end
+			end
+			if desc:IsA("BasePart") and desc:GetAttribute("NightOnly") then
+				local prompt = desc:FindFirstChildOfClass("ProximityPrompt")
+				if prompt then
+					prompt.Enabled = isNight
 				end
 			end
 		end
@@ -7370,56 +9151,57 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 			MapPlaza.SetNightMode(plaza, isNight)
 		end
 
-		-- Black market visual open/close
-		local bm = world:FindFirstChild("BlackMarketPad", true)
-		if bm and bm:IsA("BasePart") then
-			bm.Transparency = if isNight then 0 else 0.45
-			local prompt = bm:FindFirstChildOfClass("ProximityPrompt")
-			if prompt then
-				prompt.Enabled = isNight
+		for _, bm in world:GetDescendants() do
+			if bm.Name == "BlackMarketPad" and bm:IsA("BasePart") then
+				bm.Transparency = if isNight then 0 else 0.5
+				local prompt = bm:FindFirstChildOfClass("ProximityPrompt")
+				if prompt then
+					prompt.Enabled = isNight
+				end
 			end
 		end
-	end
 
-	-- All fireflies
-	if world then
 		for _, desc in world:GetDescendants() do
 			if desc:IsA("ParticleEmitter") and desc.Name == "Fireflies" then
 				desc.Enabled = isNight
 			end
 		end
+
+		MapLife.ApplyNight(world, isNight)
 	end
 
 	if isNight then
 		Lighting.ClockTime = 0.15
-		Lighting.Brightness = 0.5
+		Lighting.Brightness = 0.45
 		Lighting.Ambient = Color3.fromRGB(25, 15, 50)
 		Lighting.OutdoorAmbient = Color3.fromRGB(40, 25, 70)
 		if atmosphere then
-			atmosphere.Density = 0.4
+			atmosphere.Density = 0.42
 			atmosphere.Color = Color3.fromRGB(50, 25, 90)
-			atmosphere.Haze = 1.6
+			atmosphere.Haze = 1.7
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.28
-			cc.Contrast = 0.16
+			cc.Saturation = 0.3
+			cc.Contrast = 0.18
 			cc.TintColor = Color3.fromRGB(180, 140, 255)
 		end
 	else
 		Lighting.ClockTime = 14
-		Lighting.Brightness = 2.4
-		Lighting.Ambient = Color3.fromRGB(90, 95, 110)
-		Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
+		Lighting.Brightness = 2.5
+		Lighting.Ambient = Color3.fromRGB(95, 100, 115)
+		Lighting.OutdoorAmbient = Color3.fromRGB(115, 120, 135)
 		if atmosphere then
-			atmosphere.Density = 0.22
-			atmosphere.Color = Color3.fromRGB(180, 200, 230)
-			atmosphere.Haze = 0.35
+			atmosphere.Density = 0.2
+			atmosphere.Color = Color3.fromRGB(180, 205, 235)
+			atmosphere.Haze = 0.3
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.12
-			cc.Contrast = 0.06
+			cc.Saturation = 0.14
+			cc.Contrast = 0.05
 			cc.TintColor = Color3.fromRGB(255, 255, 255)
 		end
+		-- Clear event beam daytime
+		WorldBuilder.ApplyEventBeam(nil)
 	end
 end
 
@@ -7434,27 +9216,35 @@ function WorldBuilder.ApplyEventTint(color: Color3?, fogDensity: number?)
 	end
 end
 
+function WorldBuilder.ApplyEventBeam(color: Color3?)
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return
+	end
+	MapLife.ApplyEventBeam(world, color)
+end
+
 return WorldBuilder
 ]]></string>
         </Properties>
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="37">
+  <Item class="SoundService" referent="42">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="38">
+  <Item class="StarterPlayer" referent="43">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="39">
+    <Item class="StarterPlayerScripts" referent="44">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="40">
+      <Item class="LocalScript" referent="45">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -7483,7 +9273,7 @@ InteractController.Start(Hud)
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">CombatController</string>
             <string name="Source"><![CDATA[-- Client helper: when swinging FryingPan, find nearest carrying thief and ask server.
@@ -7568,7 +9358,7 @@ return CombatController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[local Lighting = game:GetService("Lighting")
@@ -7657,7 +9447,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -8125,7 +9915,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">InteractController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8149,8 +9939,8 @@ function InteractController.Start(hud)
 			end
 		elseif panelName == "BlackMarket" then
 			hud.CloseAllPanels()
-			hud.TogglePanel("Shop")
-			hud.Toast("Black Market open — night mutations are hotter!", "info")
+			hud.TogglePanel("BlackMarket")
+			hud.Toast("Black Market — night only deals. Watch your back.", "info")
 		elseif panelName == "Collection" then
 			hud.CloseAllPanels()
 			hud.TogglePanel("Bag")
@@ -8174,7 +9964,7 @@ return InteractController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8294,13 +10084,108 @@ function ShopUI.Start(hud)
 	end)
 
 	hud.RegisterPanel("Shop", panel)
+
+	----------------------------------------------------------------
+	-- Black Market night panel
+	----------------------------------------------------------------
+	local bm = Instance.new("Frame")
+	bm.Name = "BlackMarketPanel"
+	bm.AnchorPoint = Vector2.new(0.5, 0.5)
+	bm.Position = UDim2.fromScale(0.5, 0.52)
+	bm.Size = UDim2.new(0, 360, 0, 460)
+	bm.BackgroundColor3 = Color3.fromRGB(28, 10, 24)
+	bm.Visible = false
+	bm.ZIndex = 60
+	bm.Parent = gui
+	Instance.new("UICorner", bm).CornerRadius = UDim.new(0, 14)
+	local bmStroke = Instance.new("UIStroke")
+	bmStroke.Color = Color3.fromRGB(255, 60, 180)
+	bmStroke.Thickness = 3
+	bmStroke.Parent = bm
+
+	local bmTitle = Instance.new("TextLabel")
+	bmTitle.BackgroundTransparency = 1
+	bmTitle.Size = UDim2.new(1, -56, 0, 40)
+	bmTitle.Position = UDim2.new(0, 12, 0, 8)
+	bmTitle.Font = Enum.Font.GothamBlack
+	bmTitle.TextScaled = true
+	bmTitle.TextColor3 = Color3.fromRGB(255, 100, 180)
+	bmTitle.TextXAlignment = Enum.TextXAlignment.Left
+	bmTitle.Text = "BLACK MARKET"
+	bmTitle.Parent = bm
+
+	local bmClose = Instance.new("TextButton")
+	bmClose.Size = UDim2.new(0, 36, 0, 36)
+	bmClose.Position = UDim2.new(1, -44, 0, 8)
+	bmClose.BackgroundColor3 = Color3.fromRGB(50, 20, 40)
+	bmClose.Text = "X"
+	bmClose.Font = Enum.Font.GothamBlack
+	bmClose.TextScaled = true
+	bmClose.TextColor3 = Color3.fromRGB(255, 200, 200)
+	bmClose.Parent = bm
+	Instance.new("UICorner", bmClose).CornerRadius = UDim.new(0, 8)
+	bmClose.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
+
+	local bmHint = Instance.new("TextLabel")
+	bmHint.BackgroundTransparency = 1
+	bmHint.Position = UDim2.new(0, 12, 0, 48)
+	bmHint.Size = UDim2.new(1, -24, 0, 28)
+	bmHint.Font = Enum.Font.Gotham
+	bmHint.TextScaled = true
+	bmHint.TextColor3 = Color3.fromRGB(220, 160, 200)
+	bmHint.Text = "Night only. Escape tunnel behind you."
+	bmHint.Parent = bm
+
+	local bmList = Instance.new("ScrollingFrame")
+	bmList.BackgroundTransparency = 1
+	bmList.Position = UDim2.new(0, 10, 0, 84)
+	bmList.Size = UDim2.new(1, -20, 1, -100)
+	bmList.ScrollBarThickness = 5
+	bmList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	bmList.CanvasSize = UDim2.new()
+	bmList.Parent = bm
+	Instance.new("UIListLayout", bmList).Padding = UDim.new(0, 6)
+
+	local deals = {
+		{ Id = "RiskyEpic", Text = "Risky Epic Egg  $180", Color = Color3.fromRGB(180, 90, 255) },
+		{ Id = "StolenLegendary", Text = "Hot Legendary  $420", Color = Color3.fromRGB(255, 190, 60) },
+		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
+		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
+		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
+	}
+	for i, deal in deals do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, 0, 0, 48)
+		btn.BackgroundColor3 = Color3.fromRGB(40, 18, 35)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextScaled = true
+		btn.TextColor3 = deal.Color
+		btn.Text = deal.Text
+		btn.LayoutOrder = i
+		btn.Parent = bmList
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+		btn.MouseButton1Click:Connect(function()
+			local ok, result = pcall(function()
+				return Remotes.Function("BuyBlackMarket"):InvokeServer(deal.Id)
+			end)
+			if ok and typeof(result) == "table" then
+				hud.Toast(result.message or "", result.ok and "success" or "error")
+			else
+				hud.Toast("Deal failed", "error")
+			end
+		end)
+	end
+
+	hud.RegisterPanel("BlackMarket", bm)
 end
 
 return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--[[
@@ -8378,7 +10263,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">UIController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8671,13 +10556,13 @@ return UIController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="48">
+  <Item class="Workspace" referent="53">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="49">
+    <Item class="Part" referent="54">
       <Properties>
         <string name="Name">Baseplate</string>
         <bool name="Anchored">true</bool>

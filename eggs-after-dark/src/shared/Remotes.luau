@@ -35,6 +35,7 @@ local REMOTE_FUNCTIONS = {
 	"GetCollection",
 	"GetLeaderboards",
 	"UseFryingPan",
+	"BuyBlackMarket",
 }
 
 local Remotes = {}

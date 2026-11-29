@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.0.0",
+	Version = "2.1.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -239,6 +239,7 @@ function GameInfo.DefaultProfile()
 		Settings = { SkipHatchAnim = false, Music = true, Sfx = true },
 		TutorialDone = false,
 		Title = "Egg Employee",
+		Secrets = {},
 		Stats = {
 			Hatched = 0,
 			Sold = 0,
