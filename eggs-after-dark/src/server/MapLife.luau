@@ -307,24 +307,28 @@ function MapLife.Build(world: Folder)
 	siren:SetAttribute("Siren", true)
 
 	----------------------------------------------------------------
-	-- Extra outer ring road ~340
+	-- Wind socks / flags along the ring
 	----------------------------------------------------------------
 	local roads = world:FindFirstChild("Roads")
 	if roads then
-		local outerR = 340
-		for i = 1, 36 do
-			local a0 = ((i - 1) / 36) * math.pi * 2
-			local a1 = (i / 36) * math.pi * 2
-			local mid = (a0 + a1) / 2
-			local chord = 2 * outerR * math.sin((a1 - a0) / 2) + 1
-			MapUtil.Part({
-				Name = "OuterRing340",
-				Parent = roads,
-				Size = Vector3.new(chord, 0.55, 24),
-				CFrame = CFrame.new(math.cos(mid) * outerR, 0.9, math.sin(mid) * outerR) * CFrame.Angles(0, -mid, 0),
-				Color = Color3.fromRGB(60, 60, 70),
-				Material = Enum.Material.Asphalt,
-				CanCollide = true,
+		for i = 1, 8 do
+			local a = (i / 8) * math.pi * 2
+			local pole = MapUtil.Part({
+				Name = "WindPole",
+				Parent = folder,
+				Size = Vector3.new(0.4, 10, 0.4),
+				CFrame = CFrame.new(math.cos(a) * 190, 6, math.sin(a) * 190),
+				Color = Color3.fromRGB(50, 50, 60),
+				CanCollide = false,
+			})
+			local sock = MapUtil.Part({
+				Name = "Flag",
+				Parent = folder,
+				Size = Vector3.new(4, 1.5, 0.2),
+				CFrame = CFrame.new(math.cos(a) * 192, 10, math.sin(a) * 192),
+				Color = if i % 2 == 0 then CYAN else MAGENTA,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
 			})
 		end
 	end

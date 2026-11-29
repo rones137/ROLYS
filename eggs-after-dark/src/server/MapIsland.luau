@@ -207,7 +207,7 @@ function MapIsland.Build(world: Folder)
 			Material = Enum.Material.Asphalt,
 			CanCollide = true,
 		})
-		MapUtil.Part({
+		local outerNeon = MapUtil.Part({
 			Name = "OuterNeon",
 			Parent = roads,
 			Size = Vector3.new(chord * 0.85, 0.12, 0.5),
@@ -217,6 +217,7 @@ function MapIsland.Build(world: Folder)
 			CanCollide = false,
 			Transparency = 0.35,
 		})
+		outerNeon:SetAttribute("NightLight", true)
 		if i % 4 == 0 then
 			MapUtil.StreetLamp(roads, CFrame.new(math.cos(mid) * (outerR + 14), 1, math.sin(mid) * (outerR + 14)), true)
 		end
