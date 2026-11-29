@@ -48,8 +48,7 @@ do
 	end
 end
 
--- Give WorldBoot a moment if it is racing us, then try the rich WorldBuilder.
-task.wait(0.15)
+-- Build the rich Neon Nest map first (WorldBoot now waits and only falls back).
 do
 	local okMod, WorldBuilder = safeRequire(script:FindFirstChild("WorldBuilder"))
 	if okMod and WorldBuilder and WorldBuilder.Build then
@@ -57,9 +56,9 @@ do
 			WorldBuilder.Build()
 		end)
 		if not okBuild then
-			warn("[EggsAfterDark] WorldBuilder.Build FAILED (WorldBoot city should remain):", err)
+			warn("[EggsAfterDark] WorldBuilder.Build FAILED:", err)
 		else
-			print("[EggsAfterDark] WorldBuilder.Build OK")
+			print("[EggsAfterDark] WorldBuilder.Build OK — concept map live")
 		end
 	else
 		warn("[EggsAfterDark] WorldBuilder module unavailable:", WorldBuilder)
@@ -73,10 +72,14 @@ do
 				n += 1
 			end
 		end
-	end
-	print(string.format("[EggsAfterDark] workspace world parts=%d", n))
-	if n < 10 then
-		warn("[EggsAfterDark] World still too empty — check WorldBoot script in ServerScriptService")
+		print(string.format(
+			"[EggsAfterDark] world parts=%d MapVersion=%s MapName=%s",
+			n,
+			tostring(world:GetAttribute("MapVersion")),
+			tostring(world:GetAttribute("MapName"))
+		))
+	else
+		warn("[EggsAfterDark] No EggsAfterDarkWorld after build")
 	end
 end
 
@@ -115,6 +118,7 @@ local WorldAttractions = loadService("WorldAttractions")
 local LabService = loadService("LabService")
 local CodeService = loadService("CodeService")
 local WorldEggService = loadService("WorldEggService")
+local AdminService = loadService("AdminService")
 
 local function tryInit(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -312,6 +316,18 @@ if WorldEggService then
 			EggService = EggService,
 			PlotService = PlotService,
 			DataService = DataService,
+		})
+	end)
+end
+if AdminService then
+	tryInit("AdminService", function()
+		AdminService.Init({
+			PlayerService = PlayerService,
+			EggService = EggService,
+			PlotService = PlotService,
+			DataService = DataService,
+			WorldBuilder = WorldBuilder,
+			CycleService = CycleService,
 		})
 	end)
 end

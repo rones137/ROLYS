@@ -5,8 +5,8 @@
 ]]
 
 local MasterLayout = {
-	Version = 14,
-	MapName = "EggCity_NeonNest_v14",
+	Version = 15,
+	MapName = "EggCity_NeonNest_v15",
 
 	Plaza = {
 		Center = Vector3.new(0, 0, 0),

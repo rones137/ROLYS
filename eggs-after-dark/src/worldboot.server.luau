@@ -1,13 +1,18 @@
 --[[
-	WorldBoot — runs as its own Script under ServerScriptService.
-	Zero ModuleScript requires. If the main Server stack fails to load,
-	this still leaves a playable Egg City in Workspace.
+	WorldBoot — emergency fallback ONLY.
+	Does NOT build a full box city up front (that raced WorldBuilder and
+	overwrote the concept map with crude cubes + daytime lighting).
+
+	Order:
+	1. Wait briefly for WorldBuilder (rich Neon Nest map).
+	2. If a rich city is already present, do nothing.
+	3. Only then build a minimal playable fallback.
 ]]
 
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
-local MAP_VERSION = 12
+local RICH_VERSION = 15
 
 local function part(props)
 	local p = Instance.new("Part")
@@ -50,127 +55,89 @@ local function label(adornee, text, color, height, sizeY)
 	return bb
 end
 
-local function prompt(parent, name, action, object, dist)
-	local pr = Instance.new("ProximityPrompt")
-	pr.Name = name
-	pr.ActionText = action
-	pr.ObjectText = object
-	pr.HoldDuration = 0
-	pr.MaxActivationDistance = dist or 18
-	pr.RequiresLineOfSight = false
-	pr.Parent = parent
-	return pr
-end
-
-local function light(parent, color, brightness, range)
-	local l = Instance.new("PointLight")
-	l.Color = color
-	l.Brightness = brightness
-	l.Range = range
-	l.Shadows = false
-	l.Parent = parent
-	return l
-end
-
-local function buildBoxBuilding(parent, name, cf, size, wallColor, accent)
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = parent
-	part({
-		Name = "Floor",
-		Parent = model,
-		Size = Vector3.new(size.X, 1, size.Z),
-		CFrame = cf,
-		Color = Color3.fromRGB(45, 42, 55),
-		Material = Enum.Material.Slate,
-	})
-	local wallH = size.Y
-	local y = cf * CFrame.new(0, wallH / 2 + 0.5, 0)
-	part({
-		Name = "WallBack",
-		Parent = model,
-		Size = Vector3.new(size.X, wallH, 1.2),
-		CFrame = y * CFrame.new(0, 0, -size.Z / 2 + 0.6),
-		Color = wallColor,
-	})
-	part({
-		Name = "WallL",
-		Parent = model,
-		Size = Vector3.new(1.2, wallH, size.Z),
-		CFrame = y * CFrame.new(-size.X / 2 + 0.6, 0, 0),
-		Color = wallColor,
-	})
-	part({
-		Name = "WallR",
-		Parent = model,
-		Size = Vector3.new(1.2, wallH, size.Z),
-		CFrame = y * CFrame.new(size.X / 2 - 0.6, 0, 0),
-		Color = wallColor,
-	})
-	-- open front
-	part({
-		Name = "Roof",
-		Parent = model,
-		Size = Vector3.new(size.X + 2, 1.2, size.Z + 2),
-		CFrame = cf * CFrame.new(0, wallH + 1, 0),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
-	part({
-		Name = "SignBar",
-		Parent = model,
-		Size = Vector3.new(size.X * 0.7, 2, 0.6),
-		CFrame = cf * CFrame.new(0, wallH - 1, size.Z / 2 + 0.5),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
-	return model
-end
-
-local function needsRebuild(world)
+local function isRichCity(world: Instance?): boolean
 	if not world then
-		return true
-	end
-	local ver = world:GetAttribute("MapVersion")
-	if typeof(ver) == "number" and ver >= MAP_VERSION then
 		return false
 	end
-	-- Preview-only folder from edit mode
-	if world:FindFirstChild("PressPlaySign") or world:FindFirstChild("PreviewEgg") then
+	local ver = world:GetAttribute("MapVersion")
+	local name = tostring(world:GetAttribute("MapName") or "")
+	if typeof(ver) == "number" and ver >= RICH_VERSION then
 		return true
 	end
-	local parts = 0
-	for _, d in world:GetDescendants() do
-		if d:IsA("BasePart") then
-			parts += 1
-			if parts >= 40 then
-				return false
+	if string.find(name, "NeonNest", 1, true) then
+		return true
+	end
+	-- Hero landmarks mean WorldBuilder + HeroLandmarks finished
+	if world:FindFirstChild("Moat") or world:FindFirstChild("SkyNest") then
+		local sky = world:FindFirstChild("SkyNest")
+		if sky and (sky:FindFirstChild("CloudCastle") or sky:FindFirstChild("CloudIsland")) then
+			return true
+		end
+	end
+	if world:FindFirstChild("Buildings") and world:FindFirstChild("Plots") then
+		local parts = 0
+		for _, d in world:GetDescendants() do
+			if d:IsA("BasePart") then
+				parts += 1
+				if parts >= 200 then
+					return true
+				end
 			end
 		end
 	end
-	return true
+	return false
 end
 
-local function buildCity()
-	local existing = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	if existing and not needsRebuild(existing) then
-		print("[EggsAfterDark] WorldBoot: city already present — skipping")
-		return existing
+local function stripPreviewJunk(world: Instance)
+	for _, name in { "PressPlaySign", "PreviewEgg", "LandmarkEgg" } do
+		local inst = world:FindFirstChild(name, true)
+		if inst and (inst.Name == "PressPlaySign" or inst.Name == "PreviewEgg") then
+			inst:Destroy()
+		end
+	end
+end
+
+local function applyCozyNight()
+	Lighting.ClockTime = 20
+	Lighting.Brightness = 2.45
+	Lighting.Ambient = Color3.fromRGB(85, 88, 125)
+	Lighting.OutdoorAmbient = Color3.fromRGB(115, 118, 155)
+	Lighting.FogColor = Color3.fromRGB(50, 55, 90)
+	Lighting.FogStart = 220
+	Lighting.FogEnd = 900
+	pcall(function()
+		Lighting.Technology = Enum.Technology.Future
+	end)
+end
+
+local function buildMinimalFallback()
+	-- Destroy any stale edit-preview / boot leftovers
+	for _, child in Workspace:GetChildren() do
+		if child.Name == "EggsAfterDarkWorld" or child.Name == "EggsAfterDarkWorld_BootStaging" then
+			if not isRichCity(child) then
+				child:Destroy()
+			end
+		end
 	end
 
+	if isRichCity(Workspace:FindFirstChild("EggsAfterDarkWorld")) then
+		print("[EggsAfterDark] WorldBoot: rich city present — no fallback needed")
+		applyCozyNight()
+		return
+	end
+
+	warn("[EggsAfterDark] WorldBoot: building MINIMAL fallback (WorldBuilder did not produce a rich city)")
+
 	local staging = Instance.new("Folder")
-	staging.Name = "EggsAfterDarkWorld_BootStaging"
-	staging:SetAttribute("MapName", "EggCity_Boot")
-	staging:SetAttribute("MapVersion", MAP_VERSION)
-	staging:SetAttribute("MapName", "EggCity_Boot_v12")
+	staging.Name = "EggsAfterDarkWorld"
+	staging:SetAttribute("MapName", "EggCity_BootFallback")
+	staging:SetAttribute("MapVersion", 1)
 	staging.Parent = Workspace
 
-	-- Ground
 	local terrain = Instance.new("Folder")
 	terrain.Name = "Terrain"
 	terrain.Parent = staging
+
 	part({
 		Name = "CityPlate",
 		Parent = terrain,
@@ -179,362 +146,141 @@ local function buildCity()
 		Color = Color3.fromRGB(70, 160, 90),
 		Material = Enum.Material.Grass,
 	})
-	-- Ring road
-	local roads = Instance.new("Folder")
-	roads.Name = "Roads"
-	roads.Parent = staging
-	for i = 0, 23 do
-		local a = (i / 24) * math.pi * 2
-		local r = 120
-		part({
-			Name = "RingRoad",
-			Parent = roads,
-			Size = Vector3.new(28, 0.6, 18),
-			CFrame = CFrame.new(math.cos(a) * r, 0.9, math.sin(a) * r) * CFrame.Angles(0, -a, 0),
-			Color = Color3.fromRGB(55, 55, 65),
-			Material = Enum.Material.Asphalt,
-		})
-	end
-	-- Cross roads
-	part({
-		Name = "RoadNS",
-		Parent = roads,
-		Size = Vector3.new(18, 0.6, 240),
-		CFrame = CFrame.new(0, 0.9, 0),
-		Color = Color3.fromRGB(55, 55, 65),
-		Material = Enum.Material.Asphalt,
-	})
-	part({
-		Name = "RoadEW",
-		Parent = roads,
-		Size = Vector3.new(240, 0.6, 18),
-		CFrame = CFrame.new(0, 0.9, 0),
-		Color = Color3.fromRGB(55, 55, 65),
-		Material = Enum.Material.Asphalt,
-	})
 
-	-- Plaza
-	local plaza = Instance.new("Folder")
-	plaza.Name = "CentralPlaza"
-	plaza.Parent = staging
-	part({
-		Name = "PlazaFloor",
-		Parent = plaza,
-		Size = Vector3.new(100, 1.2, 100),
-		CFrame = CFrame.new(0, 1.2, 0),
-		Color = Color3.fromRGB(190, 185, 200),
-		Material = Enum.Material.Concrete,
-	})
-	local landmark = part({
+	local egg = part({
 		Name = "LandmarkEgg",
-		Parent = plaza,
+		Parent = staging,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(28, 36, 28),
-		CFrame = CFrame.new(0, 22, 0),
-		Color = Color3.fromRGB(255, 210, 110),
-		Material = Enum.Material.SmoothPlastic,
+		Size = Vector3.new(22, 28, 22),
+		CFrame = CFrame.new(0, 16, 0),
+		Color = Color3.fromRGB(255, 210, 100),
+		Material = Enum.Material.Neon,
 		CanCollide = false,
 	})
-	label(landmark, "EGG CITY — THE NEON NEST", Color3.fromRGB(255, 230, 140), 22, 52)
-	light(landmark, Color3.fromRGB(255, 210, 110), 2.5, 50)
+	label(egg, "EGG CITY — SAFE MODE (rebuild failed)", Color3.fromRGB(255, 230, 140), 18, 44)
 
-	-- Fountain ring
-	for i = 0, 7 do
-		local a = (i / 8) * math.pi * 2
-		part({
-			Name = "PlazaPillar",
-			Parent = plaza,
-			Size = Vector3.new(3, 10, 3),
-			CFrame = CFrame.new(math.cos(a) * 38, 6, math.sin(a) * 38),
-			Color = Color3.fromRGB(80, 200, 255),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-	end
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "CitySpawn"
+	spawn.Anchored = true
+	spawn.Duration = 0
+	spawn.Neutral = true
+	spawn.Enabled = true
+	spawn.Size = Vector3.new(14, 1, 14)
+	spawn.CFrame = CFrame.new(0, 2.5, 240)
+	spawn.Color = Color3.fromRGB(80, 200, 255)
+	spawn.Parent = staging
+	label(spawn, "SPAWN", Color3.fromRGB(120, 220, 255), 3, 28)
 
-	-- Buildings
-	local buildings = Instance.new("Folder")
-	buildings.Name = "Buildings"
-	buildings.Parent = staging
-	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -160), Vector3.new(70, 18, 56), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
-	buildBoxBuilding(buildings, "Museum", CFrame.new(-160, 1.5, 0), Vector3.new(66, 18, 54), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
-	buildBoxBuilding(buildings, "MutationLab", CFrame.new(160, 1.5, 0), Vector3.new(60, 16, 50), Color3.fromRGB(210, 220, 230), Color3.fromRGB(160, 100, 255))
-	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 160), Vector3.new(72, 15, 58), Color3.fromRGB(55, 30, 70), Color3.fromRGB(200, 80, 160))
-	buildBoxBuilding(buildings, "RebirthShrine", CFrame.new(100, 1.5, 200), Vector3.new(28, 20, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
-
-	-- Interactive pads
-	local interactive = Instance.new("Folder")
-	interactive.Name = "InteractiveObjects"
-	interactive.Parent = staging
-
-	local shop = part({
-		Name = "ShopPad",
-		Parent = interactive,
-		Size = Vector3.new(18, 1.2, 14),
-		CFrame = CFrame.new(0, 2.2, -125),
-		Color = Color3.fromRGB(80, 220, 255),
-		Material = Enum.Material.Neon,
-	})
-	label(shop, "BUY EGGS — OPEN SHOP", Color3.fromRGB(80, 220, 255), 4, 40)
-	prompt(shop, "OpenShopPrompt", "Open Shop", "Egg Emporium", 24)
-	light(shop, Color3.fromRGB(80, 220, 255), 2, 28)
-
-	local sell = part({
-		Name = "SellPad",
-		Parent = interactive,
-		Size = Vector3.new(16, 1.2, 12),
-		CFrame = CFrame.new(85, 2.2, 85),
-		Color = Color3.fromRGB(100, 255, 120),
-		Material = Enum.Material.Neon,
-	})
-	label(sell, "SELL EGGS HERE", Color3.fromRGB(100, 255, 120), 4, 40)
-	prompt(sell, "SellPrompt", "Sell All Eggs", "Market Stall", 20)
-	light(sell, Color3.fromRGB(100, 255, 120), 2, 24)
-
-	local museum = part({
-		Name = "MuseumPad",
-		Parent = interactive,
-		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(-125, 2.2, 0),
-		Color = Color3.fromRGB(200, 120, 255),
-		Material = Enum.Material.Neon,
-	})
-	label(museum, "MUSEUM", Color3.fromRGB(200, 120, 255), 3, 32)
-	prompt(museum, "OpenMuseumPrompt", "Open Museum", "Collection", 18)
-
-	local rebirth = part({
-		Name = "RebirthPad",
-		Parent = interactive,
-		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(125, 2.2, 0),
-		Color = Color3.fromRGB(255, 180, 60),
-		Material = Enum.Material.Neon,
-	})
-	label(rebirth, "REBIRTH", Color3.fromRGB(255, 180, 60), 3, 32)
-	prompt(rebirth, "OpenRebirthPrompt", "Rebirth", "Tower", 18)
-
-	local lab = part({
-		Name = "LabPad",
-		Parent = interactive,
-		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(100, 2.2, 180),
-		Color = Color3.fromRGB(160, 100, 255),
-		Material = Enum.Material.Neon,
-	})
-	label(lab, "MUTATION LAB", Color3.fromRGB(160, 100, 255), 3, 32)
-	prompt(lab, "OpenLabPrompt", "Open Lab", "Mutation Lab", 18)
-
-	local bm = part({
-		Name = "BlackMarketPad",
-		Parent = interactive,
-		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(0, 2.2, 125),
-		Color = Color3.fromRGB(40, 200, 100),
-		Material = Enum.Material.Neon,
-	})
-	label(bm, "NIGHT MARKET", Color3.fromRGB(100, 255, 140), 3, 32)
-	prompt(bm, "OpenBlackMarketPrompt", "Night Market", "Black Market", 18)
-	bm:SetAttribute("NightOnly", true)
-
-	-- Plots / nests
+	-- Minimal plots so gameplay can attach
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = staging
-	local plotDefs = {
-		{ 1, 0, -300 },
-		{ 2, 212, -212 },
-		{ 3, 300, 0 },
-		{ 4, 212, 212 },
-		{ 5, 0, 300 },
-		{ 6, -212, 212 },
-		{ 7, -300, 0 },
-		{ 8, -212, -212 },
+	local nestPos = {
+		{ 0, -300 },
+		{ 212, -212 },
+		{ 300, 0 },
+		{ 212, 212 },
+		{ 0, 300 },
+		{ -212, 212 },
+		{ -300, 0 },
+		{ -212, -212 },
 	}
-	for _, def in plotDefs do
-		local i, x, z = def[1], def[2], def[3]
+	for i, xz in nestPos do
 		local plot = Instance.new("Folder")
 		plot.Name = "Plot" .. i
-		plot:SetAttribute("PlotIndex", i)
 		plot.Parent = plots
-		local owner = Instance.new("ObjectValue")
-		owner.Name = "Owner"
-		owner.Parent = plot
 		Instance.new("Folder", plot).Name = "Eggs"
 		Instance.new("Folder", plot).Name = "Creatures"
-
 		local nest = part({
 			Name = "NestPad",
 			Parent = plot,
 			Size = Vector3.new(24, 1, 24),
-			CFrame = CFrame.new(x, 1.5, z),
-			Color = Color3.fromRGB(100, 70, 45),
+			CFrame = CFrame.new(xz[1], 1.5, xz[2]),
+			Color = Color3.fromRGB(80, 60, 50),
 			Material = Enum.Material.WoodPlanks,
 		})
-		label(nest, "NEST " .. i, Color3.fromRGB(255, 220, 160), 3, 30)
-		-- nest rim
-		for ang = 0, 5 do
-			local a = (ang / 6) * math.pi * 2
-			part({
-				Name = "NestRim",
-				Parent = plot,
-				Size = Vector3.new(4, 2, 2),
-				CFrame = CFrame.new(x + math.cos(a) * 10, 2.5, z + math.sin(a) * 10),
-				Color = Color3.fromRGB(80, 55, 35),
-				Material = Enum.Material.Wood,
-				CanCollide = false,
-			})
-		end
-		local spawn = Instance.new("SpawnLocation")
-		spawn.Name = "PlotSpawn"
-		spawn.Anchored = true
-		spawn.Duration = 0
-		spawn.Neutral = true
-		spawn.Size = Vector3.new(6, 1, 6)
-		spawn.CFrame = CFrame.new(x, 3.2, z + 14)
-		spawn.Transparency = 0.4
-		spawn.Parent = plot
-
-		local sign = part({
-			Name = "OwnerSign",
-			Parent = plot,
-			Size = Vector3.new(8, 4, 0.4),
-			CFrame = CFrame.new(x, 6, z - 14),
-			Color = Color3.fromRGB(40, 40, 55),
-			CanCollide = false,
-		})
-		label(sign, "Empty Nest", Color3.fromRGB(200, 180, 255), 2, 28)
+		label(nest, "NEST " .. i, Color3.fromRGB(255, 220, 160), 3, 28)
+		local owner = Instance.new("ObjectValue")
+		owner.Name = "Owner"
+		owner.Parent = plot
 	end
 
-	-- Decorations / gate
-	local deco = Instance.new("Folder")
-	deco.Name = "Decorations"
-	deco.Parent = staging
-	for i = 1, 20 do
-		local a = (i / 20) * math.pi * 2
-		local r = 90 + (i % 3) * 8
-		part({
-			Name = "Lamp",
-			Parent = deco,
-			Size = Vector3.new(1.2, 12, 1.2),
-			CFrame = CFrame.new(math.cos(a) * r, 7, math.sin(a) * r),
-			Color = Color3.fromRGB(50, 55, 70),
-		})
-		local bulb = part({
-			Name = "LampBulb",
-			Parent = deco,
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(2.5, 2.5, 2.5),
-			CFrame = CFrame.new(math.cos(a) * r, 14, math.sin(a) * r),
-			Color = Color3.fromRGB(255, 230, 140),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-		light(bulb, Color3.fromRGB(255, 230, 140), 1.5, 30)
-		bulb:SetAttribute("NightLight", true)
-	end
-
-	local gate = Instance.new("Folder")
-	gate.Name = "SouthernGate"
-	gate.Parent = staging
-	for _, side in { -1, 1 } do
-		part({
-			Name = "GateTower",
-			Parent = gate,
-			Size = Vector3.new(10, 32, 10),
-			CFrame = CFrame.new(side * 28, 19, 280),
-			Color = Color3.fromRGB(50, 55, 80),
-			Material = Enum.Material.Brick,
-		})
-	end
-	local arch = part({
-		Name = "GateArch",
-		Parent = gate,
-		Size = Vector3.new(52, 5, 6),
-		CFrame = CFrame.new(0, 30, 280),
-		Color = Color3.fromRGB(80, 220, 255),
+	local interactive = Instance.new("Folder")
+	interactive.Name = "InteractiveObjects"
+	interactive.Parent = staging
+	local shop = part({
+		Name = "ShopPad",
+		Parent = interactive,
+		Size = Vector3.new(16, 1.2, 12),
+		CFrame = CFrame.new(0, 1.8, -125),
+		Color = Color3.fromRGB(80, 200, 255),
 		Material = Enum.Material.Neon,
-		CanCollide = false,
 	})
-	label(arch, "WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 5, 44)
-	part({
-		Name = "GateRoad",
-		Parent = gate,
-		Size = Vector3.new(26, 0.6, 50),
-		CFrame = CFrame.new(0, 0.9, 250),
-		Color = Color3.fromRGB(55, 55, 65),
-		Material = Enum.Material.Asphalt,
+	shop:SetAttribute("Interact", "Shop")
+	label(shop, "SHOP", Color3.fromRGB(120, 220, 255), 3, 32)
+	local sell = part({
+		Name = "SellPad",
+		Parent = interactive,
+		Size = Vector3.new(16, 1.2, 12),
+		CFrame = CFrame.new(85, 1.8, 85),
+		Color = Color3.fromRGB(255, 210, 60),
+		Material = Enum.Material.Neon,
 	})
+	sell:SetAttribute("Interact", "Sell")
+	label(sell, "SELL", Color3.fromRGB(255, 230, 120), 3, 32)
 
-	local citySpawn = Instance.new("SpawnLocation")
-	citySpawn.Name = "CitySpawn"
-	citySpawn.Anchored = true
-	citySpawn.Duration = 0
-	citySpawn.Neutral = true
-	citySpawn.Enabled = true
-	citySpawn.Size = Vector3.new(14, 1, 14)
-	citySpawn.CFrame = CFrame.new(0, 2.5, 240)
-	citySpawn.Color = Color3.fromRGB(80, 200, 255)
-	citySpawn.Parent = gate
-	label(citySpawn, "SPAWN", Color3.fromRGB(120, 220, 255), 3, 28)
+	applyCozyNight()
+	print("[EggsAfterDark] WorldBoot minimal fallback ready")
+end
 
-	-- Lighting
-	Lighting.Brightness = 2.4
-	Lighting.ClockTime = 14
-	Lighting.Ambient = Color3.fromRGB(90, 95, 110)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
-	pcall(function()
-		Lighting.Technology = Enum.Technology.Future
-	end)
-
-	-- Unhide / fix baseplate
-	local baseplate = Workspace:FindFirstChild("Baseplate")
-	if baseplate and baseplate:IsA("BasePart") then
-		baseplate.Transparency = 0
-		baseplate.CanCollide = true
-		baseplate.Position = Vector3.new(0, -10, 0)
-	end
-
-	if existing then
-		existing:Destroy()
-	end
-	staging.Name = "EggsAfterDarkWorld"
-
-	local n = 0
-	for _, d in staging:GetDescendants() do
-		if d:IsA("BasePart") then
-			n += 1
+-- Clean edit-preview junk immediately
+do
+	local preview = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if preview then
+		local name = tostring(preview:GetAttribute("MapName") or "")
+		local ver = preview:GetAttribute("MapVersion")
+		if name == "EggCity_EditPreview" or ver == 0 then
+			stripPreviewJunk(preview)
+			-- Leave it for WorldBuilder to replace; don't promote preview as final
 		end
 	end
-	print(string.format("[EggsAfterDark] WorldBoot ready — %d parts (v%d)", n, MAP_VERSION))
-	return staging
 end
 
-local ok, err = pcall(buildCity)
-if not ok then
-	warn("[EggsAfterDark] WorldBoot FAILED:", err)
-	-- Absolute last resort: one giant plate + egg so Play is never empty
-	local f = Workspace:FindFirstChild("EggsAfterDarkWorld")
-	if not f then
-		f = Instance.new("Folder")
-		f.Name = "EggsAfterDarkWorld"
-		f.Parent = Workspace
+-- Wait for WorldBuilder, then fallback only if needed
+task.spawn(function()
+	for _ = 1, 40 do -- ~8 seconds
+		task.wait(0.2)
+		local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+		if isRichCity(world) then
+			print("[EggsAfterDark] WorldBoot: rich Neon Nest city detected — standing down")
+			applyCozyNight()
+			-- Remove any duplicate boot staging leftovers
+			local boot = Workspace:FindFirstChild("EggsAfterDarkWorld_BootStaging")
+			if boot then
+				boot:Destroy()
+			end
+			-- If multiple EggsAfterDarkWorld folders exist, keep the richest
+			local worlds = {}
+			for _, child in Workspace:GetChildren() do
+				if child.Name == "EggsAfterDarkWorld" then
+					table.insert(worlds, child)
+				end
+			end
+			if #worlds > 1 then
+				table.sort(worlds, function(a, b)
+					local va = if typeof(a:GetAttribute("MapVersion")) == "number" then a:GetAttribute("MapVersion") else 0
+					local vb = if typeof(b:GetAttribute("MapVersion")) == "number" then b:GetAttribute("MapVersion") else 0
+					return va > vb
+				end)
+				for i = 2, #worlds do
+					worlds[i]:Destroy()
+				end
+			end
+			return
+		end
 	end
-	part({
-		Name = "EmergencyPlate",
-		Parent = f,
-		Size = Vector3.new(200, 2, 200),
-		CFrame = CFrame.new(0, 1, 0),
-		Color = Color3.fromRGB(70, 160, 90),
-		Material = Enum.Material.Grass,
-	})
-	local egg = part({
-		Name = "LandmarkEgg",
-		Parent = f,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(20, 26, 20),
-		CFrame = CFrame.new(0, 16, 0),
-		Color = Color3.fromRGB(255, 210, 110),
-		CanCollide = false,
-	})
-	label(egg, "EGG CITY (safe mode)", Color3.fromRGB(255, 230, 140), 16, 40)
-end
+	local ok, err = pcall(buildMinimalFallback)
+	if not ok then
+		warn("[EggsAfterDark] WorldBoot fallback FAILED:", err)
+	end
+end)

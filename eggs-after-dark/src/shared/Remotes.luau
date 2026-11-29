@@ -40,6 +40,8 @@ local REMOTE_FUNCTIONS = {
 	"RerollMutation",
 	"RedeemCode",
 	"TeleportTo",
+	"AdminCommand",
+	"AdminCheck",
 }
 
 local Remotes = {}

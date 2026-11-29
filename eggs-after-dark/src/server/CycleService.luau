@@ -67,13 +67,22 @@ local function setPhase(nextPhase: string, duration: number)
 	print(string.format("[%s] phase → %s (%ds)", GameInfo.Name, phase, duration))
 end
 
+function CycleService.ForcePhase(nextPhase: string)
+	if nextPhase == GameInfo.Phases.Night then
+		setPhase(GameInfo.Phases.Night, GameInfo.NightLengthSeconds)
+	else
+		setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
+	end
+end
+
 function CycleService.Start(worldBuilderModule)
 	if running then
 		return
 	end
 	running = true
 	WorldBuilder = worldBuilderModule
-	setPhase(GameInfo.Phases.Day, GameInfo.DayLengthSeconds)
+	-- Game is "After Dark" — start in cozy night so the map matches concept art
+	setPhase(GameInfo.Phases.Night, GameInfo.NightLengthSeconds)
 
 	task.spawn(function()
 		while running do

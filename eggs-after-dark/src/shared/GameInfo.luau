@@ -3,8 +3,14 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.1.3",
+	Version = "3.2.0",
 	SchemaVersion = 2,
+
+	-- Roblox user ids with admin in published games (Studio Play = always admin).
+	-- Add your UserId here for live servers:
+	AdminUserIds = {
+		-- 123456789,
+	},
 
 	-- Cycle (seconds)
 	DayLengthSeconds = 120,
