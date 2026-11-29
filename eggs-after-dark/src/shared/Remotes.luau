@@ -39,6 +39,7 @@ local REMOTE_FUNCTIONS = {
 	"GetLabEggs",
 	"RerollMutation",
 	"RedeemCode",
+	"TeleportTo",
 }
 
 local Remotes = {}

@@ -70,19 +70,18 @@ local function buildFishing(w: Folder)
 		Name = "FishingSpot",
 		Parent = harbor,
 		Size = Vector3.new(10, 1.2, 10),
-		CFrame = CFrame.new(250, 2, 300),
+		CFrame = CFrame.new(450, 2, 380),
 		Color = Color3.fromRGB(40, 100, 140),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
 	})
 	MapUtil.Label(pad, "FISH FOR EGGS — Hold to cast", Color3.fromRGB(120, 220, 255), 3, 36)
 	MapUtil.Prompt(pad, "FishPrompt", "Cast Line", "Harbor Fishing", 14)
-	-- Decorative rod
 	MapUtil.Part({
 		Name = "FishingRod",
 		Parent = harbor,
 		Size = Vector3.new(0.4, 0.4, 14),
-		CFrame = CFrame.new(250, 5, 295) * CFrame.Angles(math.rad(-35), 0, 0),
+		CFrame = CFrame.new(450, 5, 375) * CFrame.Angles(math.rad(-35), 0, 0),
 		Color = Color3.fromRGB(120, 90, 50),
 		Material = Enum.Material.Wood,
 		CanCollide = false,
@@ -90,22 +89,20 @@ local function buildFishing(w: Folder)
 end
 
 local function buildWishFountain(w: Folder)
-	local plaza = w:FindFirstChild("CentralPlaza")
-	if not plaza then
-		return
-	end
+	local folder = w:FindFirstChild("Attractions") or w
 	local pad = MapUtil.Part({
 		Name = "WishPad",
-		Parent = plaza,
-		Size = Vector3.new(10, 0.8, 10),
-		CFrame = CFrame.new(0, 2.4, 18),
+		Parent = folder,
+		Size = Vector3.new(12, 1.2, 12),
+		CFrame = CFrame.new(-100, 2.2, -180),
 		Color = Color3.fromRGB(255, 200, 80),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
-		Transparency = 0.35,
+		Transparency = 0.25,
 	})
-	MapUtil.Label(pad, "WISH FOUNTAIN — $25 for hatch luck", GameInfo.Theme.Gold, 2, 32)
+	MapUtil.Label(pad, "WISH FOUNTAIN — $25 hatch luck", GameInfo.Theme.Gold, 3, 34)
 	MapUtil.Prompt(pad, "WishPrompt", "Toss Coin", "Wish Fountain", 12)
+	MapUtil.Light(pad, GameInfo.Theme.Gold, 2, 28)
 end
 
 local function buildQuestBoard(w: Folder)
@@ -113,11 +110,11 @@ local function buildQuestBoard(w: Folder)
 		Name = "QuestBoard",
 		Parent = w:FindFirstChild("Decorations") or w,
 		Size = Vector3.new(16, 10, 1),
-		CFrame = CFrame.new(-40, 7, 40),
+		CFrame = CFrame.new(-100, 7, 100),
 		Color = Color3.fromRGB(35, 40, 60),
 		CanCollide = true,
 	})
-	MapUtil.Label(board, "CITY QUESTS — Open MORE menu to claim", Color3.fromRGB(180, 220, 255), 6, 44)
+	MapUtil.Label(board, "CITY QUESTS", Color3.fromRGB(180, 220, 255), 6, 44)
 	MapUtil.Prompt(board, "OpenQuestPrompt", "View Quests", "Quest Board", 14)
 	MapUtil.Part({
 		Name = "QuestBoardTrim",
@@ -135,14 +132,30 @@ local function buildHopPads(w: Folder)
 	local folder = Instance.new("Folder")
 	folder.Name = "DistrictHops"
 	folder.Parent = w
+	-- All hops clustered at Hop Station (180, 180) — not scattered on plaza
+	local station = Vector3.new(180, 1.5, 180)
 	local hops = {
-		{ Name = "Hop_Plaza", Pos = Vector3.new(25, 1.5, 25), Dest = CFrame.new(0, 5, 0), Label = "HOP → PLAZA  $15" },
-		{ Name = "Hop_Harbor", Pos = Vector3.new(160, 1.5, 120), Dest = CFrame.new(300, 5, 230), Label = "HOP → HARBOR  $15" },
-		{ Name = "Hop_Forest", Pos = Vector3.new(-160, 1.5, -120), Dest = CFrame.new(-300, 5, -220), Label = "HOP → FOREST  $15" },
-		{ Name = "Hop_Arena", Pos = Vector3.new(-120, 1.5, 140), Dest = CFrame.new(-225, 5, 220), Label = "HOP → ARENA  $15" },
-		{ Name = "Hop_Caverns", Pos = Vector3.new(160, 1.5, -140), Dest = CFrame.new(270, 5, -250), Label = "HOP → CAVERNS  $15" },
-		{ Name = "Hop_Sky", Pos = Vector3.new(0, 1.5, -200), Dest = CFrame.new(0, 85, -330), Label = "HOP → SKY NEST  $40" },
+		{ Name = "Hop_Plaza", Pos = station + Vector3.new(-12, 0, -12), Dest = CFrame.new(0, 6, 35), Label = "HOP → PLAZA  $15" },
+		{ Name = "Hop_Harbor", Pos = station + Vector3.new(12, 0, -12), Dest = CFrame.new(450, 6, 330), Label = "HOP → HARBOR  $15" },
+		{ Name = "Hop_Forest", Pos = station + Vector3.new(-12, 0, 12), Dest = CFrame.new(-450, 6, -330), Label = "HOP → FOREST  $15" },
+		{ Name = "Hop_Arena", Pos = station + Vector3.new(12, 0, 12), Dest = CFrame.new(-450, 6, 330), Label = "HOP → ARENA  $15" },
+		{ Name = "Hop_Caverns", Pos = station + Vector3.new(0, 0, -22), Dest = CFrame.new(430, 6, -350), Label = "HOP → CAVERNS  $15" },
+		{ Name = "Hop_Sky", Pos = station + Vector3.new(0, 0, 22), Dest = CFrame.new(0, 210, -500), Label = "HOP → SKY NEST  $40" },
 	}
+	MapUtil.Label(
+		MapUtil.Part({
+			Name = "HopStationSign",
+			Parent = folder,
+			Size = Vector3.new(20, 6, 1),
+			CFrame = CFrame.new(180, 8, 160),
+			Color = Color3.fromRGB(30, 40, 70),
+			CanCollide = false,
+		}),
+		"HOP STATION — FAST TRAVEL",
+		Color3.fromRGB(160, 220, 255),
+		0.5,
+		40
+	)
 	for _, h in hops do
 		local pad = MapUtil.Part({
 			Name = h.Name,
@@ -167,10 +180,10 @@ local function buildViewpoints(w: Folder)
 	folder.Name = "Viewpoints"
 	folder.Parent = w
 	local spots = {
-		{ Pos = Vector3.new(0, 12, 0), Label = "📷 PLAZA OVERLOOK" },
-		{ Pos = Vector3.new(300, 8, 230), Label = "📷 HARBOR SUNSET" },
-		{ Pos = Vector3.new(-300, 6, -220), Label = "📷 FOREST GLADE" },
-		{ Pos = Vector3.new(0, 90, -330), Label = "📷 SKY NEST VISTA" },
+		{ Pos = Vector3.new(55, 3, 55), Label = "PLAZA OVERLOOK" },
+		{ Pos = Vector3.new(450, 8, 350), Label = "HARBOR SUNSET" },
+		{ Pos = Vector3.new(-450, 6, -350), Label = "FOREST GLADE" },
+		{ Pos = Vector3.new(0, 210, -500), Label = "SKY NEST VISTA" },
 	}
 	for i, s in spots do
 		local pad = MapUtil.Part({
@@ -197,7 +210,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "WantedBoard",
 		Parent = folder,
 		Size = Vector3.new(14, 12, 1),
-		CFrame = CFrame.new(55, 8, 55),
+		CFrame = CFrame.new(-180, 8, 100),
 		Color = Color3.fromRGB(40, 20, 25),
 		CanCollide = true,
 	})
@@ -208,7 +221,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "HeistScoreboard",
 		Parent = folder,
 		Size = Vector3.new(18, 10, 1),
-		CFrame = CFrame.new(-55, 8, 55),
+		CFrame = CFrame.new(-180, 8, 120),
 		Color = Color3.fromRGB(25, 20, 45),
 		CanCollide = true,
 	})
@@ -219,7 +232,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "CityRadio",
 		Parent = folder,
 		Size = Vector3.new(6, 8, 4),
-		CFrame = CFrame.new(30, 5, -30),
+		CFrame = CFrame.new(-180, 5, -100),
 		Color = Color3.fromRGB(50, 55, 80),
 		CanCollide = true,
 	})
@@ -229,7 +242,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Parent = folder,
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		CFrame = CFrame.new(30, 12, -30),
+		CFrame = CFrame.new(-180, 12, -100),
 		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -242,7 +255,7 @@ local function buildMoonbeam(w: Folder)
 		Name = "Moonbeam",
 		Parent = w:FindFirstChild("CentralPlaza") or w,
 		Size = Vector3.new(16, 40, 16),
-		CFrame = CFrame.new(-30, 22, 30),
+		CFrame = CFrame.new(100, 22, -180),
 		Color = Color3.fromRGB(200, 180, 255),
 		Material = Enum.Material.ForceField,
 		CanCollide = false,
@@ -253,7 +266,7 @@ local function buildMoonbeam(w: Folder)
 		Name = "MoonbeamPad",
 		Parent = beam.Parent,
 		Size = Vector3.new(14, 0.6, 14),
-		CFrame = CFrame.new(-30, 2, 30),
+		CFrame = CFrame.new(100, 2, -180),
 		Color = Color3.fromRGB(180, 140, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -271,7 +284,7 @@ local function buildArcade(w: Folder)
 		Name = "ArcadeCabinet",
 		Parent = folder,
 		Size = Vector3.new(6, 8, 4),
-		CFrame = CFrame.new(70, 5, -20),
+		CFrame = CFrame.new(180, 5, 100),
 		Color = Color3.fromRGB(30, 20, 55),
 		CanCollide = true,
 	})
@@ -281,7 +294,7 @@ local function buildArcade(w: Folder)
 		Name = "ArcadeScreen",
 		Parent = folder,
 		Size = Vector3.new(4.5, 3.2, 0.4),
-		CFrame = CFrame.new(70, 6.5, -22.2),
+		CFrame = CFrame.new(180, 6.5, 97.8),
 		Color = Color3.fromRGB(255, 60, 180),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -291,7 +304,7 @@ local function buildArcade(w: Folder)
 		Name = "DanceFloor",
 		Parent = folder,
 		Size = Vector3.new(28, 0.5, 28),
-		CFrame = CFrame.new(90, 1.1, -50),
+		CFrame = CFrame.new(200, 1.1, 100),
 		Color = Color3.fromRGB(255, 40, 160),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -305,7 +318,7 @@ local function buildArcade(w: Folder)
 			Name = "DanceTile" .. i,
 			Parent = folder,
 			Size = Vector3.new(5, 0.35, 5),
-			CFrame = CFrame.new(90 + math.cos(ang) * 10, 1.35, -50 + math.sin(ang) * 10),
+			CFrame = CFrame.new(200 + math.cos(ang) * 10, 1.35, 100 + math.sin(ang) * 10),
 			Color = Color3.fromHSV(i / 8, 0.85, 1),
 			Material = Enum.Material.Neon,
 			CanCollide = false,
@@ -319,7 +332,7 @@ local function buildLottery(w: Folder)
 		Name = "EggLottery",
 		Parent = w:FindFirstChild("CentralPlaza") or w,
 		Size = Vector3.new(10, 9, 8),
-		CFrame = CFrame.new(-70, 5.5, -25),
+		CFrame = CFrame.new(180, 5.5, -100),
 		Color = Color3.fromRGB(40, 55, 30),
 		CanCollide = true,
 	})
@@ -330,7 +343,7 @@ local function buildLottery(w: Folder)
 		Parent = booth.Parent,
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		CFrame = CFrame.new(-70, 12, -25),
+		CFrame = CFrame.new(180, 12, -100),
 		Color = Color3.fromRGB(120, 255, 80),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -343,7 +356,7 @@ local function buildStreakShrine(w: Folder)
 		Name = "StreakShrine",
 		Parent = w:FindFirstChild("Decorations") or w,
 		Size = Vector3.new(12, 2, 12),
-		CFrame = CFrame.new(0, 2, -70),
+		CFrame = CFrame.new(100, 2, -100),
 		Color = Color3.fromRGB(255, 170, 60),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -354,7 +367,7 @@ local function buildStreakShrine(w: Folder)
 		Name = "StreakObelisk",
 		Parent = shrine.Parent,
 		Size = Vector3.new(3, 16, 3),
-		CFrame = CFrame.new(0, 10, -70),
+		CFrame = CFrame.new(100, 10, -100),
 		Color = Color3.fromRGB(255, 200, 80),
 		Material = Enum.Material.Marble,
 		CanCollide = true,
@@ -436,9 +449,9 @@ local function doWish(player: Player): (boolean, string?)
 		coin.CanCollide = false
 		coin.Color = GameInfo.Theme.Gold
 		coin.Material = Enum.Material.Neon
-		coin.CFrame = CFrame.new(0, 6, 18)
+		coin.CFrame = CFrame.new(-100, 6, -180)
 		coin.Parent = plaza
-		TweenService:Create(coin, TweenInfo.new(0.8), { CFrame = CFrame.new(0, 14, 0) }):Play()
+		TweenService:Create(coin, TweenInfo.new(0.8), { CFrame = CFrame.new(-100, 14, -180) }):Play()
 		task.delay(0.9, function()
 			if coin.Parent then
 				coin:Destroy()

@@ -35,6 +35,8 @@ function InteractController.Start(hud)
 			open(hud, "Lab", "Re-roll mutations — never worse, can fizzle", "info")
 		elseif panelName == "BlackMarket" then
 			open(hud, "BlackMarket", "Night only deals. Watch your back.", "info")
+		elseif panelName == "Map" then
+			open(hud, "Map", "Tap GO to travel safely", "info")
 		elseif panelName == "Sell" then
 			-- Instant sell from pad
 			local ok, result = pcall(function()

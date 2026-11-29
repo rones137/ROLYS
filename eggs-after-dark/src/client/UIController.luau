@@ -96,35 +96,91 @@ function UIController.Start(hud)
 
 	local function clearBody(body: Instance)
 		for _, c in body:GetChildren() do
-			c:Destroy()
+			if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then
+				c:Destroy()
+			end
 		end
-		local layout = Instance.new("UIListLayout")
-		layout.Padding = UDim.new(0, 6)
-		layout.Parent = body
+		if not body:FindFirstChildOfClass("UIListLayout") then
+			local layout = Instance.new("UIListLayout")
+			layout.Padding = UDim.new(0, 6)
+			layout.Parent = body
+		end
 	end
 
+	local bagDirty = true
+	local bagBusy = false
+
 	local function refreshBag()
+		if bagBusy then
+			return
+		end
+		bagBusy = true
 		clearBody(bagBody)
 		local ok, data = pcall(function()
 			return Remotes.Function("GetCollection"):InvokeServer()
 		end)
 		if not (ok and data) then
-			textRow(bagBody, "Could not load collection", Color3.fromRGB(255, 120, 120))
+			textRow(bagBody, "Could not load collection — try again", Color3.fromRGB(255, 120, 120))
+			bagBusy = false
 			return
 		end
-		textRow(bagBody, string.format("Discovered %d / %d", data.Discovered or 0, data.Total or 0), Color3.fromRGB(255, 230, 140))
+		textRow(
+			bagBody,
+			string.format("Discovered %d / %d creatures", data.Discovered or 0, data.Total or 0),
+			Color3.fromRGB(255, 230, 140)
+		)
+		local known = 0
 		for _, card in data.Cards or {} do
 			local color = Color3.fromRGB(180, 180, 200)
-			if typeof(card.Color) == "table" then
-				color = Color3.new(card.Color[1], card.Color[2], card.Color[3])
+			if typeof(card.Color) == "Color3" then
+				color = card.Color
+			elseif typeof(card.Color) == "table" then
+				color = Color3.new(card.Color[1] or 1, card.Color[2] or 1, card.Color[3] or 1)
 			end
+			if card.Known then
+				known += 1
+			end
+			local count = tonumber(card.Count) or 0
 			textRow(
 				bagBody,
-				string.format("%s [%s]%s", card.Name, card.Rarity, card.Known and "" or " 🔒"),
+				string.format(
+					"%s   [%s]%s%s",
+					tostring(card.Name or "?"),
+					tostring(card.Rarity or "?"),
+					card.Known and (count > 0 and ("  x" .. tostring(count)) or "") or "  (locked)",
+					card.Mutation and ("  · " .. tostring(card.Mutation)) or ""
+				),
 				card.Known and color or Color3.fromRGB(100, 100, 120)
 			)
 		end
+		if known == 0 then
+			textRow(bagBody, "Empty — hatch eggs on your nest to fill this!", Color3.fromRGB(180, 190, 220))
+		end
+		bagDirty = false
+		bagBusy = false
 	end
+
+	-- Refresh only when Bag opens or data changes (not every 0.25s — that broke scrolling)
+	bagPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if bagPanel.Visible then
+			bagDirty = true
+			refreshBag()
+		end
+	end)
+	pcall(function()
+		Remotes.Event("ProfileSync").OnClientEvent:Connect(function()
+			bagDirty = true
+			if bagPanel.Visible then
+				refreshBag()
+			end
+		end)
+		Remotes.Event("EggUpdate").OnClientEvent:Connect(function()
+			bagDirty = true
+			if bagPanel.Visible then
+				refreshBag()
+			end
+		end)
+	end)
 
 	-- Upgrades
 	local upPanel, upBody, upClose = panelShell(gui, "UpgradesPanel", "NEST UPGRADES", Color3.fromRGB(120, 255, 180))
@@ -317,28 +373,18 @@ function UIController.Start(hud)
 		end)
 	end
 
-	-- Refresh when panels open
-	task.spawn(function()
-		while gui.Parent do
-			task.wait(0.25)
-			if bagPanel.Visible then
-				refreshBag()
-				task.wait(1)
-			elseif upPanel.Visible then
-				refreshUpgrades()
-				task.wait(1)
-			elseif labPanel.Visible then
-				refreshLab()
-				task.wait(1)
-			elseif qPanel.Visible then
-				refreshQuests()
-				task.wait(1)
-			elseif morePanel.Visible then
-				refreshMore()
-				task.wait(1)
+	-- Refresh non-bag panels when opened (bag has its own Visible listener)
+	local function onPanelVisible(panel: Frame, refresh: () -> ())
+		panel:GetPropertyChangedSignal("Visible"):Connect(function()
+			if panel.Visible then
+				refresh()
 			end
-		end
-	end)
+		end)
+	end
+	onPanelVisible(upPanel, refreshUpgrades)
+	onPanelVisible(labPanel, refreshLab)
+	onPanelVisible(qPanel, refreshQuests)
+	onPanelVisible(morePanel, refreshMore)
 end
 
 return UIController

@@ -7,7 +7,7 @@
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
-local MAP_VERSION = 11
+local MAP_VERSION = 12
 
 local function part(props)
 	local p = Instance.new("Part")
@@ -164,6 +164,7 @@ local function buildCity()
 	staging.Name = "EggsAfterDarkWorld_BootStaging"
 	staging:SetAttribute("MapName", "EggCity_Boot")
 	staging:SetAttribute("MapVersion", MAP_VERSION)
+	staging:SetAttribute("MapName", "EggCity_Boot_v12")
 	staging.Parent = Workspace
 
 	-- Ground
@@ -255,11 +256,11 @@ local function buildCity()
 	local buildings = Instance.new("Folder")
 	buildings.Name = "Buildings"
 	buildings.Parent = staging
-	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -55), Vector3.new(36, 16, 28), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
-	buildBoxBuilding(buildings, "Museum", CFrame.new(-55, 1.5, 0), Vector3.new(32, 18, 28), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
-	buildBoxBuilding(buildings, "RebirthTower", CFrame.new(55, 1.5, 0), Vector3.new(28, 28, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
-	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 55), Vector3.new(40, 14, 30), Color3.fromRGB(30, 50, 40), Color3.fromRGB(100, 255, 140))
-	buildBoxBuilding(buildings, "MutationLab", CFrame.new(-70, 1.5, -70), Vector3.new(30, 16, 26), Color3.fromRGB(40, 40, 70), Color3.fromRGB(160, 100, 255))
+	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -160), Vector3.new(70, 18, 56), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
+	buildBoxBuilding(buildings, "Museum", CFrame.new(-160, 1.5, 0), Vector3.new(66, 18, 54), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
+	buildBoxBuilding(buildings, "MutationLab", CFrame.new(160, 1.5, 0), Vector3.new(60, 16, 50), Color3.fromRGB(210, 220, 230), Color3.fromRGB(160, 100, 255))
+	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 160), Vector3.new(72, 15, 58), Color3.fromRGB(55, 30, 70), Color3.fromRGB(200, 80, 160))
+	buildBoxBuilding(buildings, "RebirthShrine", CFrame.new(100, 1.5, 200), Vector3.new(28, 20, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
 
 	-- Interactive pads
 	local interactive = Instance.new("Folder")
@@ -270,7 +271,7 @@ local function buildCity()
 		Name = "ShopPad",
 		Parent = interactive,
 		Size = Vector3.new(18, 1.2, 14),
-		CFrame = CFrame.new(0, 2.2, -40),
+		CFrame = CFrame.new(0, 2.2, -125),
 		Color = Color3.fromRGB(80, 220, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -282,7 +283,7 @@ local function buildCity()
 		Name = "SellPad",
 		Parent = interactive,
 		Size = Vector3.new(16, 1.2, 12),
-		CFrame = CFrame.new(42, 2.2, 42),
+		CFrame = CFrame.new(85, 2.2, 85),
 		Color = Color3.fromRGB(100, 255, 120),
 		Material = Enum.Material.Neon,
 	})
@@ -294,7 +295,7 @@ local function buildCity()
 		Name = "MuseumPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(-40, 2.2, 0),
+		CFrame = CFrame.new(-125, 2.2, 0),
 		Color = Color3.fromRGB(200, 120, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -305,7 +306,7 @@ local function buildCity()
 		Name = "RebirthPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(40, 2.2, 0),
+		CFrame = CFrame.new(125, 2.2, 0),
 		Color = Color3.fromRGB(255, 180, 60),
 		Material = Enum.Material.Neon,
 	})
@@ -316,7 +317,7 @@ local function buildCity()
 		Name = "LabPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(-55, 2.2, -55),
+		CFrame = CFrame.new(100, 2.2, 180),
 		Color = Color3.fromRGB(160, 100, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -327,7 +328,7 @@ local function buildCity()
 		Name = "BlackMarketPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(0, 2.2, 40),
+		CFrame = CFrame.new(0, 2.2, 125),
 		Color = Color3.fromRGB(40, 200, 100),
 		Material = Enum.Material.Neon,
 	})
@@ -340,14 +341,14 @@ local function buildCity()
 	plots.Name = "Plots"
 	plots.Parent = staging
 	local plotDefs = {
-		{ 1, 0, -235 },
-		{ 2, 166, -166 },
-		{ 3, 235, 0 },
-		{ 4, 166, 166 },
-		{ 5, 0, 235 },
-		{ 6, -166, 166 },
-		{ 7, -235, 0 },
-		{ 8, -166, -166 },
+		{ 1, 0, -300 },
+		{ 2, 212, -212 },
+		{ 3, 300, 0 },
+		{ 4, 212, 212 },
+		{ 5, 0, 300 },
+		{ 6, -212, 212 },
+		{ 7, -300, 0 },
+		{ 8, -212, -212 },
 	}
 	for _, def in plotDefs do
 		local i, x, z = def[1], def[2], def[3]
@@ -440,7 +441,7 @@ local function buildCity()
 			Name = "GateTower",
 			Parent = gate,
 			Size = Vector3.new(10, 32, 10),
-			CFrame = CFrame.new(side * 24, 17, 175),
+			CFrame = CFrame.new(side * 28, 19, 280),
 			Color = Color3.fromRGB(50, 55, 80),
 			Material = Enum.Material.Brick,
 		})
@@ -449,7 +450,7 @@ local function buildCity()
 		Name = "GateArch",
 		Parent = gate,
 		Size = Vector3.new(52, 5, 6),
-		CFrame = CFrame.new(0, 28, 175),
+		CFrame = CFrame.new(0, 30, 280),
 		Color = Color3.fromRGB(80, 220, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -459,7 +460,7 @@ local function buildCity()
 		Name = "GateRoad",
 		Parent = gate,
 		Size = Vector3.new(26, 0.6, 50),
-		CFrame = CFrame.new(0, 0.9, 150),
+		CFrame = CFrame.new(0, 0.9, 250),
 		Color = Color3.fromRGB(55, 55, 65),
 		Material = Enum.Material.Asphalt,
 	})
@@ -471,7 +472,7 @@ local function buildCity()
 	citySpawn.Neutral = true
 	citySpawn.Enabled = true
 	citySpawn.Size = Vector3.new(14, 1, 14)
-	citySpawn.CFrame = CFrame.new(0, 2.5, 130)
+	citySpawn.CFrame = CFrame.new(0, 2.5, 240)
 	citySpawn.Color = Color3.fromRGB(80, 200, 255)
 	citySpawn.Parent = gate
 	label(citySpawn, "SPAWN", Color3.fromRGB(120, 220, 255), 3, 28)

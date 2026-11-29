@@ -1,19 +1,16 @@
--- Eight player plots at exact Egg City coordinates.
+-- Eight player plots — MasterLayout outer nest ring.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MapUtil = require(script.Parent.MapUtil)
+local Architect = require(script.Parent.Architect)
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 
 local MapPlots = {}
 
-local PLOT_DEFS = {
-	{ Id = 1, X = 0, Z = -235 },
-	{ Id = 2, X = 166, Z = -166 },
-	{ Id = 3, X = 235, Z = 0 },
-	{ Id = 4, X = 166, Z = 166 },
-	{ Id = 5, X = 0, Z = 235 },
-	{ Id = 6, X = -166, Z = 166 },
-	{ Id = 7, X = -235, Z = 0 },
-	{ Id = 8, X = -166, Z = -166 },
-}
+local PLOT_DEFS = {}
+for _, nest in MasterLayout.Nests do
+	table.insert(PLOT_DEFS, { Id = nest.Id, X = nest.X, Z = nest.Z, Accent = nest.Accent })
+end
 
 local WOOD = Color3.fromRGB(120, 85, 50)
 local GRASS = Color3.fromRGB(75, 150, 85)

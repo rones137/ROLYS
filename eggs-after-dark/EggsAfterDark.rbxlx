@@ -417,25 +417,37 @@ function EggModelFactory.Create(rarityId: string, mutationId: string?, value: nu
 	model.Name = rarity.Id .. "_" .. mutation.Id .. "_Egg"
 
 	local mat = MATERIAL_MAP[rarity.Material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+	-- Proper egg silhouette: wider lower body + mid + narrow tip (not a single ball)
 	local body = part({
 		Name = "EggBody",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(2.15, 2.75, 2.15),
+		Size = Vector3.new(2.35, 2.45, 2.35),
 		Color = rarity.Color,
 		Material = mat,
 		CastShadow = true,
 	})
 	model.PrimaryPart = body
 
+	local mid = part({
+		Name = "EggMid",
+		Parent = model,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.0, 2.05, 2.0),
+		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.05),
+		Material = mat,
+		CFrame = body.CFrame * CFrame.new(0, 0.75, 0),
+	})
+	weld(body, mid)
+
 	local tip = part({
 		Name = "EggTip",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(1.45, 1.45, 1.45),
-		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.12),
+		Size = Vector3.new(1.35, 1.45, 1.35),
+		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.14),
 		Material = mat,
-		CFrame = body.CFrame * CFrame.new(0, 0.85, 0),
+		CFrame = body.CFrame * CFrame.new(0, 1.55, 0),
 	})
 	weld(body, tip)
 
@@ -828,7 +840,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.0.4",
+	Version = "3.1.0",
 	SchemaVersion = 2,
 
 	-- Cycle (seconds)
@@ -1442,6 +1454,145 @@ return GameInfo
       </Item>
       <Item class="ModuleScript" referent="8">
         <Properties>
+          <string name="Name">MasterLayout</string>
+          <string name="Source"><![CDATA[--[[
+	Official Eggs After Dark master layout.
+	Single source of truth for world coordinates (concept map).
+	North = -Z, South = +Z, East = +X, West = -X.
+]]
+
+local MasterLayout = {
+	Version = 12,
+	MapName = "EggCity_NeonNest_v12",
+
+	Plaza = {
+		Center = Vector3.new(0, 0, 0),
+		Radius = 90,
+		RingRoadRadius = 105,
+		RingRoadWidth = 22,
+	},
+
+	Buildings = {
+		Emporium = { X = 0, Z = -160, Size = Vector3.new(70, 18, 56) },
+		ShopPad = { X = 0, Z = -125 },
+		MutationLab = { X = 160, Z = 0, Size = Vector3.new(60, 16, 50) },
+		LabPad = { X = 125, Z = 0 },
+		Museum = { X = -160, Z = 0, Size = Vector3.new(66, 18, 54) },
+		MuseumPad = { X = -125, Z = 0 },
+		NightMarket = { X = 0, Z = 160, Size = Vector3.new(72, 15, 58) },
+		MarketPad = { X = 0, Z = 125 },
+	},
+
+	Economy = {
+		SellPad = { X = 85, Z = 85 },
+		RebirthShrine = { X = 100, Z = 200 },
+		RebirthPad = { X = 100, Z = 180 },
+	},
+
+	Arrival = {
+		Spawn = { X = 0, Z = 240 },
+		SouthGate = { X = 0, Z = 280 },
+	},
+
+	Attractions = {
+		DailyRewards = { X = -80, Z = -100 },
+		QuestBoard = { X = -100, Z = 100 },
+		WantedBoard = { X = -180, Z = 100 },
+		StreakShrine = { X = 100, Z = -100 },
+		Radio = { X = -180, Z = -100 },
+		Lottery = { X = 180, Z = -100 },
+		Arcade = { X = 180, Z = 100 },
+		WishFountain = { X = -100, Z = -180 },
+		Moonbeam = { X = 100, Z = -180 },
+		HopStation = { X = 180, Z = 180 },
+	},
+
+	BlackMarket = { X = 250, Z = 100 },
+
+	Nests = {
+		{ Id = 1, X = 0, Z = -300, Accent = Color3.fromRGB(255, 210, 120) },
+		{ Id = 2, X = 212, Z = -212, Accent = Color3.fromRGB(120, 220, 255) },
+		{ Id = 3, X = 300, Z = 0, Accent = Color3.fromRGB(140, 255, 160) },
+		{ Id = 4, X = 212, Z = 212, Accent = Color3.fromRGB(255, 140, 180) },
+		{ Id = 5, X = 0, Z = 300, Accent = Color3.fromRGB(200, 140, 255) },
+		{ Id = 6, X = -212, Z = 212, Accent = Color3.fromRGB(255, 170, 90) },
+		{ Id = 7, X = -300, Z = 0, Accent = Color3.fromRGB(120, 180, 255) },
+		{ Id = 8, X = -212, Z = -212, Accent = Color3.fromRGB(255, 230, 140) },
+	},
+
+	Districts = {
+		EmeraldGardens = { X = -450, Z = -350 },
+		Harbor = { X = 450, Z = 350 },
+		CrystalCaverns = { X = 450, Z = -350 },
+		EventArena = { X = -450, Z = 350 },
+		SkyNest = { X = 0, Z = -500, Y = 200 },
+		SkyLaunch = { X = 0, Z = -320 },
+	},
+
+	Paths = {
+		MainWidth = 22,
+		SecondaryWidth = 14,
+		NestSpokeWidth = 16,
+		DistrictWidth = 18,
+	},
+
+	-- Safe teleport stand positions (validated clear pads)
+	Teleports = {
+		Plaza = CFrame.new(0, 6, 35),
+		Shop = CFrame.new(0, 6, -115),
+		Lab = CFrame.new(115, 6, 0),
+		Museum = CFrame.new(-115, 6, 0),
+		NightMarket = CFrame.new(0, 6, 115),
+		Sell = CFrame.new(85, 6, 95),
+		Rebirth = CFrame.new(100, 6, 170),
+		Spawn = CFrame.new(0, 6, 240),
+		BlackMarket = CFrame.new(240, 6, 100),
+		Gardens = CFrame.new(-450, 6, -330),
+		Harbor = CFrame.new(450, 6, 330),
+		Caverns = CFrame.new(430, 6, -350),
+		Arena = CFrame.new(-450, 6, 330),
+		SkyNest = CFrame.new(0, 210, -500),
+		Nest1 = CFrame.new(0, 6, -285),
+		Nest2 = CFrame.new(200, 6, -200),
+		Nest3 = CFrame.new(285, 6, 0),
+		Nest4 = CFrame.new(200, 6, 200),
+		Nest5 = CFrame.new(0, 6, 285),
+		Nest6 = CFrame.new(-200, 6, 200),
+		Nest7 = CFrame.new(-285, 6, 0),
+		Nest8 = CFrame.new(-200, 6, -200),
+	},
+
+	Lighting = {
+		ClockTime = 20.2,
+		Brightness = 2.1,
+		Ambient = Color3.fromRGB(70, 75, 110),
+		OutdoorAmbient = Color3.fromRGB(95, 100, 140),
+		FogColor = Color3.fromRGB(40, 45, 75),
+		AtmosphereDensity = 0.22,
+		AtmosphereColor = Color3.fromRGB(90, 100, 150),
+		BloomIntensity = 0.45,
+		BloomThreshold = 1.1,
+		BloomSize = 18,
+		Saturation = 0.08,
+		Contrast = 0.05,
+		Tint = Color3.fromRGB(235, 230, 255),
+	},
+}
+
+function MasterLayout.XZ(entry: { X: number, Z: number, Y: number? }, y: number?): Vector3
+	return Vector3.new(entry.X, y or entry.Y or 0, entry.Z)
+end
+
+function MasterLayout.CF(entry: { X: number, Z: number, Y: number? }, y: number?): CFrame
+	return CFrame.new(MasterLayout.XZ(entry, y))
+end
+
+return MasterLayout
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
           <string name="Name">MonetizationConfig</string>
           <string name="Source"><![CDATA[-- Monetization stubs. Paste real Creator Hub IDs into GameInfo.Passes / Products (Id = 0 → your ID).
 -- Never prompt purchases with fake IDs while Enabled = false.
@@ -1476,7 +1627,7 @@ return MonetizationConfig
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">Mutations</string>
           <string name="Source"><![CDATA[-- Hatch mutation roll: Golden ×2 (10%), Neon ×3 (4%), Void ×5 (1%). Rest Normal.
@@ -1541,7 +1692,7 @@ return Mutations
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">QuestsConfig</string>
           <string name="Source"><![CDATA[local QuestsConfig = {
@@ -1567,7 +1718,7 @@ return QuestsConfig
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1611,6 +1762,7 @@ local REMOTE_FUNCTIONS = {
 	"GetLabEggs",
 	"RerollMutation",
 	"RedeemCode",
+	"TeleportTo",
 }
 
 local Remotes = {}
@@ -1673,11 +1825,11 @@ return Remotes
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="12">
+  <Item class="ServerScriptService" referent="13">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="13">
+    <Item class="Script" referent="14">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -1797,6 +1949,7 @@ local CitySystems = loadService("CitySystems")
 local WorldAttractions = loadService("WorldAttractions")
 local LabService = loadService("LabService")
 local CodeService = loadService("CodeService")
+local WorldEggService = loadService("WorldEggService")
 
 local function tryInit(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -1987,6 +2140,39 @@ if CodeService then
 		})
 	end)
 end
+if WorldEggService then
+	tryInit("WorldEggService", function()
+		WorldEggService.Init({
+			PlayerService = PlayerService,
+			EggService = EggService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+
+-- Safe map teleports (MasterLayout destinations)
+if Remotes and Remotes.Function then
+	pcall(function()
+		local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+		Remotes.Function("TeleportTo").OnServerInvoke = function(player, locationId)
+			if typeof(locationId) ~= "string" then
+				return { ok = false, message = "Invalid location" }
+			end
+			local dest = MasterLayout.Teleports[locationId]
+			if not dest then
+				return { ok = false, message = "Unknown location" }
+			end
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			if not (hrp and hrp:IsA("BasePart")) then
+				return { ok = false, message = "No character" }
+			end
+			hrp.CFrame = dest + Vector3.new(0, 3, 0)
+			return { ok = true, message = "Traveled to " .. locationId }
+		end
+	end)
+end
 
 if Remotes and Remotes.Function then
 	pcall(function()
@@ -2154,7 +2340,424 @@ end)
 print(string.format("[%s] server online — v%s", GameInfo.Name or "Eggs After Dark", tostring(GameInfo.Version)))
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">Architect</string>
+          <string name="Source"><![CDATA[--[[
+	Reusable architecture helpers — layered buildings, not plain cubes.
+]]
+
+local MapUtil = require(script.Parent.MapUtil)
+
+local Architect = {}
+
+local function part(props)
+	return MapUtil.Part(props)
+end
+
+function Architect.EggMesh(parent: Instance, cf: CFrame, scale: number, color: Color3, accent: Color3?): Model
+	-- Proper egg: wider lower half + narrower tip (not a single ball)
+	local model = Instance.new("Model")
+	model.Name = "EggProp"
+	model.Parent = parent
+	local body = part({
+		Name = "Body",
+		Parent = model,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.4, 2.6, 2.4) * scale,
+		CFrame = cf * CFrame.new(0, 0.15 * scale, 0),
+		Color = color,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = true,
+	})
+	local mid = part({
+		Name = "Mid",
+		Parent = model,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.05, 2.1, 2.05) * scale,
+		CFrame = cf * CFrame.new(0, 0.85 * scale, 0),
+		Color = color:Lerp(Color3.new(1, 1, 1), 0.06),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	local tip = part({
+		Name = "Tip",
+		Parent = model,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1.45, 1.55, 1.45) * scale,
+		CFrame = cf * CFrame.new(0, 1.65 * scale, 0),
+		Color = accent or color:Lerp(Color3.new(1, 1, 1), 0.18),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	model.PrimaryPart = body
+	return model
+end
+
+function Architect.Building(props: {
+	Parent: Instance,
+	Name: string,
+	CFrame: CFrame,
+	Size: Vector3,
+	Wall: Color3,
+	Accent: Color3,
+	Roof: Color3?,
+	Sign: string?,
+	OpenFront: boolean?,
+}): Model
+	local model = Instance.new("Model")
+	model.Name = props.Name
+	model.Parent = props.Parent
+	local cf = props.CFrame
+	local size = props.Size
+	local wall = props.Wall
+	local accent = props.Accent
+	local roofColor = props.Roof or accent
+	local openFront = props.OpenFront ~= false
+
+	-- Raised plinth
+	part({
+		Name = "Plinth",
+		Parent = model,
+		Size = Vector3.new(size.X + 6, 1.4, size.Z + 6),
+		CFrame = cf * CFrame.new(0, 0.2, 0),
+		Color = Color3.fromRGB(55, 55, 70),
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	})
+	part({
+		Name = "Floor",
+		Parent = model,
+		Size = Vector3.new(size.X, 1, size.Z),
+		CFrame = cf * CFrame.new(0, 1.1, 0),
+		Color = Color3.fromRGB(40, 38, 55),
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = true,
+	})
+
+	local wallH = size.Y
+	local mid = cf * CFrame.new(0, 1.1 + wallH / 2, 0)
+
+	part({
+		Name = "WallBack",
+		Parent = model,
+		Size = Vector3.new(size.X, wallH, 1.4),
+		CFrame = mid * CFrame.new(0, 0, -size.Z / 2 + 0.7),
+		Color = wall,
+		CanCollide = true,
+	})
+	part({
+		Name = "WallL",
+		Parent = model,
+		Size = Vector3.new(1.4, wallH, size.Z),
+		CFrame = mid * CFrame.new(-size.X / 2 + 0.7, 0, 0),
+		Color = wall,
+		CanCollide = true,
+	})
+	part({
+		Name = "WallR",
+		Parent = model,
+		Size = Vector3.new(1.4, wallH, size.Z),
+		CFrame = mid * CFrame.new(size.X / 2 - 0.7, 0, 0),
+		Color = wall,
+		CanCollide = true,
+	})
+
+	local doorW = math.clamp(size.X * 0.28, 10, 18)
+	if openFront then
+		local sideW = (size.X - doorW) / 2
+		part({
+			Name = "WallFrontL",
+			Parent = model,
+			Size = Vector3.new(sideW, wallH, 1.4),
+			CFrame = mid * CFrame.new(-size.X / 2 + sideW / 2, 0, size.Z / 2 - 0.7),
+			Color = wall,
+			CanCollide = true,
+		})
+		part({
+			Name = "WallFrontR",
+			Parent = model,
+			Size = Vector3.new(sideW, wallH, 1.4),
+			CFrame = mid * CFrame.new(size.X / 2 - sideW / 2, 0, size.Z / 2 - 0.7),
+			Color = wall,
+			CanCollide = true,
+		})
+		part({
+			Name = "DoorLintel",
+			Parent = model,
+			Size = Vector3.new(doorW, 3, 1.4),
+			CFrame = mid * CFrame.new(0, wallH / 2 - 1.5, size.Z / 2 - 0.7),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			CanCollide = true,
+		})
+		-- Door posts
+		for _, side in { -1, 1 } do
+			part({
+				Name = "DoorPost",
+				Parent = model,
+				Size = Vector3.new(1.6, wallH * 0.75, 1.6),
+				CFrame = mid * CFrame.new(side * (doorW / 2 + 0.4), -wallH * 0.05, size.Z / 2 - 0.2),
+				Color = accent,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+	else
+		part({
+			Name = "WallFront",
+			Parent = model,
+			Size = Vector3.new(size.X, wallH, 1.4),
+			CFrame = mid * CFrame.new(0, 0, size.Z / 2 - 0.7),
+			Color = wall,
+			CanCollide = true,
+		})
+	end
+
+	-- Windows
+	for i = -2, 2 do
+		if math.abs(i) >= 1 then
+			part({
+				Name = "WindowBack",
+				Parent = model,
+				Size = Vector3.new(4, 4, 0.4),
+				CFrame = mid * CFrame.new(i * 8, 1, -size.Z / 2 + 0.3),
+				Color = Color3.fromRGB(180, 230, 255),
+				Material = Enum.Material.Glass,
+				Transparency = 0.35,
+				CanCollide = false,
+			})
+			MapUtil.Light(model:FindFirstChild("WindowBack") or mid, accent, 0.6, 16)
+		end
+	end
+	for _, side in { -1, 1 } do
+		for i = -1, 1 do
+			part({
+				Name = "WindowSide",
+				Parent = model,
+				Size = Vector3.new(0.4, 4, 4),
+				CFrame = mid * CFrame.new(side * (size.X / 2 - 0.3), 1, i * 10),
+				Color = Color3.fromRGB(180, 230, 255),
+				Material = Enum.Material.Glass,
+				Transparency = 0.4,
+				CanCollide = false,
+			})
+		end
+	end
+
+	-- Trim band
+	part({
+		Name = "TrimBand",
+		Parent = model,
+		Size = Vector3.new(size.X + 1.5, 1.2, size.Z + 1.5),
+		CFrame = cf * CFrame.new(0, 1.1 + wallH * 0.55, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		CanCollide = false,
+	})
+
+	-- Layered roof
+	part({
+		Name = "RoofBase",
+		Parent = model,
+		Size = Vector3.new(size.X + 6, 1.5, size.Z + 6),
+		CFrame = cf * CFrame.new(0, 1.1 + wallH + 0.8, 0),
+		Color = roofColor,
+		Material = Enum.Material.Slate,
+		CanCollide = true,
+	})
+	part({
+		Name = "RoofPeak",
+		Parent = model,
+		Size = Vector3.new(size.X * 0.55, 2.2, size.Z * 0.55),
+		CFrame = cf * CFrame.new(0, 1.1 + wallH + 2.6, 0),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+
+	-- Corner towers
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			part({
+				Name = "CornerTower",
+				Parent = model,
+				Size = Vector3.new(4, wallH + 4, 4),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), 1.1 + (wallH + 4) / 2, sz * (size.Z / 2 - 1)),
+				Color = wall:Lerp(Color3.new(0, 0, 0), 0.15),
+				CanCollide = true,
+			})
+			part({
+				Name = "CornerCap",
+				Parent = model,
+				Size = Vector3.new(5, 1.5, 5),
+				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), 1.1 + wallH + 5, sz * (size.Z / 2 - 1)),
+				Color = accent,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+	end
+
+	-- Awning over entrance
+	part({
+		Name = "Awning",
+		Parent = model,
+		Size = Vector3.new(doorW + 8, 1, 10),
+		CFrame = cf * CFrame.new(0, 1.1 + wallH * 0.55, size.Z / 2 + 4),
+		Color = accent,
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+	})
+
+	if props.Sign then
+		local signBar = part({
+			Name = "SignBar",
+			Parent = model,
+			Size = Vector3.new(math.min(size.X * 0.75, 48), 5, 1),
+			CFrame = cf * CFrame.new(0, 1.1 + wallH + 5.5, size.Z / 2 + 1),
+			Color = Color3.fromRGB(25, 28, 45),
+			CanCollide = false,
+		})
+		MapUtil.Label(signBar, props.Sign, accent, 0.5, 48)
+		MapUtil.Light(signBar, accent, 2.2, 40)
+	end
+
+	-- Courtyard lamps
+	for _, side in { -1, 1 } do
+		local lamp = part({
+			Name = "EntranceLamp",
+			Parent = model,
+			Size = Vector3.new(1.4, 10, 1.4),
+			CFrame = cf * CFrame.new(side * (doorW / 2 + 6), 6, size.Z / 2 + 8),
+			Color = Color3.fromRGB(50, 55, 70),
+			CanCollide = true,
+		})
+		local bulb = part({
+			Name = "LampBulb",
+			Parent = model,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(2.4, 2.4, 2.4),
+			CFrame = lamp.CFrame * CFrame.new(0, 6, 0),
+			Color = Color3.fromRGB(255, 230, 160),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		MapUtil.Light(bulb, Color3.fromRGB(255, 230, 160), 2, 36)
+		bulb:SetAttribute("NightLight", true)
+	end
+
+	return model
+end
+
+function Architect.Path(parent: Instance, name: string, cf: CFrame, size: Vector3, main: boolean?)
+	local color = if main then Color3.fromRGB(70, 72, 88) else Color3.fromRGB(95, 90, 80)
+	local mat = if main then Enum.Material.Asphalt else Enum.Material.Cobblestone
+	local road = part({
+		Name = name,
+		Parent = parent,
+		Size = size,
+		CFrame = cf,
+		Color = color,
+		Material = mat,
+		CanCollide = true,
+	})
+	-- Glowing edge stripes
+	local edgeW = 0.6
+	if size.X >= size.Z then
+		for _, side in { -1, 1 } do
+			part({
+				Name = "Edge",
+				Parent = parent,
+				Size = Vector3.new(size.X, 0.35, edgeW),
+				CFrame = cf * CFrame.new(0, 0.4, side * (size.Z / 2 - 0.4)),
+				Color = Color3.fromRGB(255, 170, 70),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+	else
+		for _, side in { -1, 1 } do
+			part({
+				Name = "Edge",
+				Parent = parent,
+				Size = Vector3.new(edgeW, 0.35, size.Z),
+				CFrame = cf * CFrame.new(side * (size.X / 2 - 0.4), 0.4, 0),
+				Color = Color3.fromRGB(255, 170, 70),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+	end
+	return road
+end
+
+function Architect.RingRoad(parent: Instance, radius: number, width: number, segments: number?)
+	local n = segments or 28
+	for i = 0, n - 1 do
+		local a = (i / n) * math.pi * 2
+		local cf = CFrame.new(math.cos(a) * radius, 0.95, math.sin(a) * radius) * CFrame.Angles(0, -a, 0)
+		Architect.Path(parent, "RingSeg", cf, Vector3.new(width + 4, 0.7, (2 * math.pi * radius) / n + 2), true)
+	end
+end
+
+function Architect.Lantern(parent: Instance, cf: CFrame, color: Color3?)
+	local c = color or Color3.fromRGB(255, 230, 150)
+	local pole = part({
+		Name = "LanternPole",
+		Parent = parent,
+		Size = Vector3.new(1.2, 12, 1.2),
+		CFrame = cf * CFrame.new(0, 6, 0),
+		Color = Color3.fromRGB(45, 48, 62),
+		CanCollide = true,
+	})
+	local bulb = part({
+		Name = "LanternBulb",
+		Parent = parent,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.6, 2.6, 2.6),
+		CFrame = cf * CFrame.new(0, 13, 0),
+		Color = c,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Light(bulb, c, 2.4, 42)
+	bulb:SetAttribute("NightLight", true)
+	return pole
+end
+
+function Architect.SignArch(parent: Instance, cf: CFrame, text: string, color: Color3)
+	for _, side in { -1, 1 } do
+		part({
+			Name = "ArchPost",
+			Parent = parent,
+			Size = Vector3.new(2.5, 16, 2.5),
+			CFrame = cf * CFrame.new(side * 14, 8, 0),
+			Color = Color3.fromRGB(50, 55, 75),
+			CanCollide = true,
+		})
+	end
+	local beam = part({
+		Name = "ArchBeam",
+		Parent = parent,
+		Size = Vector3.new(30, 3, 2),
+		CFrame = cf * CFrame.new(0, 15, 0),
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(beam, text, color, 2, 40)
+	MapUtil.Light(beam, color, 1.8, 36)
+	return beam
+end
+
+return Architect
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">BlackMarketService</string>
           <string name="Source"><![CDATA[-- Night-only black market deals: risky eggs, buffs, tools (temporary).
@@ -2296,7 +2899,7 @@ return BlackMarketService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">CitySystems</string>
           <string name="Source"><![CDATA[-- Living city systems: countdown/leaderboard boards, NPCs, cash pads,
@@ -2809,7 +3412,7 @@ return CitySystems
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">CodeService</string>
           <string name="Source"><![CDATA[-- Promo codes (cash / luck / eggs). One redeem per code per player.
@@ -2890,7 +3493,7 @@ return CodeService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">CollectionService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3032,7 +3635,7 @@ return CollectionService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">CombatService</string>
           <string name="Source"><![CDATA[-- Frying Pan: non-lethal tag tool. Replaces proximity busting.
@@ -3163,7 +3766,7 @@ return CombatService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">CycleService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3275,7 +3878,7 @@ return CycleService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">DataService</string>
           <string name="Source"><![CDATA[--[[
@@ -3456,7 +4059,7 @@ return DataService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">EggService</string>
           <string name="Source"><![CDATA[local HttpService = game:GetService("HttpService")
@@ -3966,7 +4569,7 @@ return EggService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">EmporiumFX</string>
           <string name="Source"><![CDATA[-- Physical purchase ceremony at Egg Emporium: conveyor egg, flash, arm, announce.
@@ -4086,7 +4689,7 @@ return EmporiumFX
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">EventService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -4589,7 +5192,7 @@ return EventService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">HatchService</string>
           <string name="Source"><![CDATA[local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -4827,7 +5430,7 @@ return HatchService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">LabService</string>
           <string name="Source"><![CDATA[-- Mutation Lab: pay to re-roll an egg's mutation. Never worse; can fizzle.
@@ -4975,7 +5578,7 @@ return LabService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">LeaderboardService</string>
           <string name="Source"><![CDATA[local DataStoreService = game:GetService("DataStoreService")
@@ -5127,7 +5730,7 @@ return LeaderboardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">MapBlackMarket</string>
           <string name="Source"><![CDATA[-- Underground Black Market beneath the eastern Neon District.
@@ -5152,7 +5755,7 @@ function MapBlackMarket.Build(world: Folder, interactive: Folder?)
 	folder.Parent = world
 
 	local y = -22
-	local cx, cz = 140, 30
+	local cx, cz = 250, 100
 
 	-- Main underground hall
 	MapUtil.Part({
@@ -5443,281 +6046,48 @@ return MapBlackMarket
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">MapBuildings</string>
-          <string name="Source"><![CDATA[-- Four major plaza buildings with real interiors + interact pads.
+          <string name="Source"><![CDATA[--[[
+	Four cardinal buildings + economy pads — MasterLayout coordinates.
+]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MapUtil = require(script.Parent.MapUtil)
-
+local Architect = require(script.Parent.Architect)
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
 
 local MapBuildings = {}
 
-local function shell(
-	parent: Instance,
-	name: string,
-	cf: CFrame,
-	size: Vector3,
-	wallColor: Color3,
-	accent: Color3,
-	roofColor: Color3?
-)
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = parent
-
-	MapUtil.Part({
-		Name = "Floor",
-		Parent = model,
-		Size = Vector3.new(size.X, 1, size.Z),
-		CFrame = cf,
-		Color = Color3.fromRGB(40, 38, 55),
-		Material = Enum.Material.Slate,
-		CanCollide = true,
-	})
-	local wallH = size.Y
-	local y = cf * CFrame.new(0, wallH / 2 + 0.5, 0)
-
-	-- Back + sides
-	MapUtil.Part({
-		Name = "WallBack",
-		Parent = model,
-		Size = Vector3.new(size.X, wallH, 1.2),
-		CFrame = y * CFrame.new(0, 0, -size.Z / 2 + 0.6),
-		Color = wallColor,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "WallL",
-		Parent = model,
-		Size = Vector3.new(1.2, wallH, size.Z),
-		CFrame = y * CFrame.new(-size.X / 2 + 0.6, 0, 0),
-		Color = wallColor,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "WallR",
-		Parent = model,
-		Size = Vector3.new(1.2, wallH, size.Z),
-		CFrame = y * CFrame.new(size.X / 2 - 0.6, 0, 0),
-		Color = wallColor,
-		CanCollide = true,
-	})
-
-	-- Front with doorway
-	local doorW = 12
-	local sideW = (size.X - doorW) / 2
-	MapUtil.Part({
-		Name = "WallFrontL",
-		Parent = model,
-		Size = Vector3.new(sideW, wallH, 1.2),
-		CFrame = y * CFrame.new(-size.X / 2 + sideW / 2, 0, size.Z / 2 - 0.6),
-		Color = wallColor,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "WallFrontR",
-		Parent = model,
-		Size = Vector3.new(sideW, wallH, 1.2),
-		CFrame = y * CFrame.new(size.X / 2 - sideW / 2, 0, size.Z / 2 - 0.6),
-		Color = wallColor,
-		CanCollide = true,
-	})
-	-- Door lintel
-	MapUtil.Part({
-		Name = "DoorLintel",
-		Parent = model,
-		Size = Vector3.new(doorW, 3, 1.2),
-		CFrame = y * CFrame.new(0, wallH / 2 - 1.5, size.Z / 2 - 0.6),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = true,
-	})
-
-	-- Windows
-	for _, x in { -size.X * 0.28, size.X * 0.28 } do
-		local win = MapUtil.Part({
-			Name = "Window",
-			Parent = model,
-			Size = Vector3.new(6, 5, 0.4),
-			CFrame = y * CFrame.new(x, 1, -size.Z / 2 + 0.4),
-			Color = Color3.fromRGB(140, 230, 255),
-			Material = Enum.Material.Glass,
-			Transparency = 0.4,
-			CanCollide = false,
-		})
-		win:SetAttribute("NightLight", true)
-		MapUtil.Light(win, accent, 1.2, 16)
-	end
-
-	-- Layered roof (not a flat slab)
-	MapUtil.Part({
-		Name = "RoofBase",
-		Parent = model,
-		Size = Vector3.new(size.X + 3, 1.4, size.Z + 3),
-		CFrame = cf * CFrame.new(0, size.Y + 1.2, 0),
-		Color = roofColor or accent,
-		Material = Enum.Material.Metal,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "RoofPeak",
-		Parent = model,
-		Size = Vector3.new(size.X * 0.6, 2.5, size.Z * 0.55),
-		CFrame = cf * CFrame.new(0, size.Y + 3.2, 0),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.15,
-	})
-
-	-- Pillars at entrance
-	for _, side in { -1, 1 } do
-		MapUtil.Part({
-			Name = "Pillar",
-			Parent = model,
-			Size = Vector3.new(2, size.Y + 1, 2),
-			CFrame = cf * CFrame.new(side * (doorW / 2 + 1), size.Y / 2 + 0.5, size.Z / 2 - 1),
-			Color = Color3.fromRGB(30, 28, 45),
-			Material = Enum.Material.Marble,
-			CanCollide = true,
-		})
-	end
-
-	-- Awning
-	MapUtil.Part({
-		Name = "Awning",
-		Parent = model,
-		Size = Vector3.new(doorW + 6, 0.5, 8),
-		CFrame = cf * CFrame.new(0, size.Y * 0.55, size.Z / 2 + 3),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.2,
-	})
-
-	-- Corner towers + mid-wall trim (breaks the plain rectangle silhouette)
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			MapUtil.Part({
-				Name = "CornerTower",
-				Parent = model,
-				Size = Vector3.new(3.5, size.Y + 4, 3.5),
-				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y / 2 + 2, sz * (size.Z / 2 - 1)),
-				Color = wallColor:Lerp(Color3.new(0, 0, 0), 0.15),
-				Material = Enum.Material.Brick,
-				CanCollide = true,
-			})
-			MapUtil.Part({
-				Name = "CornerCap",
-				Parent = model,
-				Size = Vector3.new(4.2, 1.2, 4.2),
-				CFrame = cf * CFrame.new(sx * (size.X / 2 - 1), size.Y + 4.5, sz * (size.Z / 2 - 1)),
-				Color = accent,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				Transparency = 0.2,
-			})
-		end
-	end
-	MapUtil.Part({
-		Name = "TrimBand",
-		Parent = model,
-		Size = Vector3.new(size.X + 1, 0.6, size.Z + 1),
-		CFrame = cf * CFrame.new(0, size.Y * 0.55, 0),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.45,
-	})
-	-- Side glass panels for silhouette interest
-	for _, side in { -1, 1 } do
-		MapUtil.Part({
-			Name = "SideGlass",
-			Parent = model,
-			Size = Vector3.new(0.4, size.Y * 0.45, size.Z * 0.35),
-			CFrame = cf * CFrame.new(side * (size.X / 2 - 0.2), size.Y * 0.4, 0),
-			Color = Color3.fromRGB(150, 220, 255),
-			Material = Enum.Material.Glass,
-			Transparency = 0.45,
-			CanCollide = false,
-		})
-	end
-
-	return model
+local function facingIn(x: number, z: number): CFrame
+	-- Face toward plaza center
+	local pos = Vector3.new(x, 1, z)
+	return CFrame.lookAt(pos, Vector3.new(0, 1, 0))
 end
 
-local function counter(parent: Instance, cf: CFrame, color: Color3)
-	MapUtil.Part({
-		Name = "Counter",
-		Parent = parent,
-		Size = Vector3.new(14, 3, 2.5),
-		CFrame = cf,
-		Color = color,
-		Material = Enum.Material.Wood,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "CounterTop",
-		Parent = parent,
-		Size = Vector3.new(14.5, 0.4, 3),
-		CFrame = cf * CFrame.new(0, 1.7, 0),
-		Color = Color3.fromRGB(220, 210, 190),
-		CanCollide = true,
-	})
-end
-
-local function displayCase(parent: Instance, cf: CFrame, color: Color3, label: string?): BasePart
-	local base = MapUtil.Part({
-		Name = "CaseBase",
-		Parent = parent,
-		Size = Vector3.new(4, 1, 4),
-		CFrame = cf,
-		Color = Color3.fromRGB(40, 40, 55),
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "Glass",
-		Parent = parent,
-		Size = Vector3.new(3.6, 3.5, 3.6),
-		CFrame = cf * CFrame.new(0, 2.2, 0),
-		Color = Color3.fromRGB(180, 230, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.55,
-		CanCollide = false,
-	})
-	MapUtil.EggShape(parent, cf * CFrame.new(0, 2.4, 0), 1.1, color, color:Lerp(Color3.new(1, 1, 1), 0.3))
-	if label then
-		MapUtil.Label(base, label, color, 4, 28)
-	end
-	return base
-end
-
-local function npc(parent: Instance, name: string, cf: CFrame, color: Color3, title: string)
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = parent
+local function npc(parent, name, cf, color, title)
 	local torso = MapUtil.Part({
 		Name = "Torso",
-		Parent = model,
-		Size = Vector3.new(2, 2.2, 1.2),
+		Parent = parent,
+		Size = Vector3.new(2, 2.4, 1.2),
 		CFrame = cf * CFrame.new(0, 2.2, 0),
 		Color = color,
 		CanCollide = false,
 	})
 	MapUtil.Part({
 		Name = "Head",
-		Parent = model,
+		Parent = parent,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(1.5, 1.5, 1.5),
+		Size = Vector3.new(1.6, 1.6, 1.6),
 		CFrame = cf * CFrame.new(0, 3.8, 0),
 		Color = Color3.fromRGB(255, 220, 190),
 		CanCollide = false,
 	})
 	MapUtil.Label(torso, title, Color3.fromRGB(255, 255, 255), 3.5, 32)
-	return model
+	torso.Name = name
 end
 
 function MapBuildings.Build(world: Folder)
@@ -5725,288 +6095,48 @@ function MapBuildings.Build(world: Folder)
 	buildings.Name = "Buildings"
 	buildings.Parent = world
 
-	local interactive = Instance.new("Folder")
-	interactive.Name = "InteractiveObjects"
-	interactive.Parent = world
-
-	----------------------------------------------------------------
-	-- NORTH: Egg Emporium (0, 0, -115)
-	----------------------------------------------------------------
-	local empCF = CFrame.new(0, 1, -115)
-	local emporium = shell(buildings, "EggEmporium", empCF, Vector3.new(65, 16, 55), Color3.fromRGB(55, 90, 140), GameInfo.Theme.Cyan, Color3.fromRGB(40, 70, 120))
-	-- Curved roof accents
-	for i = -2, 2 do
-		MapUtil.Part({
-			Name = "RoofCurve",
-			Parent = emporium,
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(18, 10, 18),
-			CFrame = empCF * CFrame.new(i * 12, 18, -5),
-			Color = GameInfo.Theme.Cyan,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.55,
-		})
+	local interactive = world:FindFirstChild("InteractiveObjects")
+	if not interactive then
+		interactive = Instance.new("Folder")
+		interactive.Name = "InteractiveObjects"
+		interactive.Parent = world
 	end
-	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 22, 0), 2.5, Color3.fromRGB(255, 245, 220), GameInfo.Theme.Gold)
-	MapUtil.Label(emporium:FindFirstChild("RoofPeak") :: BasePart, "EGG EMPORIUM", GameInfo.Theme.Cyan, 4, 48)
 
-	-- Large glass storefront (egg-shop look)
-	MapUtil.Part({
-		Name = "GlassFront",
-		Parent = emporium,
-		Size = Vector3.new(40, 10, 0.4),
-		CFrame = empCF * CFrame.new(0, 7, 26.5),
-		Color = Color3.fromRGB(160, 230, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.45,
-		CanCollide = false,
+	local B = MasterLayout.Buildings
+	local E = MasterLayout.Economy
+	local A = MasterLayout.Arrival
+
+	----------------------------------------------------------------------
+	-- NORTH: Egg Emporium
+	----------------------------------------------------------------------
+	local empCF = facingIn(B.Emporium.X, B.Emporium.Z)
+	local emporium = Architect.Building({
+		Parent = buildings,
+		Name = "EggEmporium",
+		CFrame = empCF,
+		Size = B.Emporium.Size,
+		Wall = Color3.fromRGB(55, 90, 140),
+		Accent = GameInfo.Theme.Cyan,
+		Roof = Color3.fromRGB(40, 70, 120),
+		Sign = "EGG EMPORIUM",
 	})
-	MapUtil.Part({
-		Name = "GoldenEggSign",
-		Parent = emporium,
-		Size = Vector3.new(14, 8, 1),
-		CFrame = empCF * CFrame.new(0, 18, 28),
-		Color = GameInfo.Theme.Gold,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
-	MapUtil.EggShape(emporium, empCF * CFrame.new(0, 18, 28), 1.8, Color3.fromRGB(255, 245, 200), GameInfo.Theme.Gold)
+	Architect.EggMesh(emporium, empCF * CFrame.new(0, 22, 0), 2.2, Color3.fromRGB(255, 245, 220), GameInfo.Theme.Gold)
+	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -8), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
 
-	counter(emporium, empCF * CFrame.new(0, 2, -8), Color3.fromRGB(80, 60, 40))
-	npc(emporium, "Shopkeeper", empCF * CFrame.new(0, 1, -12), Color3.fromRGB(70, 160, 210), "Shelly — Shopkeeper")
-
-	-- Display shelves: shop-direct ranks (Common → Arcane)
-	local shopRanks = GameInfo.ShopRarities()
-	for i, rarity in shopRanks do
-		local x = -24 + (i - 1) * 8
-		displayCase(emporium, empCF * CFrame.new(x, 1.5, -18), rarity.Color, rarity.DisplayName)
-	end
-
-	-- Conveyor
-	for i = 1, 6 do
-		MapUtil.Part({
-			Name = "Conveyor",
-			Parent = emporium,
-			Size = Vector3.new(4, 0.6, 3),
-			CFrame = empCF * CFrame.new(-18 + i * 5, 2, 8),
-			Color = Color3.fromRGB(60, 60, 70),
-			Material = Enum.Material.Metal,
-			CanCollide = true,
-		})
-		MapUtil.EggShape(emporium, empCF * CFrame.new(-18 + i * 5, 3.5, 8), 0.7, GameInfo.Rarities[((i - 1) % #GameInfo.Rarities) + 1].Color)
-	end
-
-	-- Incubators
-	for i = 1, 3 do
-		local inc = MapUtil.Part({
-			Name = "Incubator",
-			Parent = emporium,
-			Size = Vector3.new(5, 7, 5),
-			CFrame = empCF * CFrame.new(-20 + i * 10, 4.5, 16),
-			Color = Color3.fromRGB(30, 50, 70),
-			Material = Enum.Material.Glass,
-			Transparency = 0.3,
-			CanCollide = true,
-		})
-		MapUtil.Light(inc, GameInfo.Theme.Cyan, 1.5, 12)
-		MapUtil.EggShape(emporium, empCF * CFrame.new(-20 + i * 10, 4, 16), 1.2, Color3.fromRGB(255, 230, 180))
-	end
-
-	-- Rotating showcase
-	local showcase = MapUtil.EggShape(emporium, empCF * CFrame.new(20, 5, 0), 2, GameInfo.Theme.Gold, Color3.fromRGB(255, 255, 220))
-	showcase.Name = "ShowcaseEgg"
-	task.spawn(function()
-		local body = showcase.PrimaryPart
-		while body and body.Parent do
-			body.CFrame = body.CFrame * CFrame.Angles(0, math.rad(1.2), 0)
-			task.wait(0.03)
+	-- Interior display eggs
+	for i, rarity in GameInfo.ShopRarities() do
+		if i <= 6 then
+			local x = -18 + (i - 1) * 7
+			EggModelFactory.CreateDisplay(rarity.Id, emporium, empCF * CFrame.new(x, 4, -12), 0.9)
 		end
-	end)
-
-	-- Three physical purchase stations
-	for i = 1, 3 do
-		local station = MapUtil.Part({
-			Name = "PurchaseStation" .. i,
-			Parent = emporium,
-			Size = Vector3.new(6, 4, 4),
-			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 3, 18),
-			Color = Color3.fromRGB(40, 80, 110),
-			Material = Enum.Material.Metal,
-			CanCollide = true,
-		})
-		station:SetAttribute("Interact", "Shop")
-		MapUtil.Label(station, "BUY STATION " .. i, GameInfo.Theme.Cyan, 3, 28)
-		MapUtil.Prompt(station, "OpenShopPrompt", "Buy Eggs", "Station " .. i, 14)
-		MapUtil.Part({
-			Name = "StationLight",
-			Parent = emporium,
-			Size = Vector3.new(5, 0.4, 3),
-			CFrame = empCF * CFrame.new(-12 + (i - 1) * 12, 5.5, 18),
-			Color = GameInfo.Theme.Cyan,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
 	end
-
-	-- Hatch preview room
-	MapUtil.Part({
-		Name = "HatchPreviewFloor",
-		Parent = emporium,
-		Size = Vector3.new(18, 1, 14),
-		CFrame = empCF * CFrame.new(22, 1, -16),
-		Color = Color3.fromRGB(45, 40, 70),
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "HatchPreviewGlass",
-		Parent = emporium,
-		Size = Vector3.new(16, 8, 0.4),
-		CFrame = empCF * CFrame.new(22, 5, -9),
-		Color = Color3.fromRGB(160, 220, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.45,
-		CanCollide = false,
-	})
-	MapUtil.Label(emporium:FindFirstChild("HatchPreviewFloor") :: BasePart, "HATCH PREVIEW", GameInfo.Theme.Gold, 6, 32)
-	local previewEgg = MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
-	previewEgg.Name = "HatchPreviewEgg"
-	task.spawn(function()
-		local body = previewEgg.PrimaryPart
-		while body and body.Parent do
-			body.CFrame = body.CFrame * CFrame.Angles(0, math.rad(2), 0)
-			local tip = previewEgg:FindFirstChild("Tip")
-			if tip and tip:IsA("BasePart") then
-				tip.CFrame = body.CFrame * CFrame.new(0, 0.9 * 1.6, 0)
-			end
-			task.wait(0.04)
-		end
-	end)
-	-- Hatch preview room walls so it reads as a real room
-	MapUtil.Part({
-		Name = "HatchPreviewWallL",
-		Parent = emporium,
-		Size = Vector3.new(0.6, 9, 14),
-		CFrame = empCF * CFrame.new(13, 5.5, -16),
-		Color = Color3.fromRGB(50, 60, 90),
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "HatchPreviewWallR",
-		Parent = emporium,
-		Size = Vector3.new(0.6, 9, 14),
-		CFrame = empCF * CFrame.new(31, 5.5, -16),
-		Color = Color3.fromRGB(50, 60, 90),
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "HatchPreviewCeiling",
-		Parent = emporium,
-		Size = Vector3.new(18, 0.5, 14),
-		CFrame = empCF * CFrame.new(22, 10, -16),
-		Color = Color3.fromRGB(40, 50, 80),
-		CanCollide = true,
-	})
-
-	-- Rare eggs locked case
-	local locked = MapUtil.Part({
-		Name = "LockedRareCase",
-		Parent = emporium,
-		Size = Vector3.new(10, 8, 6),
-		CFrame = empCF * CFrame.new(-22, 5, -8),
-		Color = Color3.fromRGB(80, 40, 100),
-		Material = Enum.Material.Glass,
-		Transparency = 0.4,
-		CanCollide = true,
-	})
-	MapUtil.Label(locked, "LOCKED — REBIRTH TO UNLOCK", GameInfo.Theme.Magenta, 5, 32)
-	MapUtil.EggShape(emporium, empCF * CFrame.new(-22, 5, -8), 1.4, GameInfo.Theme.Magenta)
-
-	-- Delivery arm (animated on purchase) — store home as Vector3 attrs (CFrame attrs unsupported)
-	local arm = MapUtil.Part({
-		Name = "DeliveryArm",
-		Parent = emporium,
-		Size = Vector3.new(1.5, 1.5, 10),
-		CFrame = empCF * CFrame.new(-10, 6, 8),
-		Color = Color3.fromRGB(90, 90, 100),
-		Material = Enum.Material.Metal,
-		CanCollide = false,
-	})
-	arm:SetAttribute("HomePos", arm.Position)
-	arm:SetAttribute("HomeLook", arm.CFrame.LookVector)
-
-	-- Continuous conveyor belt motion (cosmetic eggs slide)
-	task.spawn(function()
-		local t = 0
-		while emporium.Parent do
-			t += 0.05
-			for _, child in emporium:GetChildren() do
-				if child.Name == "EggShape" or (child:IsA("Model") and child.Name == "EggShape") then
-					-- skip; animated purchase eggs are temporary
-				end
-			end
-			-- pulse conveyor segments
-			for _, child in emporium:GetChildren() do
-				if child.Name == "Conveyor" and child:IsA("BasePart") then
-					child.Color = Color3.fromRGB(60, 60, 70):Lerp(Color3.fromRGB(80, 100, 120), (math.sin(t * 3 + child.Position.X) + 1) / 2)
-				end
-			end
-			task.wait(0.08)
-		end
-	end)
-
-	-- Flash lights for purchase
-	for i = 1, 4 do
-		local flash = MapUtil.Part({
-			Name = "PurchaseFlash" .. i,
-			Parent = emporium,
-			Size = Vector3.new(2, 2, 2),
-			CFrame = empCF * CFrame.new(-15 + i * 6, 10, 5),
-			Color = GameInfo.Theme.Gold,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.85,
-		})
-		flash:SetAttribute("PurchaseFlash", true)
-	end
-
-	-- Back room
-	MapUtil.Part({
-		Name = "BackRoomFloor",
-		Parent = emporium,
-		Size = Vector3.new(20, 1, 14),
-		CFrame = empCF * CFrame.new(0, 0.5, -22),
-		Color = Color3.fromRGB(35, 40, 55),
-		CanCollide = true,
-	})
-	-- Glass floor glow (underground lab tease)
-	MapUtil.Part({
-		Name = "GlassFloor",
-		Parent = emporium,
-		Size = Vector3.new(30, 0.3, 20),
-		CFrame = empCF * CFrame.new(0, 1.2, 5),
-		Color = GameInfo.Theme.Cyan,
-		Material = Enum.Material.Neon,
-		Transparency = 0.65,
-		CanCollide = false,
-	})
-	MapUtil.Part({
-		Name = "UnderLabGlow",
-		Parent = emporium,
-		Size = Vector3.new(24, 6, 16),
-		CFrame = empCF * CFrame.new(0, -4, 5),
-		Color = GameInfo.Theme.Purple,
-		Material = Enum.Material.Neon,
-		Transparency = 0.7,
-		CanCollide = false,
-	})
 
 	local shopPad = MapUtil.Part({
 		Name = "ShopPad",
 		Parent = interactive,
-		Size = Vector3.new(20, 1, 12),
-		CFrame = CFrame.new(0, 1.8, -85),
-		Color = Color3.fromRGB(40, 120, 160),
+		Size = Vector3.new(18, 1.2, 14),
+		CFrame = MasterLayout.CF(B.ShopPad, 1.8),
+		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
 	})
@@ -6014,85 +6144,42 @@ function MapBuildings.Build(world: Folder)
 	shopPad:SetAttribute("SafeZone", true)
 	MapUtil.Label(shopPad, "BUY EGGS — OPEN SHOP", GameInfo.Theme.Cyan, 4, 40)
 	MapUtil.Prompt(shopPad, "OpenShopPrompt", "Open Shop", "Egg Emporium", 22)
+	MapUtil.Light(shopPad, GameInfo.Theme.Cyan, 2, 28)
 
-	----------------------------------------------------------------
-	-- EAST: Mutation Lab (115, 0, 0)
-	----------------------------------------------------------------
-	local labCF = CFrame.new(115, 1, 0) * CFrame.Angles(0, math.rad(-90), 0)
-	local lab = shell(buildings, "MutationLab", labCF, Vector3.new(60, 15, 50), Color3.fromRGB(230, 235, 245), GameInfo.Theme.Purple, Color3.fromRGB(180, 200, 220))
-	MapUtil.Label(lab:FindFirstChild("RoofPeak") :: BasePart, "MUTATION LAB", GameInfo.Theme.Purple, 4, 48)
-
-	-- Big machine visible outside
-	local machine = MapUtil.Part({
-		Name = "MutationMachine",
-		Parent = lab,
-		Size = Vector3.new(14, 12, 10),
-		CFrame = labCF * CFrame.new(0, 7, -8),
-		Color = Color3.fromRGB(40, 30, 70),
-		Material = Enum.Material.Metal,
-		CanCollide = true,
+	----------------------------------------------------------------------
+	-- EAST: Mutation Lab
+	----------------------------------------------------------------------
+	local labCF = facingIn(B.MutationLab.X, B.MutationLab.Z)
+	local lab = Architect.Building({
+		Parent = buildings,
+		Name = "MutationLab",
+		CFrame = labCF,
+		Size = B.MutationLab.Size,
+		Wall = Color3.fromRGB(210, 220, 230),
+		Accent = GameInfo.Theme.Purple,
+		Roof = Color3.fromRGB(160, 200, 180),
+		Sign = "MUTATION LAB",
 	})
-	MapUtil.Part({
-		Name = "MachineDome",
-		Parent = lab,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(12, 12, 12),
-		CFrame = labCF * CFrame.new(0, 14, -8),
-		Color = GameInfo.Theme.Purple,
-		Material = Enum.Material.ForceField,
-		CanCollide = false,
-	})
-	MapUtil.Light(machine, GameInfo.Theme.Purple, 2.5, 28)
-	MapUtil.EggShape(lab, labCF * CFrame.new(0, 8, -8), 1.8, Color3.fromRGB(200, 120, 255))
-
-	-- Tubes / pipes
-	for i = 1, 5 do
+	-- Roof tanks
+	for i = -1, 1 do
 		MapUtil.Part({
-			Name = "Tube",
+			Name = "ChemTank",
 			Parent = lab,
-			Size = Vector3.new(1.2, 10, 1.2),
-			CFrame = labCF * CFrame.new(-18 + i * 7, 6, 12),
-			Color = if i % 2 == 0 then GameInfo.Theme.Cyan else GameInfo.Theme.Purple,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.25,
-		})
-	end
-	for i = 1, 4 do
-		MapUtil.Part({
-			Name = "Pipe",
-			Parent = lab,
-			Size = Vector3.new(18, 1, 1),
-			CFrame = labCF * CFrame.new(-5, 10 + i * 0.8, -16 + i * 2),
-			Color = Color3.fromRGB(100, 110, 130),
-			Material = Enum.Material.Metal,
+			Size = Vector3.new(6, 10, 6),
+			CFrame = labCF * CFrame.new(i * 12, 22, -8),
+			Color = Color3.fromRGB(100, 255, 160),
+			Material = Enum.Material.Glass,
+			Transparency = 0.35,
 			CanCollide = false,
 		})
 	end
-
-	MapUtil.Part({
-		Name = "ResearchDesk",
-		Parent = lab,
-		Size = Vector3.new(10, 2.5, 4),
-		CFrame = labCF * CFrame.new(-16, 2.2, 0),
-		Color = Color3.fromRGB(220, 220, 230),
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "ExamTable",
-		Parent = lab,
-		Size = Vector3.new(8, 2, 4),
-		CFrame = labCF * CFrame.new(16, 2, 0),
-		Color = Color3.fromRGB(200, 210, 220),
-		CanCollide = true,
-	})
-	npc(lab, "Scientist", labCF * CFrame.new(-16, 1, -4), Color3.fromRGB(180, 220, 255), "Dr. Yolk — Mutations")
+	npc(lab, "Scientist", labCF * CFrame.new(-10, 1, -4), Color3.fromRGB(180, 220, 255), "Dr. Yolk — Mutations")
 
 	local labPad = MapUtil.Part({
 		Name = "MutationPad",
 		Parent = interactive,
-		Size = Vector3.new(14, 1, 10),
-		CFrame = CFrame.new(85, 1.8, 0),
+		Size = Vector3.new(14, 1.2, 12),
+		CFrame = MasterLayout.CF(B.LabPad, 1.8),
 		Color = GameInfo.Theme.Purple,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -6101,116 +6188,51 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.Label(labPad, "MUTATION LAB", GameInfo.Theme.Purple, 3, 36)
 	MapUtil.Prompt(labPad, "OpenLabPrompt", "Enter Lab", "Mutation Lab", 18)
 
-	----------------------------------------------------------------
-	-- WEST: Collection Museum (-115, 0, 0)
-	----------------------------------------------------------------
-	local musCF = CFrame.new(-115, 1, 0) * CFrame.Angles(0, math.rad(90), 0)
-	local museum = shell(buildings, "CollectionMuseum", musCF, Vector3.new(65, 16, 55), Color3.fromRGB(245, 235, 215), GameInfo.Theme.Gold, Color3.fromRGB(200, 180, 140))
-	MapUtil.Label(museum:FindFirstChild("RoofPeak") :: BasePart, "COLLECTION MUSEUM", GameInfo.Theme.Gold, 4, 48)
-
-	-- Grand pillars interior
-	for i = 1, 6 do
-		MapUtil.Part({
-			Name = "MuseumPillar",
-			Parent = museum,
-			Size = Vector3.new(2.2, 14, 2.2),
-			CFrame = musCF * CFrame.new(-18 + (i - 1) * 7, 8, -10),
-			Color = Color3.fromRGB(240, 230, 210),
-			Material = Enum.Material.Marble,
-			CanCollide = true,
-		})
-	end
-
-	-- Marble aisle
+	----------------------------------------------------------------------
+	-- WEST: Museum
+	----------------------------------------------------------------------
+	local musCF = facingIn(B.Museum.X, B.Museum.Z)
+	local museum = Architect.Building({
+		Parent = buildings,
+		Name = "CollectionMuseum",
+		CFrame = musCF,
+		Size = B.Museum.Size,
+		Wall = Color3.fromRGB(235, 225, 205),
+		Accent = GameInfo.Theme.Gold,
+		Roof = Color3.fromRGB(190, 170, 130),
+		Sign = "COLLECTION MUSEUM",
+	})
+	-- Dome
 	MapUtil.Part({
-		Name = "Aisle",
+		Name = "MuseumDome",
 		Parent = museum,
-		Size = Vector3.new(8, 0.3, 40),
-		CFrame = musCF * CFrame.new(0, 1.2, 0),
-		Color = Color3.fromRGB(220, 210, 200),
-		Material = Enum.Material.Marble,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(28, 18, 28),
+		CFrame = musCF * CFrame.new(0, 26, 0),
+		Color = Color3.fromRGB(255, 245, 220),
+		Material = Enum.Material.Glass,
+		Transparency = 0.4,
 		CanCollide = false,
 	})
-
-	-- All 15 rank displays on pedestals (2 rows) — never fail the whole building pass
 	local displayFolder = Instance.new("Folder")
 	displayFolder.Name = "RankDisplays"
 	displayFolder.Parent = museum
-	local EggModelFactory = nil
-	pcall(function()
-		EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
-	end)
 	for i, rarity in GameInfo.Rarities do
-		local col = ((i - 1) % 8)
-		local row = math.floor((i - 1) / 8)
-		local x = -24 + col * 7
-		local z = 6 - row * 14
-		local ped = MapUtil.Part({
-			Name = rarity.Id .. "Pedestal",
-			Parent = museum,
-			Size = Vector3.new(3.2, 1.4, 3.2),
-			CFrame = musCF * CFrame.new(x, 1.8, z),
-			Color = Color3.fromRGB(70, 62, 52),
-			Material = Enum.Material.Marble,
-			CanCollide = true,
-		})
-		MapUtil.Label(ped, rarity.Id, rarity.Color, 3.2, 24)
-		local placed = false
-		if EggModelFactory then
-			placed = pcall(function()
-				EggModelFactory.CreateDisplay(rarity.Id, displayFolder, musCF * CFrame.new(x, 3.8, z), 0.85)
+		if i <= 15 then
+			local col = ((i - 1) % 5) - 2
+			local row = math.floor((i - 1) / 5) - 1
+			local cf = musCF * CFrame.new(col * 8, 3.5, row * 10 - 6)
+			pcall(function()
+				EggModelFactory.CreateDisplay(rarity.Id, displayFolder, cf, 0.85)
 			end)
-		end
-		if not placed then
-			MapUtil.EggShape(museum, musCF * CFrame.new(x, 3.8, z), 1.1, rarity.Color)
-		end
-		local plaque = MapUtil.Part({
-			Name = rarity.Id .. "Look",
-			Parent = museum,
-			Size = Vector3.new(3, 0.2, 1.2),
-			CFrame = musCF * CFrame.new(x, 2.6, z + 1.8),
-			Color = Color3.fromRGB(50, 45, 40),
-			CanCollide = false,
-		})
-		MapUtil.Label(
-			plaque,
-			(rarity.Look or rarity.DisplayName) .. " | " .. (rarity.Source or ""),
-			Color3.fromRGB(220, 210, 190),
-			2.5,
-			18
-		)
-	end
-
-	-- Progress wall (live-updated by CollectionService)
-	local progressWall = MapUtil.Part({
-		Name = "ProgressWall",
-		Parent = museum,
-		Size = Vector3.new(30, 8, 0.6),
-		CFrame = musCF * CFrame.new(0, 6, -22),
-		Color = Color3.fromRGB(40, 35, 50),
-		CanCollide = true,
-	})
-	MapUtil.Label(progressWall, "COLLECTION — 15 ranks · 60 creatures", GameInfo.Theme.Gold, 5, 36)
-	for i, rarity in GameInfo.Rarities do
-		if i <= 8 then
-			MapUtil.Part({
-				Name = "ProgressBar_" .. rarity.Id,
-				Parent = museum,
-				Size = Vector3.new(3.2, 1.0, 0.5),
-				CFrame = musCF * CFrame.new(-14 + (i - 1) * 4, 3.2, -21.5),
-				Color = rarity.Color,
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				Transparency = 0.55,
-			})
 		end
 	end
 
 	local museumPad = MapUtil.Part({
 		Name = "MuseumPad",
 		Parent = interactive,
-		Size = Vector3.new(14, 1, 10),
-		CFrame = CFrame.new(-85, 1.8, 0),
+		Size = Vector3.new(14, 1.2, 12),
+		CFrame = MasterLayout.CF(B.MuseumPad, 1.8),
 		Color = GameInfo.Theme.Gold,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -6219,210 +6241,172 @@ function MapBuildings.Build(world: Folder)
 	MapUtil.Label(museumPad, "VIEW COLLECTION", GameInfo.Theme.Gold, 3, 36)
 	MapUtil.Prompt(museumPad, "OpenMuseumPrompt", "View Collection", "Museum", 18)
 
-	----------------------------------------------------------------
-	-- SOUTH: Night Market (0, 0, 115)
-	----------------------------------------------------------------
-	local nmCF = CFrame.new(0, 1, 115) * CFrame.Angles(0, math.pi, 0)
-	local nightMarket = shell(buildings, "NightMarket", nmCF, Vector3.new(70, 14, 60), Color3.fromRGB(45, 20, 55), GameInfo.Theme.Magenta, Color3.fromRGB(30, 10, 40))
-	MapUtil.Label(nightMarket:FindFirstChild("RoofPeak") :: BasePart, "NIGHT MARKET", GameInfo.Theme.Magenta, 4, 48)
-
-	-- Neon symbols
-	for i = 1, 5 do
-		MapUtil.Part({
-			Name = "Symbol",
-			Parent = nightMarket,
-			Size = Vector3.new(3, 3, 0.4),
-			CFrame = nmCF * CFrame.new(-20 + i * 8, 10, 30),
-			Color = if i % 2 == 0 then GameInfo.Theme.Magenta else Color3.fromRGB(255, 80, 80),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-	end
-
-	-- Vendor stalls with physical merchandise
+	----------------------------------------------------------------------
+	-- SOUTH: Night Market
+	----------------------------------------------------------------------
+	local nmCF = facingIn(B.NightMarket.X, B.NightMarket.Z)
+	local nightMarket = Architect.Building({
+		Parent = buildings,
+		Name = "NightMarket",
+		CFrame = nmCF,
+		Size = B.NightMarket.Size,
+		Wall = Color3.fromRGB(55, 30, 70),
+		Accent = GameInfo.Theme.Magenta,
+		Roof = Color3.fromRGB(35, 15, 50),
+		Sign = "NIGHT MARKET",
+	})
 	local stallLabels = { "MYSTERY", "TOOLS", "BUFFS", "DEALS" }
-	for i = 1, 4 do
+	for i, label in stallLabels do
 		local stall = MapUtil.Part({
 			Name = "Stall",
 			Parent = nightMarket,
-			Size = Vector3.new(10, 4, 6),
-			CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 3, -8),
-			Color = Color3.fromRGB(60, 25, 50),
+			Size = Vector3.new(10, 5, 6),
+			CFrame = nmCF * CFrame.new(-18 + (i - 1) * 12, 4, -6),
+			Color = Color3.fromRGB(80, 40, 60),
 			CanCollide = true,
 		})
 		MapUtil.Part({
 			Name = "StallAwning",
 			Parent = nightMarket,
-			Size = Vector3.new(11, 0.4, 7),
-			CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8),
-			Color = GameInfo.Theme.Magenta,
-			Material = Enum.Material.Neon,
+			Size = Vector3.new(11, 0.6, 8),
+			CFrame = nmCF * CFrame.new(-18 + (i - 1) * 12, 7, -6),
+			Color = Color3.fromRGB(220, 80, 120),
+			Material = Enum.Material.Fabric,
 			CanCollide = false,
-			Transparency = 0.3,
 		})
-		MapUtil.Label(stall, stallLabels[i], GameInfo.Theme.Magenta, 4, 28)
-		-- Display goods on counter
-		if i == 1 then
-			MapUtil.EggShape(nightMarket, nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8), 0.9, Color3.fromRGB(200, 100, 255))
-		elseif i == 2 then
-			MapUtil.Part({
-				Name = "ToolDisplay",
-				Parent = nightMarket,
-				Size = Vector3.new(4, 0.6, 1.2),
-				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.3, -8),
-				Color = Color3.fromRGB(120, 120, 140),
-				Material = Enum.Material.Metal,
-				CanCollide = false,
-			})
-		elseif i == 3 then
-			MapUtil.Part({
-				Name = "BuffVial",
-				Parent = nightMarket,
-				Size = Vector3.new(1.2, 2.5, 1.2),
-				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 6, -8),
-				Color = Color3.fromRGB(80, 255, 160),
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-			})
-		else
-			MapUtil.Part({
-				Name = "DealCrate",
-				Parent = nightMarket,
-				Size = Vector3.new(3, 2, 3),
-				CFrame = nmCF * CFrame.new(-24 + (i - 1) * 14, 5.5, -8),
-				Color = Color3.fromRGB(255, 180, 60),
-				CanCollide = false,
-			})
-		end
+		MapUtil.Label(stall, label, GameInfo.Theme.Magenta, 4, 28)
 	end
-
-	-- Metal shutter doors (suspicious entrance look)
-	for _, side in { -1, 1 } do
-		MapUtil.Part({
-			Name = "MetalDoor",
-			Parent = nightMarket,
-			Size = Vector3.new(5, 10, 0.8),
-			CFrame = nmCF * CFrame.new(side * 8, 6, 29),
-			Color = Color3.fromRGB(40, 40, 50),
-			Material = Enum.Material.Metal,
-			CanCollide = true,
-		})
-	end
-	MapUtil.Part({
-		Name = "MetalDoorFrame",
-		Parent = nightMarket,
-		Size = Vector3.new(14, 2, 1),
-		CFrame = nmCF * CFrame.new(0, 12, 29),
-		Color = GameInfo.Theme.Magenta,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
-
-	npc(nightMarket, "ShadowVendor", nmCF * CFrame.new(0, 1, -16), Color3.fromRGB(90, 30, 70), "Vex — Night Dealer")
-
-	-- Hidden entrance hatch to sewers
-	local hatch = MapUtil.Part({
-		Name = "SewerHatch_NightMarket",
-		Parent = nightMarket,
-		Size = Vector3.new(6, 0.5, 6),
-		CFrame = nmCF * CFrame.new(24, 1.3, 16),
-		Color = Color3.fromRGB(30, 30, 35),
-		Material = Enum.Material.Metal,
-		CanCollide = true,
-	})
-	hatch:SetAttribute("SewerEntrance", true)
-	MapUtil.Label(hatch, "SEWER ACCESS", Color3.fromRGB(150, 150, 160), 2, 24)
-
-	-- Underground tease room
-	MapUtil.Part({
-		Name = "UnderRoom",
-		Parent = nightMarket,
-		Size = Vector3.new(20, 8, 16),
-		CFrame = nmCF * CFrame.new(0, -5, 10),
-		Color = Color3.fromRGB(25, 15, 35),
-		CanCollide = true,
-	})
+	npc(nightMarket, "ShadowVendor", nmCF * CFrame.new(0, 1, -10), Color3.fromRGB(90, 30, 70), "Vex — Night Dealer")
 
 	local bmPad = MapUtil.Part({
 		Name = "BlackMarketPad",
 		Parent = interactive,
-		Size = Vector3.new(16, 1, 12),
-		CFrame = CFrame.new(0, 1.8, 85),
-		Color = Color3.fromRGB(100, 20, 60),
+		Size = Vector3.new(16, 1.2, 12),
+		CFrame = MasterLayout.CF(B.MarketPad, 1.8),
+		Color = GameInfo.Theme.Magenta,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
 	})
 	bmPad:SetAttribute("Interact", "BlackMarket")
 	bmPad:SetAttribute("NightOnly", true)
-	MapUtil.Label(bmPad, "BLACK MARKET — NIGHT ONLY", GameInfo.Theme.Magenta, 4, 40)
+	MapUtil.Label(bmPad, "NIGHT MARKET — NIGHT ONLY", GameInfo.Theme.Magenta, 4, 40)
 	MapUtil.Prompt(bmPad, "OpenBlackMarketPrompt", "Browse", "Night Market", 18)
 
-	-- Rebirth shrine near night market south edge
-	local shrine = Instance.new("Model")
+	----------------------------------------------------------------------
+	-- Sell pad
+	----------------------------------------------------------------------
+	local sellPad = MapUtil.Part({
+		Name = "SellPad",
+		Parent = interactive,
+		Size = Vector3.new(16, 1.4, 12),
+		CFrame = MasterLayout.CF(E.SellPad, 1.8),
+		Color = GameInfo.Theme.Toxic,
+		Material = Enum.Material.Neon,
+		CanCollide = true,
+	})
+	MapUtil.Label(sellPad, "SELL EGGS  $", GameInfo.Theme.Toxic, 4, 40)
+	MapUtil.Prompt(sellPad, "SellPrompt", "Sell All Eggs", "Market Stall", 16)
+	MapUtil.Light(sellPad, GameInfo.Theme.Toxic, 2.2, 30)
+
+	----------------------------------------------------------------------
+	-- Rebirth shrine
+	----------------------------------------------------------------------
+	local shrine = Instance.new("Folder")
 	shrine.Name = "RebirthShrine"
 	shrine.Parent = buildings
 	MapUtil.Part({
 		Name = "ShrineBase",
 		Parent = shrine,
-		Size = Vector3.new(22, 2, 22),
-		CFrame = CFrame.new(0, 1.5, 160),
-		Color = Color3.fromRGB(25, 15, 45),
-		Material = Enum.Material.Obsidian,
+		Size = Vector3.new(28, 2, 28),
+		CFrame = MasterLayout.CF(E.RebirthShrine, 1.5),
+		Color = Color3.fromRGB(50, 30, 70),
+		Material = Enum.Material.Marble,
 		CanCollide = true,
 	})
 	local portal = MapUtil.Part({
 		Name = "RebirthPortal",
 		Parent = shrine,
-		Size = Vector3.new(10, 14, 1.5),
-		CFrame = CFrame.new(0, 10, 160),
-		Color = GameInfo.Theme.Purple,
+		Size = Vector3.new(14, 18, 2),
+		CFrame = MasterLayout.CF(E.RebirthShrine, 12),
+		Color = GameInfo.Theme.Magenta,
 		Material = Enum.Material.ForceField,
+		Transparency = 0.35,
 		CanCollide = false,
 	})
-	MapUtil.Light(portal, GameInfo.Theme.Magenta, 3, 30)
-	MapUtil.Label(portal, "REBIRTH SHRINE", GameInfo.Theme.Magenta, 9, 44)
+	MapUtil.Label(portal, "REBIRTH SHRINE", GameInfo.Theme.Magenta, 10, 44)
+	MapUtil.Light(portal, GameInfo.Theme.Magenta, 2.5, 40)
 	local rebirthPad = MapUtil.Part({
 		Name = "RebirthPad",
 		Parent = interactive,
-		Size = Vector3.new(12, 1, 12),
-		CFrame = CFrame.new(0, 2.8, 152),
-		Color = GameInfo.Theme.Purple,
+		Size = Vector3.new(14, 1.2, 12),
+		CFrame = MasterLayout.CF(E.RebirthPad, 2.2),
+		Color = GameInfo.Theme.Orange,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
 	})
 	rebirthPad:SetAttribute("Interact", "Rebirth")
-	MapUtil.Prompt(rebirthPad, "OpenRebirthPrompt", "Rebirth", "Go Underground", 16)
+	MapUtil.Label(rebirthPad, "REBIRTH", GameInfo.Theme.Orange, 3, 34)
+	MapUtil.Prompt(rebirthPad, "OpenRebirthPrompt", "Rebirth", "Shrine", 16)
 
-	-- Sell pad near plaza SE
-	local sellPad = MapUtil.Part({
-		Name = "SellPad",
-		Parent = interactive,
-		Size = Vector3.new(14, 1.2, 10),
-		CFrame = CFrame.new(40, 1.8, 40),
-		Color = GameInfo.Theme.Toxic,
+	----------------------------------------------------------------------
+	-- South Gate + Spawn
+	----------------------------------------------------------------------
+	local gate = Instance.new("Folder")
+	gate.Name = "SouthernGate"
+	gate.Parent = world
+	for _, side in { -1, 1 } do
+		MapUtil.Part({
+			Name = "GateTower",
+			Parent = gate,
+			Size = Vector3.new(12, 36, 12),
+			CFrame = CFrame.new(side * 28, 19, A.SouthGate.Z),
+			Color = Color3.fromRGB(55, 60, 90),
+			Material = Enum.Material.Brick,
+			CanCollide = true,
+		})
+	end
+	local arch = MapUtil.Part({
+		Name = "GateArch",
+		Parent = gate,
+		Size = Vector3.new(58, 6, 8),
+		CFrame = CFrame.new(0, 30, A.SouthGate.Z),
+		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
-		CanCollide = true,
+		CanCollide = false,
 	})
-	MapUtil.Label(sellPad, "SELL EGGS", GameInfo.Theme.Toxic, 3, 36)
-	MapUtil.Prompt(sellPad, "SellPrompt", "Sell All Eggs", "Market Stall", 14)
+	MapUtil.Label(arch, "WELCOME TO EGG CITY", GameInfo.Theme.Gold, 5, 48)
+	MapUtil.Light(arch, GameInfo.Theme.Cyan, 2.5, 50)
 
-	-- Direction signs near plaza
+	local citySpawn = Instance.new("SpawnLocation")
+	citySpawn.Name = "CitySpawn"
+	citySpawn.Anchored = true
+	citySpawn.Duration = 0
+	citySpawn.Neutral = true
+	citySpawn.Enabled = true
+	citySpawn.Size = Vector3.new(16, 1, 16)
+	citySpawn.CFrame = MasterLayout.CF(A.Spawn, 2.5)
+	citySpawn.Color = Color3.fromRGB(80, 200, 255)
+	citySpawn.Parent = gate
+	MapUtil.Label(citySpawn, "SPAWN", GameInfo.Theme.Cyan, 3, 32)
+
+	-- Direction signs near buildings
 	local signs = Instance.new("Folder")
 	signs.Name = "DirectionSigns"
 	signs.Parent = world
-	MapUtil.SignPost(signs, CFrame.new(20, 1, -70), "EGG SHOP →", GameInfo.Theme.Cyan)
-	MapUtil.SignPost(signs, CFrame.new(70, 1, 20) * CFrame.Angles(0, math.rad(-90), 0), "MUTATION LAB →", GameInfo.Theme.Purple)
-	MapUtil.SignPost(signs, CFrame.new(-70, 1, -20) * CFrame.Angles(0, math.rad(90), 0), "MUSEUM →", GameInfo.Theme.Gold)
-	MapUtil.SignPost(signs, CFrame.new(-20, 1, 70) * CFrame.Angles(0, math.pi, 0), "NIGHT MARKET →", GameInfo.Theme.Magenta)
+	MapUtil.SignPost(signs, CFrame.new(18, 1, -110), "EGG SHOP →", GameInfo.Theme.Cyan)
+	MapUtil.SignPost(signs, CFrame.new(110, 1, 18) * CFrame.Angles(0, math.rad(-90), 0), "MUTATION LAB →", GameInfo.Theme.Purple)
+	MapUtil.SignPost(signs, CFrame.new(-110, 1, -18) * CFrame.Angles(0, math.rad(90), 0), "MUSEUM →", GameInfo.Theme.Gold)
+	MapUtil.SignPost(signs, CFrame.new(-18, 1, 110) * CFrame.Angles(0, math.pi, 0), "NIGHT MARKET →", GameInfo.Theme.Magenta)
+	MapUtil.SignPost(signs, CFrame.new(70, 1, 70), "SELL $ →", GameInfo.Theme.Toxic)
 
-	return buildings, interactive
+	return buildings
 end
 
 return MapBuildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">MapDistricts</string>
           <string name="Source"><![CDATA[-- Emerald Gardens, Harbor, Crystal Caverns, Event Arena.
@@ -6445,7 +6429,7 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 	folder.Name = "EmeraldGardens"
 	folder.Parent = world
 
-	local cx, cz = -300, -220
+	local cx, cz = -450, -350
 
 	MapUtil.Part({
 		Name = "GardenFloor",
@@ -6721,7 +6705,7 @@ function MapDistricts.BuildHarbor(world: Folder)
 	folder.Name = "Harbor"
 	folder.Parent = world
 
-	local cx, cz = 300, 230
+	local cx, cz = 450, 350
 
 	MapUtil.Part({
 		Name = "Beach",
@@ -6900,7 +6884,7 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 	folder.Name = "CrystalCaverns"
 	folder.Parent = world
 
-	local cx, cz = 270, -250
+	local cx, cz = 450, -350
 
 	-- Entrance pavilion (hollow — players walk through glow into caves)
 	MapUtil.Part({
@@ -7062,7 +7046,7 @@ function MapDistricts.BuildEventArena(world: Folder)
 	folder.Name = "EventArena"
 	folder.Parent = world
 
-	local cx, cz = -225, 220
+	local cx, cz = -450, 350
 
 	-- Arena floor
 	local segs = 24
@@ -7211,7 +7195,7 @@ return MapDistricts
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">MapExtras</string>
           <string name="Source"><![CDATA[-- Sky Nest, sewers, secrets, ambient decorations.
@@ -7232,7 +7216,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 	folder.Name = "SkyNest"
 	folder.Parent = world
 
-	local cx, cy, cz = 0, 70, -330
+	local cx, cy, cz = 0, 200, -500
 
 	-- Floating island body
 	MapUtil.Part({
@@ -7469,7 +7453,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		Name = "SkyLaunchPad",
 		Parent = folder,
 		Size = Vector3.new(16, 1.5, 16),
-		CFrame = CFrame.new(0, 1.5, -280),
+		CFrame = CFrame.new(0, 1.5, -320),
 		Color = GOLD,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -7501,7 +7485,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
-			hrp.CFrame = CFrame.new(0, 5, -280)
+			hrp.CFrame = CFrame.new(0, 5, -320)
 		end
 	end)
 
@@ -7562,7 +7546,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		CanCollide = true,
 	})
 
-	MapUtil.SignPost(folder, CFrame.new(10, 1, -270), "SKY NEST ↑", GOLD)
+	MapUtil.SignPost(folder, CFrame.new(10, 1, -310), "SKY NEST ↑", GOLD)
 	return folder
 end
 
@@ -8006,7 +7990,7 @@ return MapExtras
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">MapIsland</string>
           <string name="Source"><![CDATA[-- Island silhouette, ocean, cliffs, beaches, ring roads.
@@ -8324,7 +8308,7 @@ return MapIsland
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">MapLife</string>
           <string name="Source"><![CDATA[-- Living-city details: Neon District, shutters, moon, birds, guards, ship, countdown.
@@ -8686,11 +8670,11 @@ function MapLife.Build(world: Folder)
 
 	-- More direction signs
 	local signs = world:FindFirstChild("DirectionSigns") or folder
-	MapUtil.SignPost(signs, CFrame.new(-180, 1, -120), "FOREST →", Color3.fromRGB(80, 220, 120))
-	MapUtil.SignPost(signs, CFrame.new(180, 1, 120), "HARBOR →", CYAN)
-	MapUtil.SignPost(signs, CFrame.new(180, 1, -120), "CRYSTAL CAVERNS →", Color3.fromRGB(160, 100, 255))
-	MapUtil.SignPost(signs, CFrame.new(-120, 1, 160), "EVENT ARENA →", Color3.fromRGB(255, 140, 50))
-	MapUtil.SignPost(signs, CFrame.new(0, 1, -260), "SKY NEST ↑", GOLD)
+	MapUtil.SignPost(signs, CFrame.new(-220, 1, -180), "FOREST →", Color3.fromRGB(80, 220, 120))
+	MapUtil.SignPost(signs, CFrame.new(220, 1, 180), "HARBOR →", CYAN)
+	MapUtil.SignPost(signs, CFrame.new(220, 1, -180), "CRYSTAL CAVERNS →", Color3.fromRGB(160, 100, 255))
+	MapUtil.SignPost(signs, CFrame.new(-180, 1, 220), "EVENT ARENA →", Color3.fromRGB(255, 140, 50))
+	MapUtil.SignPost(signs, CFrame.new(0, 1, -310), "SKY NEST ↑", GOLD)
 
 	return folder
 end
@@ -8909,376 +8893,270 @@ return MapLife
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">MapPlaza</string>
-          <string name="Source"><![CDATA[-- Central Plaza — multi-level landmark with floating egg fountain.
+          <string name="Source"><![CDATA[--[[
+	Central plaza — spacious circular hub with giant egg landmark.
+	Attractions do NOT live here; only plaza amenities.
+]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
 local MapUtil = require(script.Parent.MapUtil)
+local Architect = require(script.Parent.Architect)
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
 
 local MapPlaza = {}
 
-local CREAM = Color3.fromRGB(245, 235, 215)
-local CYAN = Color3.fromRGB(80, 220, 255)
-local TURQ = Color3.fromRGB(40, 180, 190)
-local DEEP = Color3.fromRGB(30, 60, 120)
-local PURPLE = Color3.fromRGB(140, 80, 220)
-local PINK = Color3.fromRGB(255, 120, 200)
-local GOLD = Color3.fromRGB(255, 200, 70)
+local STONE = Color3.fromRGB(195, 188, 205)
+local STONE2 = Color3.fromRGB(170, 165, 185)
+local GOLD = GameInfo.Theme.Gold
+local CYAN = GameInfo.Theme.Cyan
+local TURQ = Color3.fromRGB(90, 210, 230)
 
 function MapPlaza.Build(world: Folder)
 	local plaza = Instance.new("Folder")
 	plaza.Name = "CentralPlaza"
 	plaza.Parent = world
 
-	-- Segmented circular floor ~150 diameter
-	local segs = 32
-	for i = 1, segs do
-		local a0 = ((i - 1) / segs) * math.pi * 2
-		local a1 = (i / segs) * math.pi * 2
-		local mid = (a0 + a1) / 2
-		local r = 37
-		local chord = 2 * r * math.sin((a1 - a0) / 2) + 2
-		MapUtil.Part({
-			Name = "FloorSeg",
+	local R = MasterLayout.Plaza.Radius
+
+	-- Concentric patterned floors
+	MapUtil.Part({
+		Name = "PlazaCore",
+		Parent = plaza,
+		Size = Vector3.new(48, 1.4, 48),
+		CFrame = CFrame.new(0, 0.7, 0),
+		Color = STONE,
+		Material = Enum.Material.Concrete,
+		CanCollide = true,
+	})
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.0, 0), 36, 10, 1.2, STONE2, Enum.Material.Concrete, 24)
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.05, 0), 52, 10, 1.2, STONE, Enum.Material.Concrete, 28)
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.1, 0), 68, 10, 1.2, STONE2, Enum.Material.Concrete, 32)
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.15, 0), R, 12, 1.3, STONE, Enum.Material.Concrete, 36)
+
+	-- Neon accent rings (readable at night, not blinding)
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.35, 0), 40, 0.9, 0.2, CYAN, Enum.Material.Neon, 28)
+	MapUtil.RingFloor(plaza, Vector3.new(0, 1.35, 0), 62, 0.9, 0.2, Color3.fromRGB(200, 120, 255), Enum.Material.Neon, 32)
+
+	-- Pedestal + giant egg
+	MapUtil.Part({
+		Name = "PedestalBase",
+		Parent = plaza,
+		Size = Vector3.new(28, 2, 28),
+		CFrame = CFrame.new(0, 1.5, 0),
+		Color = Color3.fromRGB(60, 58, 80),
+		Material = Enum.Material.Marble,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "PedestalMid",
+		Parent = plaza,
+		Size = Vector3.new(20, 2, 20),
+		CFrame = CFrame.new(0, 3.2, 0),
+		Color = Color3.fromRGB(80, 75, 100),
+		Material = Enum.Material.Marble,
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "PedestalTop",
+		Parent = plaza,
+		Size = Vector3.new(14, 1.5, 14),
+		CFrame = CFrame.new(0, 4.6, 0),
+		Color = GOLD,
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = true,
+	})
+
+	local egg = Architect.EggMesh(plaza, CFrame.new(0, 8, 0), 4.2, Color3.fromRGB(255, 220, 120), GOLD)
+	egg.Name = "LandmarkEgg"
+	local body = egg.PrimaryPart
+	if body then
+		MapUtil.Light(body, GOLD, 3.2, 70)
+		MapUtil.Label(body, "EGG CITY — THE NEON NEST", GOLD, 14, 52)
+		body:SetAttribute("NightLight", true)
+		-- Slow idle spin
+		task.defer(function()
+			while egg.Parent do
+				egg:PivotTo(egg:GetPivot() * CFrame.Angles(0, math.rad(0.35), 0))
+				task.wait(0.03)
+			end
+		end)
+	end
+
+	-- Four corner mini-fountains (not overlapping center walk ring)
+	for i = 0, 3 do
+		local a = (i / 4) * math.pi * 2 + math.rad(45)
+		local x, z = math.cos(a) * 48, math.sin(a) * 48
+		local basin = MapUtil.Part({
+			Name = "MiniFountain",
 			Parent = plaza,
-			Size = Vector3.new(chord, 1.1, 75),
-			CFrame = CFrame.new(math.cos(mid) * r, 0.55, math.sin(mid) * r) * CFrame.Angles(0, -mid, 0),
-			Color = if i % 2 == 0 then CREAM else Color3.fromRGB(235, 225, 205),
-			Material = Enum.Material.Marble,
+			Size = Vector3.new(10, 1.2, 10),
+			CFrame = CFrame.new(x, 1.6, z),
+			Color = Color3.fromRGB(70, 90, 130),
+			Material = Enum.Material.Concrete,
+			CanCollide = true,
+		})
+		local water = MapUtil.Part({
+			Name = "FountainWater",
+			Parent = plaza,
+			Size = Vector3.new(8, 0.6, 8),
+			CFrame = CFrame.new(x, 2.2, z),
+			Color = TURQ,
+			Material = Enum.Material.Glass,
+			Transparency = 0.35,
+			CanCollide = false,
+		})
+		MapUtil.Light(water, TURQ, 1.4, 22)
+		local spout = MapUtil.Part({
+			Name = "Spout",
+			Parent = plaza,
+			Size = Vector3.new(1.2, 5, 1.2),
+			CFrame = CFrame.new(x, 4.5, z),
+			Color = TURQ,
+			Material = Enum.Material.Neon,
+			Transparency = 0.4,
+			CanCollide = false,
+		})
+		task.defer(function()
+			while spout.Parent do
+				TweenService:Create(spout, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+					Size = Vector3.new(1.2, 6.5, 1.2),
+					Transparency = 0.55,
+				}):Play()
+				task.wait(10)
+			end
+		end)
+		MapUtil.Label(basin, "", CYAN, 1, 10)
+	end
+
+	-- Clear walk ring between pedestal (r~16) and fountains (r~48)
+	-- Benches on outer ring only
+	for i = 0, 11 do
+		local a = (i / 12) * math.pi * 2
+		local benchCF = CFrame.new(math.cos(a) * 74, 1.8, math.sin(a) * 74) * CFrame.Angles(0, -a + math.pi, 0)
+		MapUtil.Part({
+			Name = "EggBench",
+			Parent = plaza,
+			Size = Vector3.new(7, 1.2, 2.4),
+			CFrame = benchCF,
+			Color = Color3.fromRGB(90, 70, 50),
+			Material = Enum.Material.Wood,
+			CanCollide = true,
+		})
+		MapUtil.Part({
+			Name = "BenchBack",
+			Parent = plaza,
+			Size = Vector3.new(7, 2.2, 0.5),
+			CFrame = benchCF * CFrame.new(0, 1, -1.1),
+			Color = Color3.fromRGB(80, 60, 45),
 			CanCollide = true,
 		})
 	end
 
-	-- Center solid pad
-	local centerPad = MapUtil.Part({
-		Name = "PlazaCenter",
-		Parent = plaza,
-		Size = Vector3.new(48, 1.2, 48),
-		CFrame = CFrame.new(0, 0.6, 0),
-		Color = CREAM,
-		Material = Enum.Material.Marble,
-		CanCollide = true,
-	})
-	centerPad:SetAttribute("SafeZone", true)
-
-	-- Raised outer ring
-	MapUtil.RingFloor(plaza, Vector3.new(0, 1.4, 0), 72, 8, 1.4, Color3.fromRGB(220, 210, 195), Enum.Material.Concrete, 28)
-
-	-- Lower fountain basin
-	MapUtil.Part({
-		Name = "FountainBasin",
-		Parent = plaza,
-		Size = Vector3.new(24, 1.5, 24),
-		CFrame = CFrame.new(0, 0.4, 0),
-		Color = DEEP,
-		Material = Enum.Material.Glass,
-		Transparency = 0.25,
-		CanCollide = true,
-	})
-	MapUtil.Part({
-		Name = "FountainWater",
-		Parent = plaza,
-		Size = Vector3.new(20, 0.6, 20),
-		CFrame = CFrame.new(0, 1.1, 0),
-		Color = CYAN,
-		Material = Enum.Material.Glass,
-		Transparency = 0.4,
-		CanCollide = false,
-	})
-	MapUtil.RingFloor(plaza, Vector3.new(0, 1.6, 0), 13, 2.2, 2.2, TURQ, Enum.Material.Concrete, 16)
-
-	-- Giant floating egg (egg-shaped, not sphere)
-	local eggModel = Instance.new("Model")
-	eggModel.Name = "FloatingEgg"
-	eggModel.Parent = plaza
-	local eggBody = MapUtil.Part({
-		Name = "EggBody",
-		Parent = eggModel,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(10, 13, 10),
-		CFrame = CFrame.new(0, 14, 0),
-		Color = Color3.fromRGB(255, 250, 240),
-		Material = Enum.Material.SmoothPlastic,
-		CanCollide = false,
-	})
-	MapUtil.Part({
-		Name = "EggTip",
-		Parent = eggModel,
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(7, 7, 7),
-		CFrame = CFrame.new(0, 19.5, 0),
-		Color = GOLD,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
-	MapUtil.Part({
-		Name = "EggBand",
-		Parent = eggModel,
-		Size = Vector3.new(10.5, 1.2, 10.5),
-		CFrame = CFrame.new(0, 14, 0),
-		Color = GOLD,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Transparency = 0.2,
-	})
-	eggBody:SetAttribute("NightLight", true)
-	MapUtil.Light(eggBody, GOLD, 2.5, 40)
-	MapUtil.Label(eggBody, "EGGS AFTER DARK", GOLD, 10, 48)
-
-	-- Slow rotate
-	task.spawn(function()
-		while eggBody.Parent do
-			eggBody.CFrame = eggBody.CFrame * CFrame.Angles(0, math.rad(0.4), 0)
-			local tip = eggModel:FindFirstChild("EggTip")
-			local band = eggModel:FindFirstChild("EggBand")
-			if tip and tip:IsA("BasePart") then
-				tip.CFrame = CFrame.new(0, 19.5, 0) * CFrame.Angles(0, eggBody.Orientation.Y * math.pi / 180, 0)
-			end
-			if band and band:IsA("BasePart") then
-				band.CFrame = CFrame.new(0, 14, 0) * CFrame.Angles(0, eggBody.Orientation.Y * math.pi / 180, 0)
-			end
-			task.wait(0.03)
-		end
-	end)
-
-	-- Fountain particles
-	local att = Instance.new("Attachment")
-	att.Parent = eggBody
-	local spray = Instance.new("ParticleEmitter")
-	spray.Rate = 10 -- mobile-friendly
-	spray.Lifetime = NumberRange.new(1, 1.8)
-	spray.Speed = NumberRange.new(4, 8)
-	spray.SpreadAngle = Vector2.new(40, 40)
-	spray.Size = NumberSequence.new(0.35, 0)
-	spray.Color = ColorSequence.new(CYAN)
-	spray.LightEmission = 0.6
-	spray.Parent = att
-
-	-- Decorative stairs at 4 entrances
-	for i = 1, 4 do
-		local ang = (i - 1) * math.pi / 2
-		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
-		for step = 1, 4 do
-			MapUtil.Part({
-				Name = "Stair",
-				Parent = plaza,
-				Size = Vector3.new(18, 0.5, 3),
-				CFrame = CFrame.new(dir * (68 + step * 2.5) + Vector3.new(0, step * 0.35, 0))
-					* CFrame.Angles(0, -ang, 0),
-				Color = CREAM,
-				Material = Enum.Material.Concrete,
-				CanCollide = true,
-			})
-		end
-		-- Entrance arch
-		for _, side in { -1, 1 } do
-			MapUtil.Part({
-				Name = "ArchPost",
-				Parent = plaza,
-				Size = Vector3.new(1.5, 12, 1.5),
-				CFrame = CFrame.new(dir * 76 + Vector3.new(-dir.Z, 0, dir.X) * side * 10 + Vector3.new(0, 6, 0)),
-				Color = DEEP,
-				Material = Enum.Material.Marble,
-				CanCollide = true,
-			})
-		end
-		MapUtil.Part({
-			Name = "ArchBeam",
-			Parent = plaza,
-			Size = Vector3.new(22, 1.2, 1.5),
-			CFrame = CFrame.new(dir * 76 + Vector3.new(0, 12, 0)) * CFrame.Angles(0, -ang, 0),
-			Color = CYAN,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-	end
-
-	-- Flower beds, benches, lamps, neon rings
-	for i = 1, 12 do
-		local a = (i / 12) * math.pi * 2
-		local r = 28
+	-- Flower beds + lanterns on outer plaza
+	for i = 0, 15 do
+		local a = (i / 16) * math.pi * 2
+		local r = 82
 		MapUtil.Part({
 			Name = "FlowerBed",
 			Parent = plaza,
 			Size = Vector3.new(5, 0.8, 5),
-			CFrame = CFrame.new(math.cos(a) * r, 1.3, math.sin(a) * r),
-			Color = Color3.fromRGB(60, 140, 70),
+			CFrame = CFrame.new(math.cos(a) * r, 1.5, math.sin(a) * r),
+			Color = Color3.fromRGB(55, 90, 55),
 			Material = Enum.Material.Grass,
 			CanCollide = true,
 		})
 		MapUtil.Part({
 			Name = "Flowers",
 			Parent = plaza,
-			Size = Vector3.new(4, 0.6, 4),
-			CFrame = CFrame.new(math.cos(a) * r, 1.9, math.sin(a) * r),
-			Color = if i % 3 == 0 then PINK elseif i % 3 == 1 then PURPLE else GOLD,
+			Size = Vector3.new(4, 0.5, 4),
+			CFrame = CFrame.new(math.cos(a) * r, 2.1, math.sin(a) * r),
+			Color = Color3.fromHSV((i % 8) / 8, 0.55, 0.95),
 			Material = Enum.Material.Neon,
-			CanCollide = false,
 			Transparency = 0.35,
+			CanCollide = false,
 		})
 		if i % 2 == 0 then
-			MapUtil.Tree(plaza, CFrame.new(math.cos(a) * 48, 1, math.sin(a) * 48), 11)
-			MapUtil.StreetLamp(plaza, CFrame.new(math.cos(a + 0.15) * 55, 1, math.sin(a + 0.15) * 55), true)
+			Architect.Lantern(plaza, CFrame.new(math.cos(a) * 88, 0, math.sin(a) * 88), Color3.fromRGB(255, 225, 150))
 		end
-		-- Egg benches
-		local benchCF = CFrame.new(math.cos(a) * 38, 1.6, math.sin(a) * 38) * CFrame.Angles(0, -a, 0)
-		MapUtil.Part({
-			Name = "EggBench",
-			Parent = plaza,
-			Size = Vector3.new(6, 1.2, 2.4),
-			CFrame = benchCF,
-			Color = Color3.fromRGB(250, 240, 220),
-			CanCollide = true,
-		})
-		MapUtil.Part({
-			Name = "BenchBack",
-			Parent = plaza,
-			Size = Vector3.new(6, 2, 0.5),
-			CFrame = benchCF * CFrame.new(0, 0.8, -1),
-			Color = CYAN,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Transparency = 0.4,
-		})
 	end
 
-	-- Neon floor rings
-	for _, rad in { 20, 40, 60 } do
-		MapUtil.RingFloor(plaza, Vector3.new(0, 1.25, 0), rad, 0.8, 0.15, if rad == 40 then PINK else CYAN, Enum.Material.Neon, 24)
+	-- Four cardinal arches (path portals out of plaza)
+	local gates = {
+		{ Dir = Vector3.new(0, 0, -1), Label = "SHOP →", Color = CYAN },
+		{ Dir = Vector3.new(1, 0, 0), Label = "LAB →", Color = GameInfo.Theme.Purple },
+		{ Dir = Vector3.new(-1, 0, 0), Label = "MUSEUM →", Color = GOLD },
+		{ Dir = Vector3.new(0, 0, 1), Label = "MARKET →", Color = GameInfo.Theme.Magenta },
+	}
+	for _, g in gates do
+		local ang = math.atan2(g.Dir.X, g.Dir.Z)
+		local cf = CFrame.new(g.Dir * 92) * CFrame.Angles(0, ang, 0)
+		Architect.SignArch(plaza, cf, g.Label, g.Color)
 	end
 
-	-- Giant egg statue
-	local statue = MapUtil.EggShape(plaza, CFrame.new(42, 6, -42), 3.2, Color3.fromRGB(255, 245, 230), GOLD)
-	statue.Name = "GiantEggStatue"
-	MapUtil.Label(statue.PrimaryPart :: BasePart, "THE FIRST EGG", GOLD, 8, 36)
-
-	-- Decorative pillars
-	for i = 1, 8 do
-		local a = (i / 8) * math.pi * 2 + math.pi / 8
-		MapUtil.Part({
-			Name = "Pillar",
-			Parent = plaza,
-			Size = Vector3.new(2.5, 16, 2.5),
-			CFrame = CFrame.new(math.cos(a) * 62, 8.5, math.sin(a) * 62),
-			Color = CREAM,
-			Material = Enum.Material.Marble,
-			CanCollide = true,
-		})
-		MapUtil.Part({
-			Name = "PillarCap",
-			Parent = plaza,
-			Size = Vector3.new(3.5, 1.2, 3.5),
-			CFrame = CFrame.new(math.cos(a) * 62, 17, math.sin(a) * 62),
-			Color = GOLD,
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-	end
-
-	-- Clock / announcement tower
-	local tower = MapUtil.Part({
-		Name = "ClockTower",
-		Parent = plaza,
-		Size = Vector3.new(8, 36, 8),
-		CFrame = CFrame.new(-50, 18, -50),
-		Color = Color3.fromRGB(50, 55, 80),
-		Material = Enum.Material.Brick,
-		CanCollide = true,
-	})
-	local clockFace = MapUtil.Part({
-		Name = "ClockFace",
-		Parent = plaza,
-		Size = Vector3.new(6, 6, 0.6),
-		CFrame = CFrame.new(-50, 28, -45.5),
-		Color = CREAM,
-		Material = Enum.Material.SmoothPlastic,
-		CanCollide = false,
-	})
-	MapUtil.Label(clockFace, "NEST TIME", CYAN, 0.5, 40)
-	MapUtil.Light(clockFace, CYAN, 2, 30)
-
-	-- Leaderboard display board
-	local board = MapUtil.Part({
+	-- Leaderboard + event boards on plaza rim (not center)
+	local lb = MapUtil.Part({
 		Name = "LeaderboardBoard",
 		Parent = plaza,
 		Size = Vector3.new(18, 10, 1),
-		CFrame = CFrame.new(50, 8, -50),
-		Color = Color3.fromRGB(25, 30, 50),
+		CFrame = CFrame.new(70, 8, -70),
+		Color = Color3.fromRGB(30, 35, 55),
 		CanCollide = true,
 	})
-	MapUtil.Label(board, "TOP NESTERS", GOLD, 6, 44)
-	board:SetAttribute("Interact", "Leaderboard")
+	MapUtil.Label(lb, "CITY LEADERS", GOLD, 6, 36)
 
-	-- Event countdown board
-	local countdown = MapUtil.Part({
+	local eventBoard = MapUtil.Part({
 		Name = "EventCountdown",
 		Parent = plaza,
-		Size = Vector3.new(20, 8, 1),
-		CFrame = CFrame.new(-50, 7, 50),
-		Color = Color3.fromRGB(30, 20, 45),
-		Material = Enum.Material.Metal,
+		Size = Vector3.new(18, 8, 1),
+		CFrame = CFrame.new(-70, 7, 70),
+		Color = Color3.fromRGB(35, 25, 50),
 		CanCollide = true,
 	})
-	MapUtil.Label(countdown, "NEXT NIGHT → WATCH THE SKY", PINK, 5, 40)
-	countdown:SetAttribute("NightLight", true)
+	MapUtil.Label(eventBoard, "NIGHT EVENTS", GameInfo.Theme.Magenta, 5, 34)
 
-	-- Waterfall edges
-	for i = 1, 4 do
-		local a = (i - 1) * math.pi / 2 + math.pi / 4
-		local fall = MapUtil.Part({
-			Name = "PlazaFall",
-			Parent = plaza,
-			Size = Vector3.new(4, 8, 1),
-			CFrame = CFrame.new(math.cos(a) * 70, 4, math.sin(a) * 70) * CFrame.Angles(0, -a, 0),
-			Color = CYAN,
-			Material = Enum.Material.Glass,
-			Transparency = 0.45,
-			CanCollide = false,
-		})
-		local fatt = Instance.new("Attachment")
-		fatt.Parent = fall
-		local pe = Instance.new("ParticleEmitter")
-		pe.Rate = 10
-		pe.Lifetime = NumberRange.new(0.6, 1.2)
-		pe.Speed = NumberRange.new(2, 5)
-		pe.Size = NumberSequence.new(0.25, 0)
-		pe.Color = ColorSequence.new(CYAN)
-		pe.Parent = fatt
-	end
+	-- Clock tower NW corner of plaza ring (landmark, not overlapping paths)
+	MapUtil.Part({
+		Name = "ClockTower",
+		Parent = plaza,
+		Size = Vector3.new(10, 40, 10),
+		CFrame = CFrame.new(-78, 21, -78),
+		Color = Color3.fromRGB(70, 65, 95),
+		Material = Enum.Material.Brick,
+		CanCollide = true,
+	})
+	local face = MapUtil.Part({
+		Name = "ClockFace",
+		Parent = plaza,
+		Size = Vector3.new(7, 7, 0.6),
+		CFrame = CFrame.new(-78, 32, -72),
+		Color = Color3.fromRGB(255, 245, 210),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(face, "◷", GOLD, 0.2, 40)
+	MapUtil.Light(face, GOLD, 1.5, 30)
 
 	return plaza
 end
 
 function MapPlaza.SetNightMode(plaza: Folder, isNight: boolean)
-	local egg = plaza:FindFirstChild("FloatingEgg")
-	local body = egg and egg:FindFirstChild("EggBody")
-	if body and body:IsA("BasePart") then
-		body.Color = if isNight then Color3.fromRGB(200, 160, 255) else Color3.fromRGB(255, 250, 240)
-		local light = body:FindFirstChildOfClass("PointLight")
-		if light then
-			light.Brightness = if isNight then 4 else 2.5
-			light.Color = if isNight then Color3.fromRGB(200, 120, 255) else GOLD
+	if not plaza then
+		return
+	end
+	for _, d in plaza:GetDescendants() do
+		if d:IsA("PointLight") then
+			d.Brightness = if isNight then math.max(d.Brightness, 2.2) else math.min(d.Brightness, 1.4)
+			d.Enabled = true
 		end
-		-- Night cracks on the shell
-		for _, c in plaza:GetChildren() do
-			if c.Name == "NightCrack" then
-				c:Destroy()
-			end
-		end
-		if isNight then
-			for i = 1, 5 do
-				local crack = Instance.new("Part")
-				crack.Name = "NightCrack"
-				crack.Anchored = true
-				crack.CanCollide = false
-				crack.Size = Vector3.new(0.25, 3 + i * 0.4, 0.25)
-				crack.Material = Enum.Material.Neon
-				crack.Color = Color3.fromRGB(255, 100, 200)
-				crack.CFrame = body.CFrame * CFrame.new((i - 3) * 1.4, 0, 4.5) * CFrame.Angles(0, 0, math.rad(15 * i))
-				crack.Parent = plaza
-			end
+		if d:IsA("BasePart") and d.Material == Enum.Material.Neon and d:GetAttribute("NightLight") then
+			d.Transparency = if isNight then 0.15 else 0.4
 		end
 	end
 end
@@ -9287,25 +9165,22 @@ return MapPlaza
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">MapPlots</string>
-          <string name="Source"><![CDATA[-- Eight player plots at exact Egg City coordinates.
+          <string name="Source"><![CDATA[-- Eight player plots — MasterLayout outer nest ring.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MapUtil = require(script.Parent.MapUtil)
+local Architect = require(script.Parent.Architect)
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 
 local MapPlots = {}
 
-local PLOT_DEFS = {
-	{ Id = 1, X = 0, Z = -235 },
-	{ Id = 2, X = 166, Z = -166 },
-	{ Id = 3, X = 235, Z = 0 },
-	{ Id = 4, X = 166, Z = 166 },
-	{ Id = 5, X = 0, Z = 235 },
-	{ Id = 6, X = -166, Z = 166 },
-	{ Id = 7, X = -235, Z = 0 },
-	{ Id = 8, X = -166, Z = -166 },
-}
+local PLOT_DEFS = {}
+for _, nest in MasterLayout.Nests do
+	table.insert(PLOT_DEFS, { Id = nest.Id, X = nest.X, Z = nest.Z, Accent = nest.Accent })
+end
 
 local WOOD = Color3.fromRGB(120, 85, 50)
 local GRASS = Color3.fromRGB(75, 150, 85)
@@ -10053,7 +9928,129 @@ return MapPlots
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="37">
+        <Properties>
+          <string name="Name">MapRoads</string>
+          <string name="Source"><![CDATA[--[[
+	Road network: plaza ring, cardinal spines, nest spokes, district highways.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MapUtil = require(script.Parent.MapUtil)
+local Architect = require(script.Parent.Architect)
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+
+local MapRoads = {}
+
+function MapRoads.Build(world: Folder)
+	local roads = Instance.new("Folder")
+	roads.Name = "Roads"
+	roads.Parent = world
+
+	local mainW = MasterLayout.Paths.MainWidth
+	local nestW = MasterLayout.Paths.NestSpokeWidth
+	local distW = MasterLayout.Paths.DistrictWidth
+	local ringR = MasterLayout.Plaza.RingRoadRadius
+
+	Architect.RingRoad(roads, ringR, MasterLayout.Plaza.RingRoadWidth, 32)
+
+	-- Cardinal spines plaza → buildings
+	Architect.Path(roads, "RoadNorth", CFrame.new(0, 0.95, -130), Vector3.new(mainW, 0.7, 120), true)
+	Architect.Path(roads, "RoadSouth", CFrame.new(0, 0.95, 160), Vector3.new(mainW, 0.7, 180), true)
+	Architect.Path(roads, "RoadEast", CFrame.new(130, 0.95, 0), Vector3.new(120, 0.7, mainW), true)
+	Architect.Path(roads, "RoadWest", CFrame.new(-130, 0.95, 0), Vector3.new(120, 0.7, mainW), true)
+
+	-- Spawn avenue
+	Architect.Path(roads, "AvenueSpawn", CFrame.new(0, 0.95, 240), Vector3.new(mainW + 4, 0.7, 100), true)
+
+	-- Sell / rebirth connectors
+	MapUtil.SpurRoad(roads, Vector3.new(60, 0, 60), Vector3.new(85, 0, 85), 14)
+	MapUtil.SpurRoad(roads, Vector3.new(85, 0, 100), Vector3.new(100, 0, 180), 14)
+	MapUtil.SpurRoad(roads, Vector3.new(160, 0, 40), Vector3.new(250, 0, 100), 14) -- to black market
+
+	-- Nest spokes from ring to each nest
+	for _, nest in MasterLayout.Nests do
+		local from = Vector3.new(nest.X, 0, nest.Z).Unit * (ringR + 10)
+		if nest.X == 0 and nest.Z == 0 then
+			from = Vector3.new(0, 0, -ringR)
+		end
+		-- Stabilize unit for axis-aligned nests
+		local dir = Vector3.new(nest.X, 0, nest.Z)
+		if dir.Magnitude < 1 then
+			dir = Vector3.new(0, 0, -1)
+		else
+			dir = dir.Unit
+		end
+		from = dir * (ringR + 8)
+		MapUtil.SpurRoad(roads, from, Vector3.new(nest.X, 0, nest.Z), nestW, Color3.fromRGB(75, 72, 90))
+		-- Path lamps along spoke
+		for t = 0.25, 0.9, 0.25 do
+			local p = from:Lerp(Vector3.new(nest.X, 0, nest.Z), t)
+			Architect.Lantern(roads, CFrame.new(p.X + 8, 0, p.Z), Color3.fromRGB(255, 220, 150))
+		end
+	end
+
+	-- District highways
+	local districts = {
+		{ MasterLayout.Districts.EmeraldGardens, "FOREST →", Color3.fromRGB(80, 220, 120) },
+		{ MasterLayout.Districts.Harbor, "HARBOR →", GameInfo.Theme.Cyan },
+		{ MasterLayout.Districts.CrystalCaverns, "CAVERNS →", Color3.fromRGB(180, 120, 255) },
+		{ MasterLayout.Districts.EventArena, "ARENA →", Color3.fromRGB(255, 140, 50) },
+	}
+	for _, d in districts do
+		local dest = Vector3.new(d[1].X, 0, d[1].Z)
+		local edge = dest.Unit * (ringR + 20)
+		MapUtil.SpurRoad(roads, edge, dest, distW, Color3.fromRGB(60, 62, 78))
+		local mid = edge:Lerp(dest, 0.35)
+		MapUtil.SignPost(roads, CFrame.new(mid.X, 1, mid.Z), d[2], d[3])
+		Architect.Lantern(roads, CFrame.new(mid.X + 10, 0, mid.Z), d[3])
+	end
+
+	-- Sky launch road north
+	MapUtil.SpurRoad(
+		roads,
+		Vector3.new(0, 0, -ringR - 10),
+		Vector3.new(0, 0, MasterLayout.Districts.SkyLaunch.Z),
+		16,
+		Color3.fromRGB(90, 80, 120)
+	)
+	MapUtil.SignPost(roads, CFrame.new(12, 1, -280), "SKY NEST ↑", GameInfo.Theme.Gold)
+
+	-- Crosswalk markings near plaza exits
+	for _, z in { -100, 100 } do
+		MapUtil.Part({
+			Name = "Crosswalk",
+			Parent = roads,
+			Size = Vector3.new(mainW, 0.25, 8),
+			CFrame = CFrame.new(0, 1.25, z),
+			Color = Color3.fromRGB(240, 240, 250),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Transparency = 0.3,
+		})
+	end
+	for _, x in { -100, 100 } do
+		MapUtil.Part({
+			Name = "Crosswalk",
+			Parent = roads,
+			Size = Vector3.new(8, 0.25, mainW),
+			CFrame = CFrame.new(x, 1.25, 0),
+			Color = Color3.fromRGB(240, 240, 250),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Transparency = 0.3,
+		})
+	end
+
+	return roads
+end
+
+return MapRoads
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">MapUtil</string>
           <string name="Source"><![CDATA[-- Shared construction helpers for Egg City. Decorative parts default CanCollide=false.
@@ -10326,7 +10323,7 @@ return MapUtil
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">PlayerService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -10589,7 +10586,7 @@ return PlayerService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">PlotService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -10747,7 +10744,7 @@ return PlotService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">QuestService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10903,7 +10900,7 @@ return QuestService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">RebirthService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11034,7 +11031,7 @@ return RebirthService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">SecretsService</string>
           <string name="Source"><![CDATA[-- Claimable world secrets (one-time per player per server session + profile flag).
@@ -11185,7 +11182,7 @@ return SecretsService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">SecurityService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -11427,7 +11424,7 @@ return SecurityService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StealService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -11822,7 +11819,7 @@ return StealService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">TutorialService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11895,7 +11892,7 @@ return TutorialService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">WorldAttractions</string>
           <string name="Source"><![CDATA[--[[
@@ -11970,19 +11967,18 @@ local function buildFishing(w: Folder)
 		Name = "FishingSpot",
 		Parent = harbor,
 		Size = Vector3.new(10, 1.2, 10),
-		CFrame = CFrame.new(250, 2, 300),
+		CFrame = CFrame.new(450, 2, 380),
 		Color = Color3.fromRGB(40, 100, 140),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
 	})
 	MapUtil.Label(pad, "FISH FOR EGGS — Hold to cast", Color3.fromRGB(120, 220, 255), 3, 36)
 	MapUtil.Prompt(pad, "FishPrompt", "Cast Line", "Harbor Fishing", 14)
-	-- Decorative rod
 	MapUtil.Part({
 		Name = "FishingRod",
 		Parent = harbor,
 		Size = Vector3.new(0.4, 0.4, 14),
-		CFrame = CFrame.new(250, 5, 295) * CFrame.Angles(math.rad(-35), 0, 0),
+		CFrame = CFrame.new(450, 5, 375) * CFrame.Angles(math.rad(-35), 0, 0),
 		Color = Color3.fromRGB(120, 90, 50),
 		Material = Enum.Material.Wood,
 		CanCollide = false,
@@ -11990,22 +11986,20 @@ local function buildFishing(w: Folder)
 end
 
 local function buildWishFountain(w: Folder)
-	local plaza = w:FindFirstChild("CentralPlaza")
-	if not plaza then
-		return
-	end
+	local folder = w:FindFirstChild("Attractions") or w
 	local pad = MapUtil.Part({
 		Name = "WishPad",
-		Parent = plaza,
-		Size = Vector3.new(10, 0.8, 10),
-		CFrame = CFrame.new(0, 2.4, 18),
+		Parent = folder,
+		Size = Vector3.new(12, 1.2, 12),
+		CFrame = CFrame.new(-100, 2.2, -180),
 		Color = Color3.fromRGB(255, 200, 80),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
-		Transparency = 0.35,
+		Transparency = 0.25,
 	})
-	MapUtil.Label(pad, "WISH FOUNTAIN — $25 for hatch luck", GameInfo.Theme.Gold, 2, 32)
+	MapUtil.Label(pad, "WISH FOUNTAIN — $25 hatch luck", GameInfo.Theme.Gold, 3, 34)
 	MapUtil.Prompt(pad, "WishPrompt", "Toss Coin", "Wish Fountain", 12)
+	MapUtil.Light(pad, GameInfo.Theme.Gold, 2, 28)
 end
 
 local function buildQuestBoard(w: Folder)
@@ -12013,11 +12007,11 @@ local function buildQuestBoard(w: Folder)
 		Name = "QuestBoard",
 		Parent = w:FindFirstChild("Decorations") or w,
 		Size = Vector3.new(16, 10, 1),
-		CFrame = CFrame.new(-40, 7, 40),
+		CFrame = CFrame.new(-100, 7, 100),
 		Color = Color3.fromRGB(35, 40, 60),
 		CanCollide = true,
 	})
-	MapUtil.Label(board, "CITY QUESTS — Open MORE menu to claim", Color3.fromRGB(180, 220, 255), 6, 44)
+	MapUtil.Label(board, "CITY QUESTS", Color3.fromRGB(180, 220, 255), 6, 44)
 	MapUtil.Prompt(board, "OpenQuestPrompt", "View Quests", "Quest Board", 14)
 	MapUtil.Part({
 		Name = "QuestBoardTrim",
@@ -12035,14 +12029,30 @@ local function buildHopPads(w: Folder)
 	local folder = Instance.new("Folder")
 	folder.Name = "DistrictHops"
 	folder.Parent = w
+	-- All hops clustered at Hop Station (180, 180) — not scattered on plaza
+	local station = Vector3.new(180, 1.5, 180)
 	local hops = {
-		{ Name = "Hop_Plaza", Pos = Vector3.new(25, 1.5, 25), Dest = CFrame.new(0, 5, 0), Label = "HOP → PLAZA  $15" },
-		{ Name = "Hop_Harbor", Pos = Vector3.new(160, 1.5, 120), Dest = CFrame.new(300, 5, 230), Label = "HOP → HARBOR  $15" },
-		{ Name = "Hop_Forest", Pos = Vector3.new(-160, 1.5, -120), Dest = CFrame.new(-300, 5, -220), Label = "HOP → FOREST  $15" },
-		{ Name = "Hop_Arena", Pos = Vector3.new(-120, 1.5, 140), Dest = CFrame.new(-225, 5, 220), Label = "HOP → ARENA  $15" },
-		{ Name = "Hop_Caverns", Pos = Vector3.new(160, 1.5, -140), Dest = CFrame.new(270, 5, -250), Label = "HOP → CAVERNS  $15" },
-		{ Name = "Hop_Sky", Pos = Vector3.new(0, 1.5, -200), Dest = CFrame.new(0, 85, -330), Label = "HOP → SKY NEST  $40" },
+		{ Name = "Hop_Plaza", Pos = station + Vector3.new(-12, 0, -12), Dest = CFrame.new(0, 6, 35), Label = "HOP → PLAZA  $15" },
+		{ Name = "Hop_Harbor", Pos = station + Vector3.new(12, 0, -12), Dest = CFrame.new(450, 6, 330), Label = "HOP → HARBOR  $15" },
+		{ Name = "Hop_Forest", Pos = station + Vector3.new(-12, 0, 12), Dest = CFrame.new(-450, 6, -330), Label = "HOP → FOREST  $15" },
+		{ Name = "Hop_Arena", Pos = station + Vector3.new(12, 0, 12), Dest = CFrame.new(-450, 6, 330), Label = "HOP → ARENA  $15" },
+		{ Name = "Hop_Caverns", Pos = station + Vector3.new(0, 0, -22), Dest = CFrame.new(430, 6, -350), Label = "HOP → CAVERNS  $15" },
+		{ Name = "Hop_Sky", Pos = station + Vector3.new(0, 0, 22), Dest = CFrame.new(0, 210, -500), Label = "HOP → SKY NEST  $40" },
 	}
+	MapUtil.Label(
+		MapUtil.Part({
+			Name = "HopStationSign",
+			Parent = folder,
+			Size = Vector3.new(20, 6, 1),
+			CFrame = CFrame.new(180, 8, 160),
+			Color = Color3.fromRGB(30, 40, 70),
+			CanCollide = false,
+		}),
+		"HOP STATION — FAST TRAVEL",
+		Color3.fromRGB(160, 220, 255),
+		0.5,
+		40
+	)
 	for _, h in hops do
 		local pad = MapUtil.Part({
 			Name = h.Name,
@@ -12067,10 +12077,10 @@ local function buildViewpoints(w: Folder)
 	folder.Name = "Viewpoints"
 	folder.Parent = w
 	local spots = {
-		{ Pos = Vector3.new(0, 12, 0), Label = "📷 PLAZA OVERLOOK" },
-		{ Pos = Vector3.new(300, 8, 230), Label = "📷 HARBOR SUNSET" },
-		{ Pos = Vector3.new(-300, 6, -220), Label = "📷 FOREST GLADE" },
-		{ Pos = Vector3.new(0, 90, -330), Label = "📷 SKY NEST VISTA" },
+		{ Pos = Vector3.new(55, 3, 55), Label = "PLAZA OVERLOOK" },
+		{ Pos = Vector3.new(450, 8, 350), Label = "HARBOR SUNSET" },
+		{ Pos = Vector3.new(-450, 6, -350), Label = "FOREST GLADE" },
+		{ Pos = Vector3.new(0, 210, -500), Label = "SKY NEST VISTA" },
 	}
 	for i, s in spots do
 		local pad = MapUtil.Part({
@@ -12097,7 +12107,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "WantedBoard",
 		Parent = folder,
 		Size = Vector3.new(14, 12, 1),
-		CFrame = CFrame.new(55, 8, 55),
+		CFrame = CFrame.new(-180, 8, 100),
 		Color = Color3.fromRGB(40, 20, 25),
 		CanCollide = true,
 	})
@@ -12108,7 +12118,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "HeistScoreboard",
 		Parent = folder,
 		Size = Vector3.new(18, 10, 1),
-		CFrame = CFrame.new(-55, 8, 55),
+		CFrame = CFrame.new(-180, 8, 120),
 		Color = Color3.fromRGB(25, 20, 45),
 		CanCollide = true,
 	})
@@ -12119,7 +12129,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Name = "CityRadio",
 		Parent = folder,
 		Size = Vector3.new(6, 8, 4),
-		CFrame = CFrame.new(30, 5, -30),
+		CFrame = CFrame.new(-180, 5, -100),
 		Color = Color3.fromRGB(50, 55, 80),
 		CanCollide = true,
 	})
@@ -12129,7 +12139,7 @@ local function buildWantedAndScoreboard(w: Folder)
 		Parent = folder,
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		CFrame = CFrame.new(30, 12, -30),
+		CFrame = CFrame.new(-180, 12, -100),
 		Color = GameInfo.Theme.Cyan,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -12142,7 +12152,7 @@ local function buildMoonbeam(w: Folder)
 		Name = "Moonbeam",
 		Parent = w:FindFirstChild("CentralPlaza") or w,
 		Size = Vector3.new(16, 40, 16),
-		CFrame = CFrame.new(-30, 22, 30),
+		CFrame = CFrame.new(100, 22, -180),
 		Color = Color3.fromRGB(200, 180, 255),
 		Material = Enum.Material.ForceField,
 		CanCollide = false,
@@ -12153,7 +12163,7 @@ local function buildMoonbeam(w: Folder)
 		Name = "MoonbeamPad",
 		Parent = beam.Parent,
 		Size = Vector3.new(14, 0.6, 14),
-		CFrame = CFrame.new(-30, 2, 30),
+		CFrame = CFrame.new(100, 2, -180),
 		Color = Color3.fromRGB(180, 140, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -12171,7 +12181,7 @@ local function buildArcade(w: Folder)
 		Name = "ArcadeCabinet",
 		Parent = folder,
 		Size = Vector3.new(6, 8, 4),
-		CFrame = CFrame.new(70, 5, -20),
+		CFrame = CFrame.new(180, 5, 100),
 		Color = Color3.fromRGB(30, 20, 55),
 		CanCollide = true,
 	})
@@ -12181,7 +12191,7 @@ local function buildArcade(w: Folder)
 		Name = "ArcadeScreen",
 		Parent = folder,
 		Size = Vector3.new(4.5, 3.2, 0.4),
-		CFrame = CFrame.new(70, 6.5, -22.2),
+		CFrame = CFrame.new(180, 6.5, 97.8),
 		Color = Color3.fromRGB(255, 60, 180),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -12191,7 +12201,7 @@ local function buildArcade(w: Folder)
 		Name = "DanceFloor",
 		Parent = folder,
 		Size = Vector3.new(28, 0.5, 28),
-		CFrame = CFrame.new(90, 1.1, -50),
+		CFrame = CFrame.new(200, 1.1, 100),
 		Color = Color3.fromRGB(255, 40, 160),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -12205,7 +12215,7 @@ local function buildArcade(w: Folder)
 			Name = "DanceTile" .. i,
 			Parent = folder,
 			Size = Vector3.new(5, 0.35, 5),
-			CFrame = CFrame.new(90 + math.cos(ang) * 10, 1.35, -50 + math.sin(ang) * 10),
+			CFrame = CFrame.new(200 + math.cos(ang) * 10, 1.35, 100 + math.sin(ang) * 10),
 			Color = Color3.fromHSV(i / 8, 0.85, 1),
 			Material = Enum.Material.Neon,
 			CanCollide = false,
@@ -12219,7 +12229,7 @@ local function buildLottery(w: Folder)
 		Name = "EggLottery",
 		Parent = w:FindFirstChild("CentralPlaza") or w,
 		Size = Vector3.new(10, 9, 8),
-		CFrame = CFrame.new(-70, 5.5, -25),
+		CFrame = CFrame.new(180, 5.5, -100),
 		Color = Color3.fromRGB(40, 55, 30),
 		CanCollide = true,
 	})
@@ -12230,7 +12240,7 @@ local function buildLottery(w: Folder)
 		Parent = booth.Parent,
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		CFrame = CFrame.new(-70, 12, -25),
+		CFrame = CFrame.new(180, 12, -100),
 		Color = Color3.fromRGB(120, 255, 80),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -12243,7 +12253,7 @@ local function buildStreakShrine(w: Folder)
 		Name = "StreakShrine",
 		Parent = w:FindFirstChild("Decorations") or w,
 		Size = Vector3.new(12, 2, 12),
-		CFrame = CFrame.new(0, 2, -70),
+		CFrame = CFrame.new(100, 2, -100),
 		Color = Color3.fromRGB(255, 170, 60),
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -12254,7 +12264,7 @@ local function buildStreakShrine(w: Folder)
 		Name = "StreakObelisk",
 		Parent = shrine.Parent,
 		Size = Vector3.new(3, 16, 3),
-		CFrame = CFrame.new(0, 10, -70),
+		CFrame = CFrame.new(100, 10, -100),
 		Color = Color3.fromRGB(255, 200, 80),
 		Material = Enum.Material.Marble,
 		CanCollide = true,
@@ -12336,9 +12346,9 @@ local function doWish(player: Player): (boolean, string?)
 		coin.CanCollide = false
 		coin.Color = GameInfo.Theme.Gold
 		coin.Material = Enum.Material.Neon
-		coin.CFrame = CFrame.new(0, 6, 18)
+		coin.CFrame = CFrame.new(-100, 6, -180)
 		coin.Parent = plaza
-		TweenService:Create(coin, TweenInfo.new(0.8), { CFrame = CFrame.new(0, 14, 0) }):Play()
+		TweenService:Create(coin, TweenInfo.new(0.8), { CFrame = CFrame.new(-100, 14, -180) }):Play()
 		task.delay(0.9, function()
 			if coin.Parent then
 				coin:Destroy()
@@ -12743,7 +12753,7 @@ return WorldAttractions
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">WorldBuilder</string>
           <string name="Source"><![CDATA[--[[
@@ -12758,8 +12768,10 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 local MapIsland = require(script.Parent.MapIsland)
 local MapPlaza = require(script.Parent.MapPlaza)
+local MapRoads = require(script.Parent.MapRoads)
 local MapBuildings = require(script.Parent.MapBuildings)
 local MapPlots = require(script.Parent.MapPlots)
 local MapDistricts = require(script.Parent.MapDistricts)
@@ -12770,14 +12782,21 @@ local MapBlackMarket = require(script.Parent.MapBlackMarket)
 local WorldBuilder = {}
 
 local function setupLighting()
-	Lighting.Technology = Enum.Technology.Future
-	Lighting.Brightness = 2.4
-	Lighting.ClockTime = 14
-	Lighting.Ambient = Color3.fromRGB(90, 95, 110)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
+	local L = MasterLayout.Lighting
+	pcall(function()
+		Lighting.Technology = Enum.Technology.Future
+	end)
+	-- Cozy readable night by default (Eggs After Dark)
+	Lighting.Brightness = L.Brightness
+	Lighting.ClockTime = L.ClockTime
+	Lighting.Ambient = L.Ambient
+	Lighting.OutdoorAmbient = L.OutdoorAmbient
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.45
-	Lighting.EnvironmentSpecularScale = 0.55
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.FogColor = L.FogColor
+	Lighting.FogStart = 220
+	Lighting.FogEnd = 900
 
 	local function ensure(className: string, name: string)
 		local obj = Lighting:FindFirstChild(name)
@@ -12791,27 +12810,28 @@ local function setupLighting()
 	end
 
 	local bloom = ensure("BloomEffect", "EggsBloom") :: BloomEffect
-	bloom.Intensity = 0.9
-	bloom.Size = 22
-	bloom.Threshold = 0.9
+	bloom.Intensity = L.BloomIntensity
+	bloom.Size = L.BloomSize
+	bloom.Threshold = L.BloomThreshold
 
 	local rays = ensure("SunRaysEffect", "EggsSunRays") :: SunRaysEffect
-	rays.Intensity = 0.1
-	rays.Spread = 0.55
+	rays.Intensity = 0.05
+	rays.Spread = 0.4
 
 	local cc = ensure("ColorCorrectionEffect", "EggsAfterDarkCC") :: ColorCorrectionEffect
-	cc.Saturation = 0.12
-	cc.Contrast = 0.06
-	cc.TintColor = Color3.fromRGB(255, 255, 255)
+	cc.Saturation = L.Saturation
+	cc.Contrast = L.Contrast
+	cc.TintColor = L.Tint
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if not atmosphere then
 		atmosphere = Instance.new("Atmosphere")
 		atmosphere.Parent = Lighting
 	end
-	atmosphere.Density = 0.22
-	atmosphere.Color = Color3.fromRGB(180, 200, 230)
-	atmosphere.Haze = 0.35
+	atmosphere.Density = L.AtmosphereDensity
+	atmosphere.Color = L.AtmosphereColor
+	atmosphere.Haze = 0.4
+	atmosphere.Glare = 0.15
 
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	if not sky then
@@ -12819,7 +12839,8 @@ local function setupLighting()
 		sky.Parent = Lighting
 	end
 	sky.CelestialBodiesShown = true
-	sky.StarCount = 3000
+	sky.StarCount = 4000
+	sky.MoonAngularSize = 6
 end
 
 local function ensureCorePlayable(world: Folder, MapUtil)
@@ -12903,12 +12924,11 @@ local function ensureCorePlayable(world: Folder, MapUtil)
 		plots.Parent = world
 	end
 	if #plots:GetChildren() == 0 then
-		for i = 1, 8 do
-			local ang = (i / 8) * math.pi * 2
-			local r = 90
+		local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+		for _, nestDef in MasterLayout.Nests do
 			local plot = Instance.new("Folder")
-			plot.Name = "Plot" .. i
-			plot:SetAttribute("PlotIndex", i)
+			plot.Name = "Plot" .. nestDef.Id
+			plot:SetAttribute("PlotIndex", nestDef.Id)
 			plot.Parent = plots
 			local owner = Instance.new("ObjectValue")
 			owner.Name = "Owner"
@@ -12918,20 +12938,20 @@ local function ensureCorePlayable(world: Folder, MapUtil)
 			local nest = MapUtil.Part({
 				Name = "NestPad",
 				Parent = plot,
-				Size = Vector3.new(22, 1, 22),
-				CFrame = CFrame.new(math.cos(ang) * r, 1, math.sin(ang) * r),
+				Size = Vector3.new(24, 1, 24),
+				CFrame = CFrame.new(nestDef.X, 1.5, nestDef.Z),
 				Color = Color3.fromRGB(80, 60, 50),
 				Material = Enum.Material.WoodPlanks,
 				CanCollide = true,
 			})
-			MapUtil.Label(nest, "NEST " .. i, Color3.fromRGB(255, 220, 160), 3, 28)
+			MapUtil.Label(nest, "NEST " .. nestDef.Id, nestDef.Accent or Color3.fromRGB(255, 220, 160), 3, 28)
 			local spawn = Instance.new("SpawnLocation")
 			spawn.Name = "PlotSpawn"
 			spawn.Anchored = true
 			spawn.Duration = 0
 			spawn.Neutral = true
 			spawn.Size = Vector3.new(6, 1, 6)
-			spawn.CFrame = nest.CFrame * CFrame.new(0, 2, 12)
+			spawn.CFrame = nest.CFrame * CFrame.new(0, 2, 14)
 			spawn.Transparency = 0.5
 			spawn.Parent = plot
 		end
@@ -12969,8 +12989,8 @@ function WorldBuilder.Build()
 	local staging = Instance.new("Folder")
 	staging.Name = "EggsAfterDarkWorld_Staging"
 	staging.Parent = Workspace
-	staging:SetAttribute("MapName", "EggCity_TheNeonNest")
-	staging:SetAttribute("MapVersion", 11)
+	staging:SetAttribute("MapName", MasterLayout.MapName)
+	staging:SetAttribute("MapVersion", MasterLayout.Version)
 
 	local roads = nil
 	local function phase(label: string, fn: () -> ())
@@ -12982,104 +13002,42 @@ function WorldBuilder.Build()
 		return ok
 	end
 
-	phase("Phase 1: Island & roads", function()
+	phase("Phase 1: Island terrain", function()
 		local _, r = MapIsland.Build(staging)
 		roads = r
 	end)
-	phase("Phase 1b: Central Plaza", function()
+	phase("Phase 1b: Road network", function()
+		MapRoads.Build(staging)
+	end)
+	phase("Phase 1c: Central Plaza", function()
 		MapPlaza.Build(staging)
 	end)
-	phase("Phase 2: Player plots", function()
-		MapPlots.Build(staging, roads)
+	phase("Phase 2: Player nests", function()
+		MapPlots.Build(staging, roads or staging:FindFirstChild("Roads"))
 	end)
-	phase("Phase 3: Major buildings", function()
+	phase("Phase 3: Buildings + pads + gate", function()
 		MapBuildings.Build(staging)
 	end)
-	phase("Phase 4: Districts", function()
+	phase("Phase 4: Outer districts", function()
 		MapDistricts.BuildAll(staging)
 	end)
 	phase("Phase 5: Sky Nest, sewers, secrets", function()
 		MapExtras.BuildAll(staging)
 	end)
-	phase("Phase 5b: Neon District + Black Market + city life", function()
+	phase("Phase 5b: City life + Black Market alley", function()
 		MapLife.Build(staging)
 		local interactiveFolder = staging:FindFirstChild("InteractiveObjects")
 		MapBlackMarket.Build(staging, interactiveFolder)
-	end)
-	phase("Phase 5c: Southern Gate", function()
-		local gateFolder = Instance.new("Folder")
-		gateFolder.Name = "SouthernGate"
-		gateFolder.Parent = staging
-		for _, side in { -1, 1 } do
-			MapUtil.Part({
-				Name = "GateTower",
-				Parent = gateFolder,
-				Size = Vector3.new(8, 28, 8),
-				CFrame = CFrame.new(side * 22, 15, 175),
-				Color = Color3.fromRGB(50, 55, 80),
-				Material = Enum.Material.Brick,
-				CanCollide = true,
-			})
-		end
-		MapUtil.Part({
-			Name = "GateArch",
-			Parent = gateFolder,
-			Size = Vector3.new(48, 4, 6),
-			CFrame = CFrame.new(0, 26, 175),
-			Color = Color3.fromRGB(80, 220, 255),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-		local arch = gateFolder:FindFirstChild("GateArch")
-		if arch and arch:IsA("BasePart") then
-			MapUtil.Label(arch, "SOUTHERN GATE — WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 4, 44)
-		end
-		MapUtil.Part({
-			Name = "GateRoad",
-			Parent = gateFolder,
-			Size = Vector3.new(24, 0.6, 40),
-			CFrame = CFrame.new(0, 0.9, 155),
-			Color = Color3.fromRGB(55, 55, 65),
-			Material = Enum.Material.Asphalt,
-			CanCollide = true,
-		})
-		local citySpawn = Instance.new("SpawnLocation")
-		citySpawn.Name = "CitySpawn"
-		citySpawn.Anchored = true
-		citySpawn.Duration = 0
-		citySpawn.Neutral = true
-		citySpawn.Enabled = true
-		citySpawn.Size = Vector3.new(10, 1, 10)
-		citySpawn.CFrame = CFrame.new(0, 2.5, 145)
-		citySpawn.Color = Color3.fromRGB(80, 200, 255)
-		citySpawn.Transparency = 0.4
-		citySpawn.Parent = gateFolder
-		MapUtil.Label(citySpawn, "ARRIVAL", Color3.fromRGB(120, 220, 255), 2, 28)
-	end)
-
-	phase("Phase 5d: Bulletin", function()
-		local plaza = staging:FindFirstChild("CentralPlaza")
-		if plaza then
-			local announce = MapUtil.Part({
-				Name = "AnnouncementBoard",
-				Parent = plaza,
-				Size = Vector3.new(22, 9, 1),
-				CFrame = CFrame.new(50, 8, 50),
-				Color = Color3.fromRGB(25, 30, 50),
-				CanCollide = true,
-			})
-			MapUtil.Label(announce, "CITY BULLETIN — Explore. Collect. Survive the night.", Color3.fromRGB(120, 220, 255), 5, 40)
-		end
 	end)
 
 	-- Guarantee shop / sell / nests / ground even if phases failed
 	ensureCorePlayable(staging, MapUtil)
 
-	phase("Phase 6: Lighting", function()
+	phase("Phase 6: Cozy night lighting", function()
 		setupLighting()
 	end)
 
-	phase("Phase 6b: Golden egg spot", function()
+	phase("Phase 6b: Daily golden egg pad (near shop, not plaza center)", function()
 		local interactive = staging:FindFirstChild("InteractiveObjects")
 		if interactive and not interactive:FindFirstChild("GoldenEggSpot") then
 			local goldenSpot = Instance.new("Part")
@@ -13087,10 +13045,10 @@ function WorldBuilder.Build()
 			goldenSpot.Anchored = true
 			goldenSpot.CanCollide = false
 			goldenSpot.Size = Vector3.new(6, 0.5, 6)
-			goldenSpot.CFrame = CFrame.new(0, 2.2, 0)
+			goldenSpot.CFrame = CFrame.new(-40, 2.2, -140)
 			goldenSpot.Color = GameInfo.Theme.Gold
 			goldenSpot.Material = Enum.Material.Neon
-			goldenSpot.Transparency = 0.5
+			goldenSpot.Transparency = 0.45
 			goldenSpot.Parent = interactive
 			goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 		end
@@ -13170,38 +13128,39 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 		MapLife.ApplyNight(world, isNight)
 	end
 
+	local L = MasterLayout.Lighting
 	if isNight then
-		-- Readable night: still moody, fewer pitch-black blind spots
-		Lighting.ClockTime = 0.4
-		Lighting.Brightness = 0.85
-		Lighting.Ambient = Color3.fromRGB(55, 50, 75)
-		Lighting.OutdoorAmbient = Color3.fromRGB(70, 65, 95)
+		-- Readable cozy night — never pitch black
+		Lighting.ClockTime = L.ClockTime
+		Lighting.Brightness = L.Brightness
+		Lighting.Ambient = L.Ambient
+		Lighting.OutdoorAmbient = L.OutdoorAmbient
 		if atmosphere then
-			atmosphere.Density = 0.28
-			atmosphere.Color = Color3.fromRGB(70, 55, 95)
-			atmosphere.Haze = 0.9
+			atmosphere.Density = L.AtmosphereDensity
+			atmosphere.Color = L.AtmosphereColor
+			atmosphere.Haze = 0.45
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.08
-			cc.Contrast = 0.1
-			cc.TintColor = Color3.fromRGB(210, 200, 230)
+			cc.Saturation = L.Saturation
+			cc.Contrast = L.Contrast
+			cc.TintColor = L.Tint
 		end
 	else
-		Lighting.ClockTime = 14.5
-		Lighting.Brightness = 2.35
-		Lighting.Ambient = Color3.fromRGB(100, 102, 110)
-		Lighting.OutdoorAmbient = Color3.fromRGB(120, 122, 128)
+		-- Soft dusk market (still branded “After Dark” but brighter)
+		Lighting.ClockTime = 17.5
+		Lighting.Brightness = 2.4
+		Lighting.Ambient = Color3.fromRGB(110, 105, 130)
+		Lighting.OutdoorAmbient = Color3.fromRGB(130, 125, 150)
 		if atmosphere then
 			atmosphere.Density = 0.18
-			atmosphere.Color = Color3.fromRGB(185, 200, 220)
-			atmosphere.Haze = 0.22
+			atmosphere.Color = Color3.fromRGB(160, 150, 200)
+			atmosphere.Haze = 0.25
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
 			cc.Saturation = 0.06
 			cc.Contrast = 0.04
-			cc.TintColor = Color3.fromRGB(255, 252, 248)
+			cc.TintColor = Color3.fromRGB(255, 245, 255)
 		end
-		-- Clear event beam daytime
 		WorldBuilder.ApplyEventBeam(nil)
 	end
 end
@@ -13229,8 +13188,238 @@ return WorldBuilder
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="49">
+        <Properties>
+          <string name="Name">WorldEggService</string>
+          <string name="Source"><![CDATA[--[[
+	Physical world eggs at nests + districts. Server-authoritative collect.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local TweenService = game:GetService("TweenService")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local EggModelFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModelFactory"))
+local Architect = require(script.Parent.Architect)
+local MapUtil = require(script.Parent.MapUtil)
+
+local WorldEggService = {}
+
+local PlayerService
+local EggService
+local PlotService
+local DataService
+
+local FOLDER_NAME = "WorldEggs"
+local RESPAWN_SECONDS = 45
+local active: { [Model]: boolean } = {}
+
+local SPAWN_DEFS = {
+	-- Nest showcase eggs (visual + collectible starter)
+	{ Kind = "Nest", Rarity = "Common", X = 0, Z = -300, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Uncommon", X = 212, Z = -212, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Rare", X = 300, Z = 0, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Epic", X = 212, Z = 212, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Legendary", X = 0, Z = 300, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Mythic", X = -212, Z = 212, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Common", X = -300, Z = 0, Offset = Vector3.new(12, 3, 0) },
+	{ Kind = "Nest", Rarity = "Uncommon", X = -212, Z = -212, Offset = Vector3.new(12, 3, 0) },
+	-- District eggs
+	{ Kind = "Forest", Rarity = "Uncommon", X = -450, Z = -350, Offset = Vector3.new(20, 3, 10) },
+	{ Kind = "Forest", Rarity = "Rare", X = -470, Z = -330, Offset = Vector3.new(0, 3, 0) },
+	{ Kind = "Harbor", Rarity = "Rare", X = 450, Z = 350, Offset = Vector3.new(-15, 3, 10) },
+	{ Kind = "Harbor", Rarity = "Epic", X = 470, Z = 360, Offset = Vector3.new(0, 3, 0) },
+	{ Kind = "Crystal", Rarity = "Epic", X = 450, Z = -350, Offset = Vector3.new(-20, 3, 0) },
+	{ Kind = "Crystal", Rarity = "Legendary", X = 430, Z = -370, Offset = Vector3.new(0, 3, 0) },
+	{ Kind = "Arena", Rarity = "Rare", X = -450, Z = 350, Offset = Vector3.new(15, 3, 0) },
+	{ Kind = "Sky", Rarity = "Mythic", X = 0, Z = -500, Offset = Vector3.new(0, 212, 0) },
+	{ Kind = "Golden", Rarity = "Legendary", X = -40, Z = -140, Offset = Vector3.new(0, 3, 0) },
+	{ Kind = "Shadow", Rarity = "Epic", X = 250, Z = 100, Offset = Vector3.new(10, 3, 5) },
+}
+
+local function folder(): Folder
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	assert(world, "world missing")
+	local f = world:FindFirstChild(FOLDER_NAME)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = FOLDER_NAME
+		f.Parent = world
+	end
+	return f :: Folder
+end
+
+local function spawnOne(def, parent: Folder): Model?
+	local rarity = GameInfo.GetRarity(def.Rarity)
+	if not rarity then
+		return nil
+	end
+	local pos = Vector3.new(def.X, 0, def.Z) + def.Offset
+	local cf = CFrame.new(pos)
+	local model
+	local ok, err = pcall(function()
+		model = EggModelFactory.Create(def.Rarity, if def.Kind == "Golden" then "Golden" elseif def.Kind == "Shadow" then "Void" else "Normal")
+	end)
+	if not ok or not model then
+		model = Architect.EggMesh(parent, cf, 1.4, rarity.Color, rarity.Accent)
+	else
+		model:PivotTo(cf)
+		model.Parent = parent
+	end
+	model.Name = "WorldEgg_" .. def.Kind .. "_" .. def.Rarity
+	model:SetAttribute("WorldEgg", true)
+	model:SetAttribute("Rarity", def.Rarity)
+	model:SetAttribute("Kind", def.Kind)
+	model:SetAttribute("RespawnKey", string.format("%s_%d_%d", def.Kind, def.X, def.Z))
+
+	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if primary and primary:IsA("BasePart") then
+		MapUtil.Prompt(primary, "CollectWorldEgg", "Collect Egg", rarity.DisplayName, 12)
+		MapUtil.Light(primary, rarity.Color, 1.6, 18)
+		MapUtil.Label(primary, rarity.DisplayName, rarity.Color, 3, 28)
+		-- Soft bob
+		task.defer(function()
+			local base = primary.CFrame
+			while model.Parent and primary.Parent do
+				TweenService:Create(primary, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+					CFrame = base * CFrame.new(0, 0.6, 0),
+				}):Play()
+				task.wait(5)
+			end
+		end)
+	end
+	active[model] = true
+	return model
+end
+
+function WorldEggService.SpawnAll()
+	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+	if not world then
+		return
+	end
+	local f = folder()
+	f:ClearAllChildren()
+	table.clear(active)
+	for _, def in SPAWN_DEFS do
+		pcall(function()
+			spawnOne(def, f)
+		end)
+	end
+	print(string.format("[EggsAfterDark] WorldEggs spawned: %d", #f:GetChildren()))
+end
+
+local function rewardCollect(player: Player, model: Model)
+	local rarityId = model:GetAttribute("Rarity") or "Common"
+	local kind = model:GetAttribute("Kind") or "Nest"
+	local rarity = GameInfo.GetRarity(rarityId)
+	local cash = math.floor((rarity and rarity.BaseValue or 30) * 0.85)
+	if PlayerService then
+		PlayerService.AddCash(player, cash)
+	end
+	-- Also try place a matching egg on their nest
+	if EggService and PlotService then
+		local plot = PlotService.GetPlot(player)
+		if plot then
+			pcall(function()
+				EggService.CreateEggOnPlot(plot, rarityId, "Normal", rarity and rarity.BaseValue or 30)
+			end)
+		end
+	end
+	Remotes.Event("Notify"):FireClient(player, {
+		kind = "success",
+		text = string.format("Collected %s (+%s)%s", rarity and rarity.DisplayName or rarityId, GameInfo.FormatCash(cash), if PlotService and PlotService.GetPlot(player) then " → nest" else ""),
+	})
+	Remotes.Event("HatchFx"):FireClient(player, { kind = "collect", rarity = rarityId })
+end
+
+local function collect(player: Player, model: Model)
+	if not active[model] or not model.Parent then
+		return
+	end
+	active[model] = nil
+	local key = model:GetAttribute("RespawnKey")
+	local rarity = model:GetAttribute("Rarity")
+	local kind = model:GetAttribute("Kind")
+	local x = model:GetAttribute("SpawnX")
+	-- Parse from name/attrs via SPAWN_DEFS match
+	local def = nil
+	for _, d in SPAWN_DEFS do
+		if d.Kind == kind and d.Rarity == rarity then
+			-- approximate match by nearby position
+			local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+			if primary then
+				local p = primary.Position
+				if math.abs(p.X - (d.X + d.Offset.X)) < 40 and math.abs(p.Z - (d.Z + d.Offset.Z)) < 40 then
+					def = d
+					break
+				end
+			end
+		end
+	end
+
+	rewardCollect(player, model)
+
+	-- Pop effect
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+			TweenService:Create(p, TweenInfo.new(0.35), { Transparency = 1, Size = p.Size * 1.4 }):Play()
+		end
+	end
+	task.delay(0.4, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+
+	if def then
+		task.delay(RESPAWN_SECONDS, function()
+			local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
+			if not world then
+				return
+			end
+			pcall(function()
+				spawnOne(def, folder())
+			end)
+		end)
+	end
+end
+
+function WorldEggService.Init(deps)
+	PlayerService = deps.PlayerService
+	EggService = deps.EggService
+	PlotService = deps.PlotService
+	DataService = deps.DataService
+
+	task.defer(function()
+		task.wait(1)
+		WorldEggService.SpawnAll()
+	end)
+
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		if prompt.Name ~= "CollectWorldEgg" then
+			return
+		end
+		local model = prompt.Parent
+		while model and not model:IsA("Model") do
+			model = model.Parent
+		end
+		if model and model:GetAttribute("WorldEgg") then
+			collect(player, model)
+		end
+	end)
+end
+
+return WorldEggService
+]]></string>
+        </Properties>
+      </Item>
     </Item>
-    <Item class="Script" referent="46">
+    <Item class="Script" referent="50">
       <Properties>
         <string name="Name">WorldBoot</string>
         <token name="RunContext">0</token>
@@ -13243,7 +13432,7 @@ return WorldBuilder
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
-local MAP_VERSION = 11
+local MAP_VERSION = 12
 
 local function part(props)
 	local p = Instance.new("Part")
@@ -13400,6 +13589,7 @@ local function buildCity()
 	staging.Name = "EggsAfterDarkWorld_BootStaging"
 	staging:SetAttribute("MapName", "EggCity_Boot")
 	staging:SetAttribute("MapVersion", MAP_VERSION)
+	staging:SetAttribute("MapName", "EggCity_Boot_v12")
 	staging.Parent = Workspace
 
 	-- Ground
@@ -13491,11 +13681,11 @@ local function buildCity()
 	local buildings = Instance.new("Folder")
 	buildings.Name = "Buildings"
 	buildings.Parent = staging
-	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -55), Vector3.new(36, 16, 28), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
-	buildBoxBuilding(buildings, "Museum", CFrame.new(-55, 1.5, 0), Vector3.new(32, 18, 28), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
-	buildBoxBuilding(buildings, "RebirthTower", CFrame.new(55, 1.5, 0), Vector3.new(28, 28, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
-	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 55), Vector3.new(40, 14, 30), Color3.fromRGB(30, 50, 40), Color3.fromRGB(100, 255, 140))
-	buildBoxBuilding(buildings, "MutationLab", CFrame.new(-70, 1.5, -70), Vector3.new(30, 16, 26), Color3.fromRGB(40, 40, 70), Color3.fromRGB(160, 100, 255))
+	buildBoxBuilding(buildings, "EggEmporium", CFrame.new(0, 1.5, -160), Vector3.new(70, 18, 56), Color3.fromRGB(40, 70, 110), Color3.fromRGB(80, 220, 255))
+	buildBoxBuilding(buildings, "Museum", CFrame.new(-160, 1.5, 0), Vector3.new(66, 18, 54), Color3.fromRGB(70, 50, 90), Color3.fromRGB(200, 120, 255))
+	buildBoxBuilding(buildings, "MutationLab", CFrame.new(160, 1.5, 0), Vector3.new(60, 16, 50), Color3.fromRGB(210, 220, 230), Color3.fromRGB(160, 100, 255))
+	buildBoxBuilding(buildings, "NightMarket", CFrame.new(0, 1.5, 160), Vector3.new(72, 15, 58), Color3.fromRGB(55, 30, 70), Color3.fromRGB(200, 80, 160))
+	buildBoxBuilding(buildings, "RebirthShrine", CFrame.new(100, 1.5, 200), Vector3.new(28, 20, 28), Color3.fromRGB(90, 60, 40), Color3.fromRGB(255, 180, 60))
 
 	-- Interactive pads
 	local interactive = Instance.new("Folder")
@@ -13506,7 +13696,7 @@ local function buildCity()
 		Name = "ShopPad",
 		Parent = interactive,
 		Size = Vector3.new(18, 1.2, 14),
-		CFrame = CFrame.new(0, 2.2, -40),
+		CFrame = CFrame.new(0, 2.2, -125),
 		Color = Color3.fromRGB(80, 220, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -13518,7 +13708,7 @@ local function buildCity()
 		Name = "SellPad",
 		Parent = interactive,
 		Size = Vector3.new(16, 1.2, 12),
-		CFrame = CFrame.new(42, 2.2, 42),
+		CFrame = CFrame.new(85, 2.2, 85),
 		Color = Color3.fromRGB(100, 255, 120),
 		Material = Enum.Material.Neon,
 	})
@@ -13530,7 +13720,7 @@ local function buildCity()
 		Name = "MuseumPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(-40, 2.2, 0),
+		CFrame = CFrame.new(-125, 2.2, 0),
 		Color = Color3.fromRGB(200, 120, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -13541,7 +13731,7 @@ local function buildCity()
 		Name = "RebirthPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(40, 2.2, 0),
+		CFrame = CFrame.new(125, 2.2, 0),
 		Color = Color3.fromRGB(255, 180, 60),
 		Material = Enum.Material.Neon,
 	})
@@ -13552,7 +13742,7 @@ local function buildCity()
 		Name = "LabPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(-55, 2.2, -55),
+		CFrame = CFrame.new(100, 2.2, 180),
 		Color = Color3.fromRGB(160, 100, 255),
 		Material = Enum.Material.Neon,
 	})
@@ -13563,7 +13753,7 @@ local function buildCity()
 		Name = "BlackMarketPad",
 		Parent = interactive,
 		Size = Vector3.new(12, 1.2, 10),
-		CFrame = CFrame.new(0, 2.2, 40),
+		CFrame = CFrame.new(0, 2.2, 125),
 		Color = Color3.fromRGB(40, 200, 100),
 		Material = Enum.Material.Neon,
 	})
@@ -13576,14 +13766,14 @@ local function buildCity()
 	plots.Name = "Plots"
 	plots.Parent = staging
 	local plotDefs = {
-		{ 1, 0, -235 },
-		{ 2, 166, -166 },
-		{ 3, 235, 0 },
-		{ 4, 166, 166 },
-		{ 5, 0, 235 },
-		{ 6, -166, 166 },
-		{ 7, -235, 0 },
-		{ 8, -166, -166 },
+		{ 1, 0, -300 },
+		{ 2, 212, -212 },
+		{ 3, 300, 0 },
+		{ 4, 212, 212 },
+		{ 5, 0, 300 },
+		{ 6, -212, 212 },
+		{ 7, -300, 0 },
+		{ 8, -212, -212 },
 	}
 	for _, def in plotDefs do
 		local i, x, z = def[1], def[2], def[3]
@@ -13676,7 +13866,7 @@ local function buildCity()
 			Name = "GateTower",
 			Parent = gate,
 			Size = Vector3.new(10, 32, 10),
-			CFrame = CFrame.new(side * 24, 17, 175),
+			CFrame = CFrame.new(side * 28, 19, 280),
 			Color = Color3.fromRGB(50, 55, 80),
 			Material = Enum.Material.Brick,
 		})
@@ -13685,7 +13875,7 @@ local function buildCity()
 		Name = "GateArch",
 		Parent = gate,
 		Size = Vector3.new(52, 5, 6),
-		CFrame = CFrame.new(0, 28, 175),
+		CFrame = CFrame.new(0, 30, 280),
 		Color = Color3.fromRGB(80, 220, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -13695,7 +13885,7 @@ local function buildCity()
 		Name = "GateRoad",
 		Parent = gate,
 		Size = Vector3.new(26, 0.6, 50),
-		CFrame = CFrame.new(0, 0.9, 150),
+		CFrame = CFrame.new(0, 0.9, 250),
 		Color = Color3.fromRGB(55, 55, 65),
 		Material = Enum.Material.Asphalt,
 	})
@@ -13707,7 +13897,7 @@ local function buildCity()
 	citySpawn.Neutral = true
 	citySpawn.Enabled = true
 	citySpawn.Size = Vector3.new(14, 1, 14)
-	citySpawn.CFrame = CFrame.new(0, 2.5, 130)
+	citySpawn.CFrame = CFrame.new(0, 2.5, 240)
 	citySpawn.Color = Color3.fromRGB(80, 200, 255)
 	citySpawn.Parent = gate
 	label(citySpawn, "SPAWN", Color3.fromRGB(120, 220, 255), 3, 28)
@@ -13777,21 +13967,21 @@ end
       </Properties>
     </Item>
   </Item>
-  <Item class="SoundService" referent="47">
+  <Item class="SoundService" referent="51">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="48">
+  <Item class="StarterPlayer" referent="52">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="49">
+    <Item class="StarterPlayerScripts" referent="53">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="50">
+      <Item class="LocalScript" referent="54">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -13861,6 +14051,9 @@ end)
 safeStart("UIController", function()
 	require(script:WaitForChild("UIController")).Start(Hud)
 end)
+safeStart("MapUI", function()
+	require(script:WaitForChild("MapUI")).Start(Hud)
+end)
 safeStart("Effects", function()
 	require(script:WaitForChild("Effects")).Start()
 end)
@@ -13881,7 +14074,7 @@ end)
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">CombatController</string>
             <string name="Source"><![CDATA[-- Client helper: when swinging FryingPan, find nearest carrying thief and ask server.
@@ -13966,7 +14159,7 @@ return CombatController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[local Lighting = game:GetService("Lighting")
@@ -14113,7 +14306,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -14417,7 +14610,7 @@ function Hud.Start()
 	nav.Name = "Nav"
 	nav.AnchorPoint = Vector2.new(0.5, 1)
 	nav.Position = UDim2.new(0.5, 0, 1, -10)
-	nav.Size = UDim2.new(0, 520, 0, 52)
+	nav.Size = UDim2.new(0, 620, 0, 52)
 	nav.BackgroundColor3 = Color3.fromRGB(12, 10, 28)
 	nav.BackgroundTransparency = 0.15
 	nav.Parent = gui
@@ -14434,9 +14627,10 @@ function Hud.Start()
 
 	makeNavButton(nav, "Shop", 1, "Shop")
 	makeNavButton(nav, "Bag", 2, "Bag")
-	makeNavButton(nav, "Nest", 3, "Upgrades")
-	makeNavButton(nav, "Quests", 4, "Quests")
-	makeNavButton(nav, "More", 5, "More")
+	makeNavButton(nav, "Map", 3, "Map")
+	makeNavButton(nav, "Nest", 4, "Upgrades")
+	makeNavButton(nav, "Quests", 5, "Quests")
+	makeNavButton(nav, "More", 6, "More")
 
 	-- Giant unmissable SHOP button (right side)
 	local shopBtn = Instance.new("TextButton")
@@ -14630,7 +14824,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="58">
           <Properties>
             <string name="Name">InteractController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14670,6 +14864,8 @@ function InteractController.Start(hud)
 			open(hud, "Lab", "Re-roll mutations — never worse, can fizzle", "info")
 		elseif panelName == "BlackMarket" then
 			open(hud, "BlackMarket", "Night only deals. Watch your back.", "info")
+		elseif panelName == "Map" then
+			open(hud, "Map", "Tap GO to travel safely", "info")
 		elseif panelName == "Sell" then
 			-- Instant sell from pad
 			local ok, result = pcall(function()
@@ -14695,7 +14891,165 @@ return InteractController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="59">
+          <Properties>
+            <string name="Name">MapUI</string>
+            <string name="Source"><![CDATA[--[[
+	City map screen with safe teleports via MasterLayout destinations.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+
+local MapUI = {}
+
+local ENTRIES = {
+	{ Id = "Plaza", Name = "Central Plaza", Desc = "Giant egg hub", Icon = "★" },
+	{ Id = "Shop", Name = "Egg Emporium", Desc = "Buy eggs", Icon = "🛒" },
+	{ Id = "Lab", Name = "Mutation Lab", Desc = "Re-roll mutations", Icon = "⚗" },
+	{ Id = "Museum", Name = "Museum", Desc = "Collection", Icon = "🏛" },
+	{ Id = "NightMarket", Name = "Night Market", Desc = "Night trading", Icon = "🌙" },
+	{ Id = "Sell", Name = "Sell Pad", Desc = "Cash out eggs", Icon = "$" },
+	{ Id = "Rebirth", Name = "Rebirth Shrine", Desc = "Progression", Icon = "↺" },
+	{ Id = "Spawn", Name = "South Gate", Desc = "Arrival", Icon = "🚪" },
+	{ Id = "BlackMarket", Name = "Black Market", Desc = "Hidden alley", Icon = "🕶" },
+	{ Id = "Gardens", Name = "Emerald Gardens", Desc = "Forest district", Icon = "🌲" },
+	{ Id = "Harbor", Name = "Harbor", Desc = "Docks & fishing", Icon = "⚓" },
+	{ Id = "Caverns", Name = "Crystal Caverns", Desc = "Glowing caves", Icon = "💎" },
+	{ Id = "Arena", Name = "Event Arena", Desc = "Competitions", Icon = "⚔" },
+	{ Id = "SkyNest", Name = "Sky Nest", Desc = "Floating island", Icon = "☁" },
+	{ Id = "Nest1", Name = "Nest 1", Desc = "Player nest", Icon = "1" },
+	{ Id = "Nest2", Name = "Nest 2", Desc = "Player nest", Icon = "2" },
+	{ Id = "Nest3", Name = "Nest 3", Desc = "Player nest", Icon = "3" },
+	{ Id = "Nest4", Name = "Nest 4", Desc = "Player nest", Icon = "4" },
+	{ Id = "Nest5", Name = "Nest 5", Desc = "Player nest", Icon = "5" },
+	{ Id = "Nest6", Name = "Nest 6", Desc = "Player nest", Icon = "6" },
+	{ Id = "Nest7", Name = "Nest 7", Desc = "Player nest", Icon = "7" },
+	{ Id = "Nest8", Name = "Nest 8", Desc = "Player nest", Icon = "8" },
+}
+
+function MapUI.Start(hud)
+	local gui = hud.GetGui()
+	local panel = Instance.new("Frame")
+	panel.Name = "MapPanel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.52)
+	panel.Size = UDim2.new(0, 420, 0, 520)
+	panel.BackgroundColor3 = Color3.fromRGB(16, 18, 36)
+	panel.BorderSizePixel = 0
+	panel.Visible = false
+	panel.ZIndex = 70
+	panel.Parent = gui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 14)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 180, 80)
+	stroke.Thickness = 2
+	stroke.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, -56, 0, 40)
+	title.Position = UDim2.new(0, 14, 0, 8)
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 200, 100)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = "EGG CITY MAP"
+	title.Parent = panel
+
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.new(0, 36, 0, 36)
+	close.Position = UDim2.new(1, -44, 0, 8)
+	close.BackgroundColor3 = Color3.fromRGB(50, 30, 50)
+	close.Text = "X"
+	close.Font = Enum.Font.GothamBlack
+	close.TextScaled = true
+	close.TextColor3 = Color3.fromRGB(255, 200, 200)
+	close.Parent = panel
+	Instance.new("UICorner", close).CornerRadius = UDim.new(0, 8)
+	close.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
+
+	local list = Instance.new("ScrollingFrame")
+	list.BackgroundTransparency = 1
+	list.Position = UDim2.new(0, 12, 0, 56)
+	list.Size = UDim2.new(1, -24, 1, -68)
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = list
+
+	for _, entry in ENTRIES do
+		if MasterLayout.Teleports[entry.Id] then
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, 0, 0, 56)
+			row.BackgroundColor3 = Color3.fromRGB(28, 30, 50)
+			row.Parent = list
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+			local name = Instance.new("TextLabel")
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.new(0, 10, 0, 4)
+			name.Size = UDim2.new(1, -120, 0, 28)
+			name.Font = Enum.Font.GothamBold
+			name.TextScaled = true
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextColor3 = Color3.fromRGB(240, 235, 255)
+			name.Text = entry.Icon .. "  " .. entry.Name
+			name.Parent = row
+
+			local desc = Instance.new("TextLabel")
+			desc.BackgroundTransparency = 1
+			desc.Position = UDim2.new(0, 12, 0, 30)
+			desc.Size = UDim2.new(1, -120, 0, 20)
+			desc.Font = Enum.Font.Gotham
+			desc.TextScaled = true
+			desc.TextXAlignment = Enum.TextXAlignment.Left
+			desc.TextColor3 = Color3.fromRGB(170, 175, 200)
+			desc.Text = entry.Desc
+			desc.Parent = row
+
+			local go = Instance.new("TextButton")
+			go.Size = UDim2.new(0, 90, 0, 40)
+			go.Position = UDim2.new(1, -100, 0.5, -20)
+			go.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+			go.Font = Enum.Font.GothamBold
+			go.TextScaled = true
+			go.TextColor3 = Color3.fromRGB(255, 255, 255)
+			go.Text = "GO"
+			go.Parent = row
+			Instance.new("UICorner", go).CornerRadius = UDim.new(0, 8)
+			local id = entry.Id
+			go.MouseButton1Click:Connect(function()
+				local ok, result = pcall(function()
+					return Remotes.Function("TeleportTo"):InvokeServer(id)
+				end)
+				if ok and typeof(result) == "table" then
+					hud.Toast(result.message or "", result.ok and "success" or "error")
+					if result.ok then
+						hud.CloseAllPanels()
+					end
+				else
+					hud.Toast("Teleport failed", "error")
+				end
+			end)
+		end
+	end
+
+	hud.RegisterPanel("Map", panel)
+end
+
+return MapUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="60">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14957,7 +15311,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="61">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--[[
@@ -15035,7 +15389,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="62">
           <Properties>
             <string name="Name">UIController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15136,35 +15490,91 @@ function UIController.Start(hud)
 
 	local function clearBody(body: Instance)
 		for _, c in body:GetChildren() do
-			c:Destroy()
+			if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then
+				c:Destroy()
+			end
 		end
-		local layout = Instance.new("UIListLayout")
-		layout.Padding = UDim.new(0, 6)
-		layout.Parent = body
+		if not body:FindFirstChildOfClass("UIListLayout") then
+			local layout = Instance.new("UIListLayout")
+			layout.Padding = UDim.new(0, 6)
+			layout.Parent = body
+		end
 	end
 
+	local bagDirty = true
+	local bagBusy = false
+
 	local function refreshBag()
+		if bagBusy then
+			return
+		end
+		bagBusy = true
 		clearBody(bagBody)
 		local ok, data = pcall(function()
 			return Remotes.Function("GetCollection"):InvokeServer()
 		end)
 		if not (ok and data) then
-			textRow(bagBody, "Could not load collection", Color3.fromRGB(255, 120, 120))
+			textRow(bagBody, "Could not load collection — try again", Color3.fromRGB(255, 120, 120))
+			bagBusy = false
 			return
 		end
-		textRow(bagBody, string.format("Discovered %d / %d", data.Discovered or 0, data.Total or 0), Color3.fromRGB(255, 230, 140))
+		textRow(
+			bagBody,
+			string.format("Discovered %d / %d creatures", data.Discovered or 0, data.Total or 0),
+			Color3.fromRGB(255, 230, 140)
+		)
+		local known = 0
 		for _, card in data.Cards or {} do
 			local color = Color3.fromRGB(180, 180, 200)
-			if typeof(card.Color) == "table" then
-				color = Color3.new(card.Color[1], card.Color[2], card.Color[3])
+			if typeof(card.Color) == "Color3" then
+				color = card.Color
+			elseif typeof(card.Color) == "table" then
+				color = Color3.new(card.Color[1] or 1, card.Color[2] or 1, card.Color[3] or 1)
 			end
+			if card.Known then
+				known += 1
+			end
+			local count = tonumber(card.Count) or 0
 			textRow(
 				bagBody,
-				string.format("%s [%s]%s", card.Name, card.Rarity, card.Known and "" or " 🔒"),
+				string.format(
+					"%s   [%s]%s%s",
+					tostring(card.Name or "?"),
+					tostring(card.Rarity or "?"),
+					card.Known and (count > 0 and ("  x" .. tostring(count)) or "") or "  (locked)",
+					card.Mutation and ("  · " .. tostring(card.Mutation)) or ""
+				),
 				card.Known and color or Color3.fromRGB(100, 100, 120)
 			)
 		end
+		if known == 0 then
+			textRow(bagBody, "Empty — hatch eggs on your nest to fill this!", Color3.fromRGB(180, 190, 220))
+		end
+		bagDirty = false
+		bagBusy = false
 	end
+
+	-- Refresh only when Bag opens or data changes (not every 0.25s — that broke scrolling)
+	bagPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if bagPanel.Visible then
+			bagDirty = true
+			refreshBag()
+		end
+	end)
+	pcall(function()
+		Remotes.Event("ProfileSync").OnClientEvent:Connect(function()
+			bagDirty = true
+			if bagPanel.Visible then
+				refreshBag()
+			end
+		end)
+		Remotes.Event("EggUpdate").OnClientEvent:Connect(function()
+			bagDirty = true
+			if bagPanel.Visible then
+				refreshBag()
+			end
+		end)
+	end)
 
 	-- Upgrades
 	local upPanel, upBody, upClose = panelShell(gui, "UpgradesPanel", "NEST UPGRADES", Color3.fromRGB(120, 255, 180))
@@ -15357,28 +15767,18 @@ function UIController.Start(hud)
 		end)
 	end
 
-	-- Refresh when panels open
-	task.spawn(function()
-		while gui.Parent do
-			task.wait(0.25)
-			if bagPanel.Visible then
-				refreshBag()
-				task.wait(1)
-			elseif upPanel.Visible then
-				refreshUpgrades()
-				task.wait(1)
-			elseif labPanel.Visible then
-				refreshLab()
-				task.wait(1)
-			elseif qPanel.Visible then
-				refreshQuests()
-				task.wait(1)
-			elseif morePanel.Visible then
-				refreshMore()
-				task.wait(1)
+	-- Refresh non-bag panels when opened (bag has its own Visible listener)
+	local function onPanelVisible(panel: Frame, refresh: () -> ())
+		panel:GetPropertyChangedSignal("Visible"):Connect(function()
+			if panel.Visible then
+				refresh()
 			end
-		end
-	end)
+		end)
+	end
+	onPanelVisible(upPanel, refreshUpgrades)
+	onPanelVisible(labPanel, refreshLab)
+	onPanelVisible(qPanel, refreshQuests)
+	onPanelVisible(morePanel, refreshMore)
 end
 
 return UIController
@@ -15388,13 +15788,13 @@ return UIController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="58">
+  <Item class="Workspace" referent="63">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="59">
+    <Item class="Part" referent="64">
       <Properties>
         <string name="Name">Baseplate</string>
         <bool name="Anchored">true</bool>
@@ -15413,12 +15813,12 @@ return UIController
         </Vector3>
       </Properties>
     </Item>
-    <Item class="Folder" referent="60">
+    <Item class="Folder" referent="65">
       <Properties>
         <string name="Name">EggsAfterDarkWorld</string>
         <BinaryString name="AttributesSerialize">AgAAAAcAAABNYXBOYW1lAhMAAABFZ2dDaXR5X0VkaXRQcmV2aWV3CgAAAE1hcFZlcnNpb24GAAAAAAAAAAA=</BinaryString>
       </Properties>
-      <Item class="Part" referent="61">
+      <Item class="Part" referent="66">
         <Properties>
           <string name="Name">CityPlate</string>
           <bool name="Anchored">true</bool>
@@ -15436,7 +15836,7 @@ return UIController
           </Vector3>
         </Properties>
       </Item>
-      <Item class="SpawnLocation" referent="62">
+      <Item class="SpawnLocation" referent="67">
         <Properties>
           <string name="Name">CitySpawn</string>
           <bool name="Anchored">true</bool>
@@ -15456,7 +15856,7 @@ return UIController
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="63">
+      <Item class="Part" referent="68">
         <Properties>
           <string name="Name">LandmarkEgg</string>
           <bool name="Anchored">true</bool>
@@ -15475,7 +15875,7 @@ return UIController
             <Z>24</Z>
           </Vector3>
         </Properties>
-        <Item class="BillboardGui" referent="64">
+        <Item class="BillboardGui" referent="69">
           <Properties>
             <string name="Name">Billboard</string>
             <bool name="AlwaysOnTop">true</bool>
@@ -15491,7 +15891,7 @@ return UIController
               <Z>0</Z>
             </Vector3>
           </Properties>
-          <Item class="TextLabel" referent="65">
+          <Item class="TextLabel" referent="70">
             <Properties>
               <string name="Name">Text</string>
               <float name="BackgroundTransparency">1</float>
@@ -15519,7 +15919,7 @@ return UIController
           </Item>
         </Item>
       </Item>
-      <Item class="Part" referent="66">
+      <Item class="Part" referent="71">
         <Properties>
           <string name="Name">PlazaFloor</string>
           <bool name="Anchored">true</bool>
@@ -15537,7 +15937,7 @@ return UIController
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="67">
+      <Item class="Part" referent="72">
         <Properties>
           <string name="Name">SellPad</string>
           <bool name="Anchored">true</bool>
@@ -15555,7 +15955,7 @@ return UIController
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="68">
+      <Item class="Part" referent="73">
         <Properties>
           <string name="Name">ShopPad</string>
           <bool name="Anchored">true</bool>

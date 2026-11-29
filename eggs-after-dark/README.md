@@ -1,43 +1,38 @@
-# Eggs After Dark — Egg City (The Neon Nest)
+# Eggs After Dark — Egg City (The Neon Nest) v3.1.0
 
-## Play this (Roblox Studio)
+## Play
 
-1. Download **`PLAY.zip`** and unzip it
-2. Double-click **`EggsAfterDark.rbxlx`** (opens in Roblox Studio)
-3. Click the blue **Play** button at the top (or press **F5**)
-4. You should spawn near a giant golden egg with buildings, cyan **BUY** pad, green **SELL** pad, and 8 nests
+1. Download **`PLAY.zip`**, unzip, open **`EggsAfterDark.rbxlx`** in Roblox Studio  
+2. Press **Play (F5)**  
+3. Spawn at the South Gate → walk north into the plaza giant egg  
 
-You should **not** see a “PRESS PLAY” rock anymore — that was a bad preview and is gone.
+Concept map references: `docs/map-reference/` · Coordinates: `docs/MAP_LAYOUT.md`
 
-If Play still looks empty, open **View → Output** in Studio and look for lines starting with `[EggsAfterDark]`. Send those lines if you need help.
+## What’s in v3.1.0
 
-### Download
+- Master layout (shop / lab / museum / market / nests / districts spaced apart)
+- Readable cozy nighttime lighting (not pitch black)
+- Layered buildings via `Architect`
+- Road network + signs
+- Physical world eggs you can collect
+- Bag/collection menu no longer thrash-refreshes
+- **Map** nav button with safe teleports
 
-From this branch: `eggs-after-dark/PLAY.zip`
+## Controls
 
-### Rojo (optional)
+| UI | Action |
+|----|--------|
+| SHOP | Buy eggs |
+| SELL | Sell nest eggs |
+| Bag | Collection inventory |
+| Map | Teleport around the city |
+| Nest | Upgrades |
+| Quests / More | Quests, rebirth, codes |
+
+## Rojo
 
 ```sh
 cd eggs-after-dark
 rokit install
 rojo serve
 ```
-
-Studio → Rojo plugin → Connect → Play.
-
-Enable **Game Settings → Security → Studio Access to API Services** for DataStore saves in Studio.
-
-## Controls
-
-| UI | What it does |
-|----|----------------|
-| **SHOP** (right) | Buy Common→Arcane + Mystery Eggs |
-| **SELL ALL EGGS** (right) | Sell nest eggs for cash |
-| Bottom nav | Bag, Nest upgrades, Quests, More (codes) |
-| Cyan shop pad | Open shop (proximity) |
-| Green sell pad | Sell via proximity prompt |
-| Mutation Lab | Re-roll mutations |
-
-## Docs
-
-- Economy / 15 ranks: `docs/README.md`

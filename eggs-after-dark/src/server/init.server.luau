@@ -114,6 +114,7 @@ local CitySystems = loadService("CitySystems")
 local WorldAttractions = loadService("WorldAttractions")
 local LabService = loadService("LabService")
 local CodeService = loadService("CodeService")
+local WorldEggService = loadService("WorldEggService")
 
 local function tryInit(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -302,6 +303,39 @@ if CodeService then
 			EggService = EggService,
 			DataService = DataService,
 		})
+	end)
+end
+if WorldEggService then
+	tryInit("WorldEggService", function()
+		WorldEggService.Init({
+			PlayerService = PlayerService,
+			EggService = EggService,
+			PlotService = PlotService,
+			DataService = DataService,
+		})
+	end)
+end
+
+-- Safe map teleports (MasterLayout destinations)
+if Remotes and Remotes.Function then
+	pcall(function()
+		local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+		Remotes.Function("TeleportTo").OnServerInvoke = function(player, locationId)
+			if typeof(locationId) ~= "string" then
+				return { ok = false, message = "Invalid location" }
+			end
+			local dest = MasterLayout.Teleports[locationId]
+			if not dest then
+				return { ok = false, message = "Unknown location" }
+			end
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			if not (hrp and hrp:IsA("BasePart")) then
+				return { ok = false, message = "No character" }
+			end
+			hrp.CFrame = dest + Vector3.new(0, 3, 0)
+			return { ok = true, message = "Traveled to " .. locationId }
+		end
 	end)
 end
 

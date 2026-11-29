@@ -299,7 +299,7 @@ function Hud.Start()
 	nav.Name = "Nav"
 	nav.AnchorPoint = Vector2.new(0.5, 1)
 	nav.Position = UDim2.new(0.5, 0, 1, -10)
-	nav.Size = UDim2.new(0, 520, 0, 52)
+	nav.Size = UDim2.new(0, 620, 0, 52)
 	nav.BackgroundColor3 = Color3.fromRGB(12, 10, 28)
 	nav.BackgroundTransparency = 0.15
 	nav.Parent = gui
@@ -316,9 +316,10 @@ function Hud.Start()
 
 	makeNavButton(nav, "Shop", 1, "Shop")
 	makeNavButton(nav, "Bag", 2, "Bag")
-	makeNavButton(nav, "Nest", 3, "Upgrades")
-	makeNavButton(nav, "Quests", 4, "Quests")
-	makeNavButton(nav, "More", 5, "More")
+	makeNavButton(nav, "Map", 3, "Map")
+	makeNavButton(nav, "Nest", 4, "Upgrades")
+	makeNavButton(nav, "Quests", 5, "Quests")
+	makeNavButton(nav, "More", 6, "More")
 
 	-- Giant unmissable SHOP button (right side)
 	local shopBtn = Instance.new("TextButton")

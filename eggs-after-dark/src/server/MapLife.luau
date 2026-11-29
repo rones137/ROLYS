@@ -357,11 +357,11 @@ function MapLife.Build(world: Folder)
 
 	-- More direction signs
 	local signs = world:FindFirstChild("DirectionSigns") or folder
-	MapUtil.SignPost(signs, CFrame.new(-180, 1, -120), "FOREST →", Color3.fromRGB(80, 220, 120))
-	MapUtil.SignPost(signs, CFrame.new(180, 1, 120), "HARBOR →", CYAN)
-	MapUtil.SignPost(signs, CFrame.new(180, 1, -120), "CRYSTAL CAVERNS →", Color3.fromRGB(160, 100, 255))
-	MapUtil.SignPost(signs, CFrame.new(-120, 1, 160), "EVENT ARENA →", Color3.fromRGB(255, 140, 50))
-	MapUtil.SignPost(signs, CFrame.new(0, 1, -260), "SKY NEST ↑", GOLD)
+	MapUtil.SignPost(signs, CFrame.new(-220, 1, -180), "FOREST →", Color3.fromRGB(80, 220, 120))
+	MapUtil.SignPost(signs, CFrame.new(220, 1, 180), "HARBOR →", CYAN)
+	MapUtil.SignPost(signs, CFrame.new(220, 1, -180), "CRYSTAL CAVERNS →", Color3.fromRGB(160, 100, 255))
+	MapUtil.SignPost(signs, CFrame.new(-180, 1, 220), "EVENT ARENA →", Color3.fromRGB(255, 140, 50))
+	MapUtil.SignPost(signs, CFrame.new(0, 1, -310), "SKY NEST ↑", GOLD)
 
 	return folder
 end

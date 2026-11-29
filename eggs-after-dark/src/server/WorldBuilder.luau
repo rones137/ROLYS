@@ -10,8 +10,10 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
 local MapIsland = require(script.Parent.MapIsland)
 local MapPlaza = require(script.Parent.MapPlaza)
+local MapRoads = require(script.Parent.MapRoads)
 local MapBuildings = require(script.Parent.MapBuildings)
 local MapPlots = require(script.Parent.MapPlots)
 local MapDistricts = require(script.Parent.MapDistricts)
@@ -22,14 +24,21 @@ local MapBlackMarket = require(script.Parent.MapBlackMarket)
 local WorldBuilder = {}
 
 local function setupLighting()
-	Lighting.Technology = Enum.Technology.Future
-	Lighting.Brightness = 2.4
-	Lighting.ClockTime = 14
-	Lighting.Ambient = Color3.fromRGB(90, 95, 110)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 115, 130)
+	local L = MasterLayout.Lighting
+	pcall(function()
+		Lighting.Technology = Enum.Technology.Future
+	end)
+	-- Cozy readable night by default (Eggs After Dark)
+	Lighting.Brightness = L.Brightness
+	Lighting.ClockTime = L.ClockTime
+	Lighting.Ambient = L.Ambient
+	Lighting.OutdoorAmbient = L.OutdoorAmbient
 	Lighting.GlobalShadows = true
-	Lighting.EnvironmentDiffuseScale = 0.45
-	Lighting.EnvironmentSpecularScale = 0.55
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.FogColor = L.FogColor
+	Lighting.FogStart = 220
+	Lighting.FogEnd = 900
 
 	local function ensure(className: string, name: string)
 		local obj = Lighting:FindFirstChild(name)
@@ -43,27 +52,28 @@ local function setupLighting()
 	end
 
 	local bloom = ensure("BloomEffect", "EggsBloom") :: BloomEffect
-	bloom.Intensity = 0.9
-	bloom.Size = 22
-	bloom.Threshold = 0.9
+	bloom.Intensity = L.BloomIntensity
+	bloom.Size = L.BloomSize
+	bloom.Threshold = L.BloomThreshold
 
 	local rays = ensure("SunRaysEffect", "EggsSunRays") :: SunRaysEffect
-	rays.Intensity = 0.1
-	rays.Spread = 0.55
+	rays.Intensity = 0.05
+	rays.Spread = 0.4
 
 	local cc = ensure("ColorCorrectionEffect", "EggsAfterDarkCC") :: ColorCorrectionEffect
-	cc.Saturation = 0.12
-	cc.Contrast = 0.06
-	cc.TintColor = Color3.fromRGB(255, 255, 255)
+	cc.Saturation = L.Saturation
+	cc.Contrast = L.Contrast
+	cc.TintColor = L.Tint
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if not atmosphere then
 		atmosphere = Instance.new("Atmosphere")
 		atmosphere.Parent = Lighting
 	end
-	atmosphere.Density = 0.22
-	atmosphere.Color = Color3.fromRGB(180, 200, 230)
-	atmosphere.Haze = 0.35
+	atmosphere.Density = L.AtmosphereDensity
+	atmosphere.Color = L.AtmosphereColor
+	atmosphere.Haze = 0.4
+	atmosphere.Glare = 0.15
 
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	if not sky then
@@ -71,7 +81,8 @@ local function setupLighting()
 		sky.Parent = Lighting
 	end
 	sky.CelestialBodiesShown = true
-	sky.StarCount = 3000
+	sky.StarCount = 4000
+	sky.MoonAngularSize = 6
 end
 
 local function ensureCorePlayable(world: Folder, MapUtil)
@@ -155,12 +166,11 @@ local function ensureCorePlayable(world: Folder, MapUtil)
 		plots.Parent = world
 	end
 	if #plots:GetChildren() == 0 then
-		for i = 1, 8 do
-			local ang = (i / 8) * math.pi * 2
-			local r = 90
+		local MasterLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MasterLayout"))
+		for _, nestDef in MasterLayout.Nests do
 			local plot = Instance.new("Folder")
-			plot.Name = "Plot" .. i
-			plot:SetAttribute("PlotIndex", i)
+			plot.Name = "Plot" .. nestDef.Id
+			plot:SetAttribute("PlotIndex", nestDef.Id)
 			plot.Parent = plots
 			local owner = Instance.new("ObjectValue")
 			owner.Name = "Owner"
@@ -170,20 +180,20 @@ local function ensureCorePlayable(world: Folder, MapUtil)
 			local nest = MapUtil.Part({
 				Name = "NestPad",
 				Parent = plot,
-				Size = Vector3.new(22, 1, 22),
-				CFrame = CFrame.new(math.cos(ang) * r, 1, math.sin(ang) * r),
+				Size = Vector3.new(24, 1, 24),
+				CFrame = CFrame.new(nestDef.X, 1.5, nestDef.Z),
 				Color = Color3.fromRGB(80, 60, 50),
 				Material = Enum.Material.WoodPlanks,
 				CanCollide = true,
 			})
-			MapUtil.Label(nest, "NEST " .. i, Color3.fromRGB(255, 220, 160), 3, 28)
+			MapUtil.Label(nest, "NEST " .. nestDef.Id, nestDef.Accent or Color3.fromRGB(255, 220, 160), 3, 28)
 			local spawn = Instance.new("SpawnLocation")
 			spawn.Name = "PlotSpawn"
 			spawn.Anchored = true
 			spawn.Duration = 0
 			spawn.Neutral = true
 			spawn.Size = Vector3.new(6, 1, 6)
-			spawn.CFrame = nest.CFrame * CFrame.new(0, 2, 12)
+			spawn.CFrame = nest.CFrame * CFrame.new(0, 2, 14)
 			spawn.Transparency = 0.5
 			spawn.Parent = plot
 		end
@@ -221,8 +231,8 @@ function WorldBuilder.Build()
 	local staging = Instance.new("Folder")
 	staging.Name = "EggsAfterDarkWorld_Staging"
 	staging.Parent = Workspace
-	staging:SetAttribute("MapName", "EggCity_TheNeonNest")
-	staging:SetAttribute("MapVersion", 11)
+	staging:SetAttribute("MapName", MasterLayout.MapName)
+	staging:SetAttribute("MapVersion", MasterLayout.Version)
 
 	local roads = nil
 	local function phase(label: string, fn: () -> ())
@@ -234,104 +244,42 @@ function WorldBuilder.Build()
 		return ok
 	end
 
-	phase("Phase 1: Island & roads", function()
+	phase("Phase 1: Island terrain", function()
 		local _, r = MapIsland.Build(staging)
 		roads = r
 	end)
-	phase("Phase 1b: Central Plaza", function()
+	phase("Phase 1b: Road network", function()
+		MapRoads.Build(staging)
+	end)
+	phase("Phase 1c: Central Plaza", function()
 		MapPlaza.Build(staging)
 	end)
-	phase("Phase 2: Player plots", function()
-		MapPlots.Build(staging, roads)
+	phase("Phase 2: Player nests", function()
+		MapPlots.Build(staging, roads or staging:FindFirstChild("Roads"))
 	end)
-	phase("Phase 3: Major buildings", function()
+	phase("Phase 3: Buildings + pads + gate", function()
 		MapBuildings.Build(staging)
 	end)
-	phase("Phase 4: Districts", function()
+	phase("Phase 4: Outer districts", function()
 		MapDistricts.BuildAll(staging)
 	end)
 	phase("Phase 5: Sky Nest, sewers, secrets", function()
 		MapExtras.BuildAll(staging)
 	end)
-	phase("Phase 5b: Neon District + Black Market + city life", function()
+	phase("Phase 5b: City life + Black Market alley", function()
 		MapLife.Build(staging)
 		local interactiveFolder = staging:FindFirstChild("InteractiveObjects")
 		MapBlackMarket.Build(staging, interactiveFolder)
-	end)
-	phase("Phase 5c: Southern Gate", function()
-		local gateFolder = Instance.new("Folder")
-		gateFolder.Name = "SouthernGate"
-		gateFolder.Parent = staging
-		for _, side in { -1, 1 } do
-			MapUtil.Part({
-				Name = "GateTower",
-				Parent = gateFolder,
-				Size = Vector3.new(8, 28, 8),
-				CFrame = CFrame.new(side * 22, 15, 175),
-				Color = Color3.fromRGB(50, 55, 80),
-				Material = Enum.Material.Brick,
-				CanCollide = true,
-			})
-		end
-		MapUtil.Part({
-			Name = "GateArch",
-			Parent = gateFolder,
-			Size = Vector3.new(48, 4, 6),
-			CFrame = CFrame.new(0, 26, 175),
-			Color = Color3.fromRGB(80, 220, 255),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-		local arch = gateFolder:FindFirstChild("GateArch")
-		if arch and arch:IsA("BasePart") then
-			MapUtil.Label(arch, "SOUTHERN GATE — WELCOME TO EGG CITY", Color3.fromRGB(255, 230, 140), 4, 44)
-		end
-		MapUtil.Part({
-			Name = "GateRoad",
-			Parent = gateFolder,
-			Size = Vector3.new(24, 0.6, 40),
-			CFrame = CFrame.new(0, 0.9, 155),
-			Color = Color3.fromRGB(55, 55, 65),
-			Material = Enum.Material.Asphalt,
-			CanCollide = true,
-		})
-		local citySpawn = Instance.new("SpawnLocation")
-		citySpawn.Name = "CitySpawn"
-		citySpawn.Anchored = true
-		citySpawn.Duration = 0
-		citySpawn.Neutral = true
-		citySpawn.Enabled = true
-		citySpawn.Size = Vector3.new(10, 1, 10)
-		citySpawn.CFrame = CFrame.new(0, 2.5, 145)
-		citySpawn.Color = Color3.fromRGB(80, 200, 255)
-		citySpawn.Transparency = 0.4
-		citySpawn.Parent = gateFolder
-		MapUtil.Label(citySpawn, "ARRIVAL", Color3.fromRGB(120, 220, 255), 2, 28)
-	end)
-
-	phase("Phase 5d: Bulletin", function()
-		local plaza = staging:FindFirstChild("CentralPlaza")
-		if plaza then
-			local announce = MapUtil.Part({
-				Name = "AnnouncementBoard",
-				Parent = plaza,
-				Size = Vector3.new(22, 9, 1),
-				CFrame = CFrame.new(50, 8, 50),
-				Color = Color3.fromRGB(25, 30, 50),
-				CanCollide = true,
-			})
-			MapUtil.Label(announce, "CITY BULLETIN — Explore. Collect. Survive the night.", Color3.fromRGB(120, 220, 255), 5, 40)
-		end
 	end)
 
 	-- Guarantee shop / sell / nests / ground even if phases failed
 	ensureCorePlayable(staging, MapUtil)
 
-	phase("Phase 6: Lighting", function()
+	phase("Phase 6: Cozy night lighting", function()
 		setupLighting()
 	end)
 
-	phase("Phase 6b: Golden egg spot", function()
+	phase("Phase 6b: Daily golden egg pad (near shop, not plaza center)", function()
 		local interactive = staging:FindFirstChild("InteractiveObjects")
 		if interactive and not interactive:FindFirstChild("GoldenEggSpot") then
 			local goldenSpot = Instance.new("Part")
@@ -339,10 +287,10 @@ function WorldBuilder.Build()
 			goldenSpot.Anchored = true
 			goldenSpot.CanCollide = false
 			goldenSpot.Size = Vector3.new(6, 0.5, 6)
-			goldenSpot.CFrame = CFrame.new(0, 2.2, 0)
+			goldenSpot.CFrame = CFrame.new(-40, 2.2, -140)
 			goldenSpot.Color = GameInfo.Theme.Gold
 			goldenSpot.Material = Enum.Material.Neon
-			goldenSpot.Transparency = 0.5
+			goldenSpot.Transparency = 0.45
 			goldenSpot.Parent = interactive
 			goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 		end
@@ -422,38 +370,39 @@ function WorldBuilder.ApplyPhaseLighting(phase: string)
 		MapLife.ApplyNight(world, isNight)
 	end
 
+	local L = MasterLayout.Lighting
 	if isNight then
-		-- Readable night: still moody, fewer pitch-black blind spots
-		Lighting.ClockTime = 0.4
-		Lighting.Brightness = 0.85
-		Lighting.Ambient = Color3.fromRGB(55, 50, 75)
-		Lighting.OutdoorAmbient = Color3.fromRGB(70, 65, 95)
+		-- Readable cozy night — never pitch black
+		Lighting.ClockTime = L.ClockTime
+		Lighting.Brightness = L.Brightness
+		Lighting.Ambient = L.Ambient
+		Lighting.OutdoorAmbient = L.OutdoorAmbient
 		if atmosphere then
-			atmosphere.Density = 0.28
-			atmosphere.Color = Color3.fromRGB(70, 55, 95)
-			atmosphere.Haze = 0.9
+			atmosphere.Density = L.AtmosphereDensity
+			atmosphere.Color = L.AtmosphereColor
+			atmosphere.Haze = 0.45
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
-			cc.Saturation = 0.08
-			cc.Contrast = 0.1
-			cc.TintColor = Color3.fromRGB(210, 200, 230)
+			cc.Saturation = L.Saturation
+			cc.Contrast = L.Contrast
+			cc.TintColor = L.Tint
 		end
 	else
-		Lighting.ClockTime = 14.5
-		Lighting.Brightness = 2.35
-		Lighting.Ambient = Color3.fromRGB(100, 102, 110)
-		Lighting.OutdoorAmbient = Color3.fromRGB(120, 122, 128)
+		-- Soft dusk market (still branded “After Dark” but brighter)
+		Lighting.ClockTime = 17.5
+		Lighting.Brightness = 2.4
+		Lighting.Ambient = Color3.fromRGB(110, 105, 130)
+		Lighting.OutdoorAmbient = Color3.fromRGB(130, 125, 150)
 		if atmosphere then
 			atmosphere.Density = 0.18
-			atmosphere.Color = Color3.fromRGB(185, 200, 220)
-			atmosphere.Haze = 0.22
+			atmosphere.Color = Color3.fromRGB(160, 150, 200)
+			atmosphere.Haze = 0.25
 		end
 		if cc and cc:IsA("ColorCorrectionEffect") then
 			cc.Saturation = 0.06
 			cc.Contrast = 0.04
-			cc.TintColor = Color3.fromRGB(255, 252, 248)
+			cc.TintColor = Color3.fromRGB(255, 245, 255)
 		end
-		-- Clear event beam daytime
 		WorldBuilder.ApplyEventBeam(nil)
 	end
 end

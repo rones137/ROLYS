@@ -20,7 +20,7 @@ function MapBlackMarket.Build(world: Folder, interactive: Folder?)
 	folder.Parent = world
 
 	local y = -22
-	local cx, cz = 140, 30
+	local cx, cz = 250, 100
 
 	-- Main underground hall
 	MapUtil.Part({

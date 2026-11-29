@@ -18,7 +18,7 @@ function MapDistricts.BuildEmeraldGardens(world: Folder)
 	folder.Name = "EmeraldGardens"
 	folder.Parent = world
 
-	local cx, cz = -300, -220
+	local cx, cz = -450, -350
 
 	MapUtil.Part({
 		Name = "GardenFloor",
@@ -294,7 +294,7 @@ function MapDistricts.BuildHarbor(world: Folder)
 	folder.Name = "Harbor"
 	folder.Parent = world
 
-	local cx, cz = 300, 230
+	local cx, cz = 450, 350
 
 	MapUtil.Part({
 		Name = "Beach",
@@ -473,7 +473,7 @@ function MapDistricts.BuildCrystalCaverns(world: Folder)
 	folder.Name = "CrystalCaverns"
 	folder.Parent = world
 
-	local cx, cz = 270, -250
+	local cx, cz = 450, -350
 
 	-- Entrance pavilion (hollow — players walk through glow into caves)
 	MapUtil.Part({
@@ -635,7 +635,7 @@ function MapDistricts.BuildEventArena(world: Folder)
 	folder.Name = "EventArena"
 	folder.Parent = world
 
-	local cx, cz = -225, 220
+	local cx, cz = -450, 350
 
 	-- Arena floor
 	local segs = 24

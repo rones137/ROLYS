@@ -16,7 +16,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 	folder.Name = "SkyNest"
 	folder.Parent = world
 
-	local cx, cy, cz = 0, 70, -330
+	local cx, cy, cz = 0, 200, -500
 
 	-- Floating island body
 	MapUtil.Part({
@@ -253,7 +253,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		Name = "SkyLaunchPad",
 		Parent = folder,
 		Size = Vector3.new(16, 1.5, 16),
-		CFrame = CFrame.new(0, 1.5, -280),
+		CFrame = CFrame.new(0, 1.5, -320),
 		Color = GOLD,
 		Material = Enum.Material.Neon,
 		CanCollide = true,
@@ -285,7 +285,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
-			hrp.CFrame = CFrame.new(0, 5, -280)
+			hrp.CFrame = CFrame.new(0, 5, -320)
 		end
 	end)
 
@@ -346,7 +346,7 @@ function MapExtras.BuildSkyNest(world: Folder)
 		CanCollide = true,
 	})
 
-	MapUtil.SignPost(folder, CFrame.new(10, 1, -270), "SKY NEST ↑", GOLD)
+	MapUtil.SignPost(folder, CFrame.new(10, 1, -310), "SKY NEST ↑", GOLD)
 	return folder
 end
 

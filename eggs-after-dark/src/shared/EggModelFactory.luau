@@ -216,25 +216,37 @@ function EggModelFactory.Create(rarityId: string, mutationId: string?, value: nu
 	model.Name = rarity.Id .. "_" .. mutation.Id .. "_Egg"
 
 	local mat = MATERIAL_MAP[rarity.Material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+	-- Proper egg silhouette: wider lower body + mid + narrow tip (not a single ball)
 	local body = part({
 		Name = "EggBody",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(2.15, 2.75, 2.15),
+		Size = Vector3.new(2.35, 2.45, 2.35),
 		Color = rarity.Color,
 		Material = mat,
 		CastShadow = true,
 	})
 	model.PrimaryPart = body
 
+	local mid = part({
+		Name = "EggMid",
+		Parent = model,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2.0, 2.05, 2.0),
+		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.05),
+		Material = mat,
+		CFrame = body.CFrame * CFrame.new(0, 0.75, 0),
+	})
+	weld(body, mid)
+
 	local tip = part({
 		Name = "EggTip",
 		Parent = model,
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(1.45, 1.45, 1.45),
-		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.12),
+		Size = Vector3.new(1.35, 1.45, 1.35),
+		Color = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.14),
 		Material = mat,
-		CFrame = body.CFrame * CFrame.new(0, 0.85, 0),
+		CFrame = body.CFrame * CFrame.new(0, 1.55, 0),
 	})
 	weld(body, tip)
 
