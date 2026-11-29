@@ -132,6 +132,24 @@ function SecurityService.Lockdown(player: Player): (boolean, string?)
 	return true, "Locked"
 end
 
+function SecurityService.ComputePlotTier(profile: any): number
+	local upgrades = profile.Upgrades or {}
+	local score = (profile.Rebirths or 0) * 2
+	for _, v in upgrades do
+		if typeof(v) == "number" then
+			score += v
+		end
+	end
+	if score >= 10 then
+		return 4
+	elseif score >= 6 then
+		return 3
+	elseif score >= 3 then
+		return 2
+	end
+	return 1
+end
+
 function SecurityService.RefreshNestVisuals(player: Player)
 	local plot = PlotService.GetPlot(player)
 	local profile = PlayerService.GetProfile(player)
@@ -139,87 +157,14 @@ function SecurityService.RefreshNestVisuals(player: Player)
 		return
 	end
 
-	-- Plot tier cosmetics from total upgrade investment
-	local upgrades = profile.Upgrades or {}
-	local score = 0
-	for _, v in upgrades do
-		if typeof(v) == "number" then
-			score += v
-		end
-	end
-	local tier = if score >= 10 then 4 elseif score >= 6 then 3 elseif score >= 3 then 2 else 1
-	plot:SetAttribute("PlotTier", tier)
-	local oldTier = plot:FindFirstChild("TierDecor")
-	if oldTier then
-		oldTier:Destroy()
-	end
-	local tierFolder = Instance.new("Folder")
-	tierFolder.Name = "TierDecor"
-	tierFolder.Parent = plot
-	local pad = plot:FindFirstChild("NestPad")
-	if pad and pad:IsA("BasePart") then
-		if tier >= 2 then
-			local neon = Instance.new("Part")
-			neon.Name = "TierNeon"
-			neon.Anchored = true
-			neon.CanCollide = false
-			neon.Size = pad.Size + Vector3.new(2, 0, 2)
-			neon.CFrame = pad.CFrame * CFrame.new(0, 0.7, 0)
-			neon.Color = Color3.fromRGB(80, 220, 255)
-			neon.Material = Enum.Material.Neon
-			neon.Transparency = 0.55
-			neon.Parent = tierFolder
-		end
-		if tier >= 3 then
-			local gold = Instance.new("Part")
-			gold.Name = "TierGold"
-			gold.Anchored = true
-			gold.CanCollide = false
-			gold.Size = Vector3.new(8, 1, 8)
-			gold.CFrame = pad.CFrame * CFrame.new(0, 1.2, 0)
-			gold.Color = Color3.fromRGB(255, 200, 70)
-			gold.Material = Enum.Material.Neon
-			gold.Transparency = 0.35
-			gold.Parent = tierFolder
-		end
-		if tier >= 4 then
-			local crystal = Instance.new("Part")
-			crystal.Name = "TierCrystal"
-			crystal.Anchored = true
-			crystal.CanCollide = false
-			crystal.Size = Vector3.new(3, 12, 3)
-			crystal.CFrame = pad.CFrame * CFrame.new(18, 7, 0)
-			crystal.Color = Color3.fromRGB(160, 100, 255)
-			crystal.Material = Enum.Material.Neon
-			crystal.Parent = tierFolder
-			-- Mini dragon statue + floating pad
-			local dragon = Instance.new("Part")
-			dragon.Name = "TierDragon"
-			dragon.Anchored = true
-			dragon.CanCollide = false
-			dragon.Size = Vector3.new(6, 4, 10)
-			dragon.CFrame = pad.CFrame * CFrame.new(-18, 8, 0)
-			dragon.Color = Color3.fromRGB(80, 40, 120)
-			dragon.Material = Enum.Material.SmoothPlastic
-			dragon.Parent = tierFolder
-			local float = Instance.new("Part")
-			float.Name = "TierFloat"
-			float.Anchored = true
-			float.CanCollide = false
-			float.Size = Vector3.new(10, 1, 10)
-			float.CFrame = pad.CFrame * CFrame.new(0, 6, 12)
-			float.Color = Color3.fromRGB(120, 200, 255)
-			float.Material = Enum.Material.ForceField
-			float.Transparency = 0.4
-			float.Parent = tierFolder
-		end
-	end
+	local tier = SecurityService.ComputePlotTier(profile)
+	local MapPlots = require(script.Parent.MapPlots)
+	MapPlots.ApplyTier(plot, tier)
 
 	local mount = plot:FindFirstChild("SecurityMount")
 	if not mount then
 		return
 	end
-	-- clear old
 	for _, c in mount:GetChildren() do
 		if c.Name == "GuardChicken" or c.Name == "LaserViz" then
 			c:Destroy()

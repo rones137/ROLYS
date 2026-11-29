@@ -96,6 +96,32 @@ local function buildSkyAccess(w: Folder)
 		5,
 		48
 	)
+
+	-- Street life: vending machines + egg trash bins near plaza
+	for i, pos in {
+		Vector3.new(55, 2.5, -40),
+		Vector3.new(-55, 2.5, 40),
+		Vector3.new(40, 2.5, 55),
+	} do
+		local vend = MapUtil.Part({
+			Name = "VendingMachine",
+			Parent = folder,
+			Size = Vector3.new(3, 5, 2),
+			CFrame = CFrame.new(pos),
+			Color = Color3.fromRGB(40, 90, 120),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+		MapUtil.Label(vend, "EGG SODA", Color3.fromRGB(80, 220, 255), 3, 24)
+		MapUtil.Part({
+			Name = "EggTrashBin",
+			Parent = folder,
+			Size = Vector3.new(2.2, 2.8, 2.2),
+			CFrame = CFrame.new(pos + Vector3.new(4, -0.5, 0)),
+			Color = Color3.fromRGB(60, 70, 50),
+			CanCollide = true,
+		})
+	end
 end
 
 ----------------------------------------------------------------

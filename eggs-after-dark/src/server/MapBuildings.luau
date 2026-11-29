@@ -352,7 +352,44 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 	MapUtil.Label(emporium:FindFirstChild("HatchPreviewFloor") :: BasePart, "HATCH PREVIEW", GameInfo.Theme.Gold, 6, 32)
-	MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+	local previewEgg = MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+	previewEgg.Name = "HatchPreviewEgg"
+	task.spawn(function()
+		local body = previewEgg.PrimaryPart
+		while body and body.Parent do
+			body.CFrame = body.CFrame * CFrame.Angles(0, math.rad(2), 0)
+			local tip = previewEgg:FindFirstChild("Tip")
+			if tip and tip:IsA("BasePart") then
+				tip.CFrame = body.CFrame * CFrame.new(0, 0.9 * 1.6, 0)
+			end
+			task.wait(0.04)
+		end
+	end)
+	-- Hatch preview room walls so it reads as a real room
+	MapUtil.Part({
+		Name = "HatchPreviewWallL",
+		Parent = emporium,
+		Size = Vector3.new(0.6, 9, 14),
+		CFrame = empCF * CFrame.new(13, 5.5, -16),
+		Color = Color3.fromRGB(50, 60, 90),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewWallR",
+		Parent = emporium,
+		Size = Vector3.new(0.6, 9, 14),
+		CFrame = empCF * CFrame.new(31, 5.5, -16),
+		Color = Color3.fromRGB(50, 60, 90),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewCeiling",
+		Parent = emporium,
+		Size = Vector3.new(18, 0.5, 14),
+		CFrame = empCF * CFrame.new(22, 10, -16),
+		Color = Color3.fromRGB(40, 50, 80),
+		CanCollide = true,
+	})
 
 	-- Rare eggs locked case
 	local locked = MapUtil.Part({

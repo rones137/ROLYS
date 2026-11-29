@@ -55,6 +55,14 @@ function RebirthService.DoRebirth(player: Player): (boolean, string?)
 	PlayerService.SyncLeaderstats(player)
 	PlayerService.CheckAchievements(player)
 
+	-- Rebirths raise plot tier; refresh visuals after reset upgrades
+	local okSec, SecurityService = pcall(function()
+		return require(script.Parent.SecurityService)
+	end)
+	if okSec and SecurityService and SecurityService.RefreshNestVisuals then
+		SecurityService.RefreshNestVisuals(player)
+	end
+
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "rebirth",
 		text = player.DisplayName .. " went UNDERGROUND (Rebirth " .. profile.Rebirths .. ")!",

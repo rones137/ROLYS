@@ -8,6 +8,33 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 
 local EmporiumFX = {}
 
+local function makeEggPart(parent: Instance, cf: CFrame, color: Color3): Part
+	local egg = Instance.new("Part")
+	egg.Name = "PurchasedEggFX"
+	egg.Shape = Enum.PartType.Ball
+	-- Egg silhouette (taller than wide) — not a plain sphere
+	egg.Size = Vector3.new(2.0, 2.7, 2.0)
+	egg.Anchored = true
+	egg.CanCollide = false
+	egg.Color = color
+	egg.Material = Enum.Material.SmoothPlastic
+	egg.CFrame = cf
+	egg.Parent = parent
+
+	local tip = Instance.new("Part")
+	tip.Name = "PurchasedEggTip"
+	tip.Shape = Enum.PartType.Ball
+	tip.Size = Vector3.new(1.3, 1.3, 1.3)
+	tip.Anchored = true
+	tip.CanCollide = false
+	tip.Color = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	tip.Material = Enum.Material.SmoothPlastic
+	tip.CFrame = cf * CFrame.new(0, 0.95, 0)
+	tip.Parent = parent
+
+	return egg
+end
+
 function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3?)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
 	local emporium = world and world:FindFirstChild("EggEmporium", true)
@@ -20,16 +47,8 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	local mid = CFrame.new(0, 4, -107)
 	local finish = CFrame.new(10, 4, -100)
 
-	local egg = Instance.new("Part")
-	egg.Name = "PurchasedEggFX"
-	egg.Shape = Enum.PartType.Ball
-	egg.Size = Vector3.new(2.2, 2.8, 2.2)
-	egg.Anchored = true
-	egg.CanCollide = false
-	egg.Color = eggColor
-	egg.Material = Enum.Material.SmoothPlastic
-	egg.CFrame = start
-	egg.Parent = emporium
+	local egg = makeEggPart(emporium, start, eggColor)
+	local tip = emporium:FindFirstChild("PurchasedEggTip")
 
 	-- Flash lights
 	for _, d in emporium:GetDescendants() do
@@ -61,14 +80,23 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	end
 
 	TweenService:Create(egg, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = mid }):Play()
+	if tip and tip:IsA("BasePart") then
+		TweenService:Create(tip, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = mid * CFrame.new(0, 0.95, 0) }):Play()
+	end
 	task.delay(0.75, function()
 		if not egg.Parent then
 			return
 		end
 		TweenService:Create(egg, TweenInfo.new(0.55), { CFrame = finish }):Play()
+		if tip and tip.Parent and tip:IsA("BasePart") then
+			TweenService:Create(tip, TweenInfo.new(0.55), { CFrame = finish * CFrame.new(0, 0.95, 0) }):Play()
+		end
 		task.delay(0.6, function()
 			if egg.Parent then
 				egg:Destroy()
+			end
+			if tip and tip.Parent then
+				tip:Destroy()
 			end
 		end)
 	end)

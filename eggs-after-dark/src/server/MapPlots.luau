@@ -495,12 +495,264 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 		spawn.Transparency = 0.35
 		spawn.Parent = plot
 
-		-- Progression hooks (visual tiers applied later by systems)
-		plot:SetAttribute("PlotTier", 1)
+		-- Showcase tiers so empty city still reads beginner → monster
+		local showcaseTier = { 1, 2, 3, 4, 2, 3, 4, 1 }
+		local tier = showcaseTier[def.Id] or 1
 		plot:SetAttribute("PlotIndex", def.Id)
+		MapPlots.ApplyTier(plot, tier)
 	end
 
 	return plotsFolder
+end
+
+local TIER_NAMES = {
+	[1] = "STARTER NEST",
+	[2] = "NEON NEST",
+	[3] = "ROYAL NEST",
+	[4] = "DRAGON NEST",
+}
+
+local TIER_COLORS = {
+	[1] = Color3.fromRGB(200, 180, 140),
+	[2] = Color3.fromRGB(80, 220, 255),
+	[3] = Color3.fromRGB(255, 200, 70),
+	[4] = Color3.fromRGB(180, 100, 255),
+}
+
+-- Visually upgrade a plot (L1 wooden → L4 dragon). Safe to call repeatedly.
+function MapPlots.ApplyTier(plot: Folder, tier: number)
+	tier = math.clamp(math.floor(tier), 1, 4)
+	plot:SetAttribute("PlotTier", tier)
+
+	local old = plot:FindFirstChild("TierDecor")
+	if old then
+		old:Destroy()
+	end
+	local tierFolder = Instance.new("Folder")
+	tierFolder.Name = "TierDecor"
+	tierFolder.Parent = plot
+
+	local color = TIER_COLORS[tier]
+	local name = TIER_NAMES[tier]
+
+	-- Gate / arch color + tier banner
+	local arch = plot:FindFirstChild("GateArch")
+	if arch and arch:IsA("BasePart") then
+		arch.Color = color
+		arch.Material = Enum.Material.Neon
+		arch.Transparency = if tier >= 2 then 0.05 else 0.25
+	end
+	local banner = MapUtil.Part({
+		Name = "TierBanner",
+		Parent = tierFolder,
+		Size = Vector3.new(16, 2.2, 0.4),
+		CFrame = if arch and arch:IsA("BasePart") then arch.CFrame * CFrame.new(0, 3, 0) else CFrame.new(),
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(banner, name, color, 1.5, 36)
+
+	-- Fence material progression
+	local fenceColor = if tier >= 4
+		then Color3.fromRGB(90, 50, 140)
+		elseif tier >= 3 then Color3.fromRGB(180, 140, 50)
+		elseif tier >= 2 then Color3.fromRGB(60, 90, 120)
+		else WOOD
+	local fenceMat = if tier >= 3 then Enum.Material.Metal elseif tier >= 2 then Enum.Material.Metal else Enum.Material.Wood
+	for _, fname in { "FenceBack", "FenceL", "FenceR", "FenceFrontL", "FenceFrontR", "GatePostL", "GatePostR" } do
+		local f = plot:FindFirstChild(fname)
+		if f and f:IsA("BasePart") then
+			f.Color = fenceColor
+			f.Material = fenceMat
+			if tier >= 2 then
+				local targetH = if tier >= 4 then 7 elseif tier >= 3 then 5.5 else 4.5
+				f.Size = Vector3.new(f.Size.X, math.max(f.Size.Y, targetH), f.Size.Z)
+			end
+		end
+	end
+
+	-- House roof / trim upgrades
+	local house = plot:FindFirstChild("StarterHouse")
+	if house then
+		for _, child in house:GetChildren() do
+			if child.Name == "RoofL" or child.Name == "RoofR" then
+				if child:IsA("BasePart") then
+					child.Color = if tier >= 4
+						then Color3.fromRGB(120, 60, 180)
+						elseif tier >= 3 then Color3.fromRGB(200, 150, 40)
+						elseif tier >= 2 then Color3.fromRGB(40, 100, 140)
+						else Color3.fromRGB(180, 70, 70)
+				end
+			end
+		end
+		if tier >= 2 then
+			local floor = house:FindFirstChild("Floor")
+			if floor and floor:IsA("BasePart") then
+				MapUtil.Part({
+					Name = "HouseNeonTrim",
+					Parent = tierFolder,
+					Size = Vector3.new(26, 0.4, 26),
+					CFrame = floor.CFrame * CFrame.new(0, 10.5, 0),
+					Color = color,
+					Material = Enum.Material.Neon,
+					CanCollide = false,
+					Transparency = 0.3,
+				})
+			end
+		end
+	end
+
+	local pad = plot:FindFirstChild("NestPad")
+	if not (pad and pad:IsA("BasePart")) then
+		return
+	end
+
+	-- L2 Neon Nest — neon strips + automated incubator look
+	if tier >= 2 then
+		MapUtil.Part({
+			Name = "TierNeon",
+			Parent = tierFolder,
+			Size = pad.Size + Vector3.new(2, 0, 2),
+			CFrame = pad.CFrame * CFrame.new(0, 0.7, 0),
+			Color = CYAN,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.55,
+		})
+		for i = 1, 4 do
+			local a = (i / 4) * math.pi * 2
+			MapUtil.Part({
+				Name = "NeonStrip",
+				Parent = tierFolder,
+				Size = Vector3.new(18, 0.3, 0.6),
+				CFrame = pad.CFrame * CFrame.new(math.cos(a) * 20, 0.5, math.sin(a) * 16) * CFrame.Angles(0, -a, 0),
+				Color = CYAN,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+		local autoInc = MapUtil.Part({
+			Name = "AutoIncubator",
+			Parent = tierFolder,
+			Size = Vector3.new(5, 6, 5),
+			CFrame = pad.CFrame * CFrame.new(-22, 4, 10),
+			Color = Color3.fromRGB(30, 80, 100),
+			Material = Enum.Material.Glass,
+			Transparency = 0.25,
+			CanCollide = true,
+		})
+		MapUtil.Light(autoInc, CYAN, 1.8, 14)
+		MapUtil.Label(autoInc, "AUTO INCUBATOR", CYAN, 4, 26)
+	end
+
+	-- L3 Royal Nest — gold structures, larger capacity look, premium decor
+	if tier >= 3 then
+		MapUtil.Part({
+			Name = "TierGold",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 1.2, 10),
+			CFrame = pad.CFrame * CFrame.new(0, 1.2, 0),
+			Color = GOLD,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.3,
+		})
+		for i = 1, 4 do
+			local a = (i / 4) * math.pi * 2
+			MapUtil.Part({
+				Name = "GoldPillar",
+				Parent = tierFolder,
+				Size = Vector3.new(2, 10, 2),
+				CFrame = pad.CFrame * CFrame.new(math.cos(a) * 22, 6, math.sin(a) * 18),
+				Color = GOLD,
+				Material = Enum.Material.Metal,
+				CanCollide = true,
+			})
+		end
+		MapUtil.Part({
+			Name = "RoyalCanopy",
+			Parent = tierFolder,
+			Size = Vector3.new(20, 1, 16),
+			CFrame = pad.CFrame * CFrame.new(0, 12, 0),
+			Color = Color3.fromRGB(255, 220, 120),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.4,
+		})
+		-- Extra pedestals (visual capacity bump)
+		for i = 1, 4 do
+			MapUtil.Part({
+				Name = "ExtraPedestal",
+				Parent = tierFolder,
+				Size = Vector3.new(3, 1.5, 3),
+				CFrame = pad.CFrame * CFrame.new(-12 + i * 6, 1.2, 14),
+				Color = GOLD,
+				Material = Enum.Material.Marble,
+				CanCollide = true,
+			})
+		end
+	end
+
+	-- L4 Dragon Nest — floating pads, crystals, dragon statue
+	if tier >= 4 then
+		MapUtil.Part({
+			Name = "TierCrystal",
+			Parent = tierFolder,
+			Size = Vector3.new(3, 14, 3),
+			CFrame = pad.CFrame * CFrame.new(18, 8, 0),
+			Color = Color3.fromRGB(160, 100, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "TierCrystal2",
+			Parent = tierFolder,
+			Size = Vector3.new(2.5, 11, 2.5),
+			CFrame = pad.CFrame * CFrame.new(22, 7, 8),
+			Color = Color3.fromRGB(120, 200, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local dragon = MapUtil.Part({
+			Name = "TierDragon",
+			Parent = tierFolder,
+			Size = Vector3.new(8, 5, 14),
+			CFrame = pad.CFrame * CFrame.new(-20, 6, 0),
+			Color = Color3.fromRGB(70, 30, 110),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		MapUtil.Label(dragon, "DRAGON GUARDIAN", Color3.fromRGB(200, 140, 255), 5, 32)
+		MapUtil.Part({
+			Name = "DragonWingL",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 0.6, 6),
+			CFrame = pad.CFrame * CFrame.new(-26, 8, -4) * CFrame.Angles(0, 0, math.rad(25)),
+			Color = Color3.fromRGB(100, 50, 160),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "DragonWingR",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 0.6, 6),
+			CFrame = pad.CFrame * CFrame.new(-26, 8, 4) * CFrame.Angles(0, 0, math.rad(-25)),
+			Color = Color3.fromRGB(100, 50, 160),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "TierFloat",
+			Parent = tierFolder,
+			Size = Vector3.new(12, 1.2, 12),
+			CFrame = pad.CFrame * CFrame.new(0, 8, 14),
+			Color = Color3.fromRGB(120, 200, 255),
+			Material = Enum.Material.ForceField,
+			CanCollide = true,
+			Transparency = 0.35,
+		})
+		MapUtil.EggShape(tierFolder, pad.CFrame * CFrame.new(0, 11, 14), 1.4, Color3.fromRGB(200, 160, 255), GOLD)
+		MapUtil.Light(dragon, Color3.fromRGB(180, 100, 255), 2.5, 24)
+	end
 end
 
 return MapPlots

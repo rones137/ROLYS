@@ -51,6 +51,13 @@ local DEALS = {
 		Price = 60,
 		Kind = "tool",
 	},
+	{
+		Id = "IllegalMutation",
+		DisplayName = "Illegal Mutation Shot",
+		Price = 200,
+		Kind = "mutation",
+		MutationLuck = 3,
+	},
 }
 
 function BlackMarketService.GetDeals()
@@ -120,6 +127,28 @@ function BlackMarketService.Buy(player: Player, dealId: string): (boolean, strin
 		-- Shorter frying pan cooldown via attribute
 		player:SetAttribute("NightPanUntil", workspace:GetServerTimeNow() + 60)
 		return true, "Shadow Pan charged for 60s (faster swings)"
+	elseif deal.Kind == "mutation" then
+		local plot = PlotService.GetPlot(player)
+		if not plot then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Claim a nest first"
+		end
+		-- Risky: random egg with boosted mutation, or get burned
+		if math.random() < 0.25 then
+			return true, "Illegal mutator backfired — Vex kept your cash."
+		end
+		local rarities = { "Rare", "Epic", "Legendary" }
+		local rarityId = rarities[math.random(1, #rarities)]
+		local mutationId = Mutations.Roll(nil, deal.MutationLuck or 3)
+		local rarity = GameInfo.GetRarity(rarityId)
+		local mutation = Mutations.Get(mutationId)
+		local value = math.floor(rarity.BaseValue * mutation.Multiplier * 1.2)
+		local egg = EggService.CreateEggOnPlot(plot, rarityId, mutationId, value)
+		if not egg then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Nest full"
+		end
+		return true, "Illegal mutation succeeded: " .. rarity.DisplayName .. " (" .. mutationId .. ")"
 	end
 	return false, "Deal failed"
 end

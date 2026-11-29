@@ -120,6 +120,10 @@ function MapBlackMarket.Build(world: Folder, interactive: Folder?)
 	})
 	MapUtil.Label(illegal, "ILLEGAL MUTATOR", RED, 7, 32)
 	MapUtil.Light(illegal, RED, 2, 20)
+	illegal:SetAttribute("Interact", "BlackMarket")
+	illegal:SetAttribute("NightOnly", true)
+	illegal:SetAttribute("DealHint", "IllegalMutation")
+	MapUtil.Prompt(illegal, "OpenBlackMarketPrompt", "Risk It", "Illegal Mutator", 12)
 
 	-- Questionable NPC
 	local npc = Instance.new("Model")

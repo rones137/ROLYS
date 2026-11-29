@@ -470,6 +470,43 @@ function MapLife.ApplyNight(world: Folder, isNight: boolean)
 			end)
 		end
 	end
+
+	-- Ground fog rolls in at night
+	local fog = life:FindFirstChild("GroundFog")
+	if not fog then
+		fog = Instance.new("Part")
+		fog.Name = "GroundFog"
+		fog.Anchored = true
+		fog.CanCollide = false
+		fog.Size = Vector3.new(1, 1, 1)
+		fog.Transparency = 1
+		fog.CFrame = CFrame.new(0, 2, 0)
+		fog.Parent = life
+		local att = Instance.new("Attachment")
+		att.Parent = fog
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "FogParticles"
+		pe.Rate = 0
+		pe.Lifetime = NumberRange.new(4, 7)
+		pe.Speed = NumberRange.new(0.5, 1.5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 8),
+			NumberSequenceKeypoint.new(1, 18),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Color = ColorSequence.new(Color3.fromRGB(80, 50, 120))
+		pe.LightEmission = 0.15
+		pe.Parent = att
+	end
+	local pe = fog:FindFirstChild("FogParticles", true)
+	if pe and pe:IsA("ParticleEmitter") then
+		pe.Enabled = isNight
+		pe.Rate = if isNight then 12 else 0
+	end
 end
 
 function MapLife.ApplyEventBeam(world: Folder, color: Color3?)

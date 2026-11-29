@@ -122,6 +122,16 @@ function PlotService.Release(player: Player)
 	end
 	updateNestLabel(plot, nil)
 	plot:SetAttribute("LockdownUntil", 0)
+	-- Restore showcase tier so empty nests still advertise progression
+	local idx = plot:GetAttribute("PlotIndex")
+	local showcase = { 1, 2, 3, 4, 2, 3, 4, 1 }
+	local tier = if typeof(idx) == "number" then showcase[idx] or 1 else 1
+	local ok, MapPlots = pcall(function()
+		return require(script.Parent.MapPlots)
+	end)
+	if ok and MapPlots and MapPlots.ApplyTier then
+		MapPlots.ApplyTier(plot, tier)
+	end
 	playerToPlot[player] = nil
 end
 

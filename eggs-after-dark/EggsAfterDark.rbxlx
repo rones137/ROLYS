@@ -546,7 +546,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "2.2.1",
+	Version = "2.3.0",
 	SchemaVersion = 1,
 
 	-- Cycle (seconds)
@@ -1313,6 +1313,13 @@ local DEALS = {
 		Price = 60,
 		Kind = "tool",
 	},
+	{
+		Id = "IllegalMutation",
+		DisplayName = "Illegal Mutation Shot",
+		Price = 200,
+		Kind = "mutation",
+		MutationLuck = 3,
+	},
 }
 
 function BlackMarketService.GetDeals()
@@ -1382,6 +1389,28 @@ function BlackMarketService.Buy(player: Player, dealId: string): (boolean, strin
 		-- Shorter frying pan cooldown via attribute
 		player:SetAttribute("NightPanUntil", workspace:GetServerTimeNow() + 60)
 		return true, "Shadow Pan charged for 60s (faster swings)"
+	elseif deal.Kind == "mutation" then
+		local plot = PlotService.GetPlot(player)
+		if not plot then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Claim a nest first"
+		end
+		-- Risky: random egg with boosted mutation, or get burned
+		if math.random() < 0.25 then
+			return true, "Illegal mutator backfired — Vex kept your cash."
+		end
+		local rarities = { "Rare", "Epic", "Legendary" }
+		local rarityId = rarities[math.random(1, #rarities)]
+		local mutationId = Mutations.Roll(nil, deal.MutationLuck or 3)
+		local rarity = GameInfo.GetRarity(rarityId)
+		local mutation = Mutations.Get(mutationId)
+		local value = math.floor(rarity.BaseValue * mutation.Multiplier * 1.2)
+		local egg = EggService.CreateEggOnPlot(plot, rarityId, mutationId, value)
+		if not egg then
+			PlayerService.AddCash(player, deal.Price)
+			return false, "Nest full"
+		end
+		return true, "Illegal mutation succeeded: " .. rarity.DisplayName .. " (" .. mutationId .. ")"
 	end
 	return false, "Deal failed"
 end
@@ -1507,6 +1536,32 @@ local function buildSkyAccess(w: Folder)
 		5,
 		48
 	)
+
+	-- Street life: vending machines + egg trash bins near plaza
+	for i, pos in {
+		Vector3.new(55, 2.5, -40),
+		Vector3.new(-55, 2.5, 40),
+		Vector3.new(40, 2.5, 55),
+	} do
+		local vend = MapUtil.Part({
+			Name = "VendingMachine",
+			Parent = folder,
+			Size = Vector3.new(3, 5, 2),
+			CFrame = CFrame.new(pos),
+			Color = Color3.fromRGB(40, 90, 120),
+			Material = Enum.Material.Metal,
+			CanCollide = true,
+		})
+		MapUtil.Label(vend, "EGG SODA", Color3.fromRGB(80, 220, 255), 3, 24)
+		MapUtil.Part({
+			Name = "EggTrashBin",
+			Parent = folder,
+			Size = Vector3.new(2.2, 2.8, 2.2),
+			CFrame = CFrame.new(pos + Vector3.new(4, -0.5, 0)),
+			Color = Color3.fromRGB(60, 70, 50),
+			CanCollide = true,
+		})
+	end
 end
 
 ----------------------------------------------------------------
@@ -2866,6 +2921,33 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 
 local EmporiumFX = {}
 
+local function makeEggPart(parent: Instance, cf: CFrame, color: Color3): Part
+	local egg = Instance.new("Part")
+	egg.Name = "PurchasedEggFX"
+	egg.Shape = Enum.PartType.Ball
+	-- Egg silhouette (taller than wide) — not a plain sphere
+	egg.Size = Vector3.new(2.0, 2.7, 2.0)
+	egg.Anchored = true
+	egg.CanCollide = false
+	egg.Color = color
+	egg.Material = Enum.Material.SmoothPlastic
+	egg.CFrame = cf
+	egg.Parent = parent
+
+	local tip = Instance.new("Part")
+	tip.Name = "PurchasedEggTip"
+	tip.Shape = Enum.PartType.Ball
+	tip.Size = Vector3.new(1.3, 1.3, 1.3)
+	tip.Anchored = true
+	tip.CanCollide = false
+	tip.Color = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	tip.Material = Enum.Material.SmoothPlastic
+	tip.CFrame = cf * CFrame.new(0, 0.95, 0)
+	tip.Parent = parent
+
+	return egg
+end
+
 function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3?)
 	local world = Workspace:FindFirstChild("EggsAfterDarkWorld")
 	local emporium = world and world:FindFirstChild("EggEmporium", true)
@@ -2878,16 +2960,8 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	local mid = CFrame.new(0, 4, -107)
 	local finish = CFrame.new(10, 4, -100)
 
-	local egg = Instance.new("Part")
-	egg.Name = "PurchasedEggFX"
-	egg.Shape = Enum.PartType.Ball
-	egg.Size = Vector3.new(2.2, 2.8, 2.2)
-	egg.Anchored = true
-	egg.CanCollide = false
-	egg.Color = eggColor
-	egg.Material = Enum.Material.SmoothPlastic
-	egg.CFrame = start
-	egg.Parent = emporium
+	local egg = makeEggPart(emporium, start, eggColor)
+	local tip = emporium:FindFirstChild("PurchasedEggTip")
 
 	-- Flash lights
 	for _, d in emporium:GetDescendants() do
@@ -2919,14 +2993,23 @@ function EmporiumFX.PlayPurchase(player: Player, rarityId: string, color: Color3
 	end
 
 	TweenService:Create(egg, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = mid }):Play()
+	if tip and tip:IsA("BasePart") then
+		TweenService:Create(tip, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = mid * CFrame.new(0, 0.95, 0) }):Play()
+	end
 	task.delay(0.75, function()
 		if not egg.Parent then
 			return
 		end
 		TweenService:Create(egg, TweenInfo.new(0.55), { CFrame = finish }):Play()
+		if tip and tip.Parent and tip:IsA("BasePart") then
+			TweenService:Create(tip, TweenInfo.new(0.55), { CFrame = finish * CFrame.new(0, 0.95, 0) }):Play()
+		end
 		task.delay(0.6, function()
 			if egg.Parent then
 				egg:Destroy()
+			end
+			if tip and tip.Parent then
+				tip:Destroy()
 			end
 		end)
 	end)
@@ -3951,6 +4034,10 @@ function MapBlackMarket.Build(world: Folder, interactive: Folder?)
 	})
 	MapUtil.Label(illegal, "ILLEGAL MUTATOR", RED, 7, 32)
 	MapUtil.Light(illegal, RED, 2, 20)
+	illegal:SetAttribute("Interact", "BlackMarket")
+	illegal:SetAttribute("NightOnly", true)
+	illegal:SetAttribute("DealHint", "IllegalMutation")
+	MapUtil.Prompt(illegal, "OpenBlackMarketPrompt", "Risk It", "Illegal Mutator", 12)
 
 	-- Questionable NPC
 	local npc = Instance.new("Model")
@@ -4486,7 +4573,44 @@ function MapBuildings.Build(world: Folder)
 		CanCollide = false,
 	})
 	MapUtil.Label(emporium:FindFirstChild("HatchPreviewFloor") :: BasePart, "HATCH PREVIEW", GameInfo.Theme.Gold, 6, 32)
-	MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+	local previewEgg = MapUtil.EggShape(emporium, empCF * CFrame.new(22, 4, -16), 1.6, Color3.fromRGB(255, 200, 120))
+	previewEgg.Name = "HatchPreviewEgg"
+	task.spawn(function()
+		local body = previewEgg.PrimaryPart
+		while body and body.Parent do
+			body.CFrame = body.CFrame * CFrame.Angles(0, math.rad(2), 0)
+			local tip = previewEgg:FindFirstChild("Tip")
+			if tip and tip:IsA("BasePart") then
+				tip.CFrame = body.CFrame * CFrame.new(0, 0.9 * 1.6, 0)
+			end
+			task.wait(0.04)
+		end
+	end)
+	-- Hatch preview room walls so it reads as a real room
+	MapUtil.Part({
+		Name = "HatchPreviewWallL",
+		Parent = emporium,
+		Size = Vector3.new(0.6, 9, 14),
+		CFrame = empCF * CFrame.new(13, 5.5, -16),
+		Color = Color3.fromRGB(50, 60, 90),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewWallR",
+		Parent = emporium,
+		Size = Vector3.new(0.6, 9, 14),
+		CFrame = empCF * CFrame.new(31, 5.5, -16),
+		Color = Color3.fromRGB(50, 60, 90),
+		CanCollide = true,
+	})
+	MapUtil.Part({
+		Name = "HatchPreviewCeiling",
+		Parent = emporium,
+		Size = Vector3.new(18, 0.5, 14),
+		CFrame = empCF * CFrame.new(22, 10, -16),
+		Color = Color3.fromRGB(40, 50, 80),
+		CanCollide = true,
+	})
 
 	-- Rare eggs locked case
 	local locked = MapUtil.Part({
@@ -6881,6 +7005,43 @@ function MapLife.ApplyNight(world: Folder, isNight: boolean)
 			end)
 		end
 	end
+
+	-- Ground fog rolls in at night
+	local fog = life:FindFirstChild("GroundFog")
+	if not fog then
+		fog = Instance.new("Part")
+		fog.Name = "GroundFog"
+		fog.Anchored = true
+		fog.CanCollide = false
+		fog.Size = Vector3.new(1, 1, 1)
+		fog.Transparency = 1
+		fog.CFrame = CFrame.new(0, 2, 0)
+		fog.Parent = life
+		local att = Instance.new("Attachment")
+		att.Parent = fog
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "FogParticles"
+		pe.Rate = 0
+		pe.Lifetime = NumberRange.new(4, 7)
+		pe.Speed = NumberRange.new(0.5, 1.5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 8),
+			NumberSequenceKeypoint.new(1, 18),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Color = ColorSequence.new(Color3.fromRGB(80, 50, 120))
+		pe.LightEmission = 0.15
+		pe.Parent = att
+	end
+	local pe = fog:FindFirstChild("FogParticles", true)
+	if pe and pe:IsA("ParticleEmitter") then
+		pe.Enabled = isNight
+		pe.Rate = if isNight then 12 else 0
+	end
 end
 
 function MapLife.ApplyEventBeam(world: Folder, color: Color3?)
@@ -7806,12 +7967,264 @@ function MapPlots.Build(world: Folder, roads: Folder?)
 		spawn.Transparency = 0.35
 		spawn.Parent = plot
 
-		-- Progression hooks (visual tiers applied later by systems)
-		plot:SetAttribute("PlotTier", 1)
+		-- Showcase tiers so empty city still reads beginner → monster
+		local showcaseTier = { 1, 2, 3, 4, 2, 3, 4, 1 }
+		local tier = showcaseTier[def.Id] or 1
 		plot:SetAttribute("PlotIndex", def.Id)
+		MapPlots.ApplyTier(plot, tier)
 	end
 
 	return plotsFolder
+end
+
+local TIER_NAMES = {
+	[1] = "STARTER NEST",
+	[2] = "NEON NEST",
+	[3] = "ROYAL NEST",
+	[4] = "DRAGON NEST",
+}
+
+local TIER_COLORS = {
+	[1] = Color3.fromRGB(200, 180, 140),
+	[2] = Color3.fromRGB(80, 220, 255),
+	[3] = Color3.fromRGB(255, 200, 70),
+	[4] = Color3.fromRGB(180, 100, 255),
+}
+
+-- Visually upgrade a plot (L1 wooden → L4 dragon). Safe to call repeatedly.
+function MapPlots.ApplyTier(plot: Folder, tier: number)
+	tier = math.clamp(math.floor(tier), 1, 4)
+	plot:SetAttribute("PlotTier", tier)
+
+	local old = plot:FindFirstChild("TierDecor")
+	if old then
+		old:Destroy()
+	end
+	local tierFolder = Instance.new("Folder")
+	tierFolder.Name = "TierDecor"
+	tierFolder.Parent = plot
+
+	local color = TIER_COLORS[tier]
+	local name = TIER_NAMES[tier]
+
+	-- Gate / arch color + tier banner
+	local arch = plot:FindFirstChild("GateArch")
+	if arch and arch:IsA("BasePart") then
+		arch.Color = color
+		arch.Material = Enum.Material.Neon
+		arch.Transparency = if tier >= 2 then 0.05 else 0.25
+	end
+	local banner = MapUtil.Part({
+		Name = "TierBanner",
+		Parent = tierFolder,
+		Size = Vector3.new(16, 2.2, 0.4),
+		CFrame = if arch and arch:IsA("BasePart") then arch.CFrame * CFrame.new(0, 3, 0) else CFrame.new(),
+		Color = color,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	MapUtil.Label(banner, name, color, 1.5, 36)
+
+	-- Fence material progression
+	local fenceColor = if tier >= 4
+		then Color3.fromRGB(90, 50, 140)
+		elseif tier >= 3 then Color3.fromRGB(180, 140, 50)
+		elseif tier >= 2 then Color3.fromRGB(60, 90, 120)
+		else WOOD
+	local fenceMat = if tier >= 3 then Enum.Material.Metal elseif tier >= 2 then Enum.Material.Metal else Enum.Material.Wood
+	for _, fname in { "FenceBack", "FenceL", "FenceR", "FenceFrontL", "FenceFrontR", "GatePostL", "GatePostR" } do
+		local f = plot:FindFirstChild(fname)
+		if f and f:IsA("BasePart") then
+			f.Color = fenceColor
+			f.Material = fenceMat
+			if tier >= 2 then
+				local targetH = if tier >= 4 then 7 elseif tier >= 3 then 5.5 else 4.5
+				f.Size = Vector3.new(f.Size.X, math.max(f.Size.Y, targetH), f.Size.Z)
+			end
+		end
+	end
+
+	-- House roof / trim upgrades
+	local house = plot:FindFirstChild("StarterHouse")
+	if house then
+		for _, child in house:GetChildren() do
+			if child.Name == "RoofL" or child.Name == "RoofR" then
+				if child:IsA("BasePart") then
+					child.Color = if tier >= 4
+						then Color3.fromRGB(120, 60, 180)
+						elseif tier >= 3 then Color3.fromRGB(200, 150, 40)
+						elseif tier >= 2 then Color3.fromRGB(40, 100, 140)
+						else Color3.fromRGB(180, 70, 70)
+				end
+			end
+		end
+		if tier >= 2 then
+			local floor = house:FindFirstChild("Floor")
+			if floor and floor:IsA("BasePart") then
+				MapUtil.Part({
+					Name = "HouseNeonTrim",
+					Parent = tierFolder,
+					Size = Vector3.new(26, 0.4, 26),
+					CFrame = floor.CFrame * CFrame.new(0, 10.5, 0),
+					Color = color,
+					Material = Enum.Material.Neon,
+					CanCollide = false,
+					Transparency = 0.3,
+				})
+			end
+		end
+	end
+
+	local pad = plot:FindFirstChild("NestPad")
+	if not (pad and pad:IsA("BasePart")) then
+		return
+	end
+
+	-- L2 Neon Nest — neon strips + automated incubator look
+	if tier >= 2 then
+		MapUtil.Part({
+			Name = "TierNeon",
+			Parent = tierFolder,
+			Size = pad.Size + Vector3.new(2, 0, 2),
+			CFrame = pad.CFrame * CFrame.new(0, 0.7, 0),
+			Color = CYAN,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.55,
+		})
+		for i = 1, 4 do
+			local a = (i / 4) * math.pi * 2
+			MapUtil.Part({
+				Name = "NeonStrip",
+				Parent = tierFolder,
+				Size = Vector3.new(18, 0.3, 0.6),
+				CFrame = pad.CFrame * CFrame.new(math.cos(a) * 20, 0.5, math.sin(a) * 16) * CFrame.Angles(0, -a, 0),
+				Color = CYAN,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		end
+		local autoInc = MapUtil.Part({
+			Name = "AutoIncubator",
+			Parent = tierFolder,
+			Size = Vector3.new(5, 6, 5),
+			CFrame = pad.CFrame * CFrame.new(-22, 4, 10),
+			Color = Color3.fromRGB(30, 80, 100),
+			Material = Enum.Material.Glass,
+			Transparency = 0.25,
+			CanCollide = true,
+		})
+		MapUtil.Light(autoInc, CYAN, 1.8, 14)
+		MapUtil.Label(autoInc, "AUTO INCUBATOR", CYAN, 4, 26)
+	end
+
+	-- L3 Royal Nest — gold structures, larger capacity look, premium decor
+	if tier >= 3 then
+		MapUtil.Part({
+			Name = "TierGold",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 1.2, 10),
+			CFrame = pad.CFrame * CFrame.new(0, 1.2, 0),
+			Color = GOLD,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.3,
+		})
+		for i = 1, 4 do
+			local a = (i / 4) * math.pi * 2
+			MapUtil.Part({
+				Name = "GoldPillar",
+				Parent = tierFolder,
+				Size = Vector3.new(2, 10, 2),
+				CFrame = pad.CFrame * CFrame.new(math.cos(a) * 22, 6, math.sin(a) * 18),
+				Color = GOLD,
+				Material = Enum.Material.Metal,
+				CanCollide = true,
+			})
+		end
+		MapUtil.Part({
+			Name = "RoyalCanopy",
+			Parent = tierFolder,
+			Size = Vector3.new(20, 1, 16),
+			CFrame = pad.CFrame * CFrame.new(0, 12, 0),
+			Color = Color3.fromRGB(255, 220, 120),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 0.4,
+		})
+		-- Extra pedestals (visual capacity bump)
+		for i = 1, 4 do
+			MapUtil.Part({
+				Name = "ExtraPedestal",
+				Parent = tierFolder,
+				Size = Vector3.new(3, 1.5, 3),
+				CFrame = pad.CFrame * CFrame.new(-12 + i * 6, 1.2, 14),
+				Color = GOLD,
+				Material = Enum.Material.Marble,
+				CanCollide = true,
+			})
+		end
+	end
+
+	-- L4 Dragon Nest — floating pads, crystals, dragon statue
+	if tier >= 4 then
+		MapUtil.Part({
+			Name = "TierCrystal",
+			Parent = tierFolder,
+			Size = Vector3.new(3, 14, 3),
+			CFrame = pad.CFrame * CFrame.new(18, 8, 0),
+			Color = Color3.fromRGB(160, 100, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "TierCrystal2",
+			Parent = tierFolder,
+			Size = Vector3.new(2.5, 11, 2.5),
+			CFrame = pad.CFrame * CFrame.new(22, 7, 8),
+			Color = Color3.fromRGB(120, 200, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local dragon = MapUtil.Part({
+			Name = "TierDragon",
+			Parent = tierFolder,
+			Size = Vector3.new(8, 5, 14),
+			CFrame = pad.CFrame * CFrame.new(-20, 6, 0),
+			Color = Color3.fromRGB(70, 30, 110),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		MapUtil.Label(dragon, "DRAGON GUARDIAN", Color3.fromRGB(200, 140, 255), 5, 32)
+		MapUtil.Part({
+			Name = "DragonWingL",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 0.6, 6),
+			CFrame = pad.CFrame * CFrame.new(-26, 8, -4) * CFrame.Angles(0, 0, math.rad(25)),
+			Color = Color3.fromRGB(100, 50, 160),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "DragonWingR",
+			Parent = tierFolder,
+			Size = Vector3.new(10, 0.6, 6),
+			CFrame = pad.CFrame * CFrame.new(-26, 8, 4) * CFrame.Angles(0, 0, math.rad(-25)),
+			Color = Color3.fromRGB(100, 50, 160),
+			CanCollide = false,
+		})
+		MapUtil.Part({
+			Name = "TierFloat",
+			Parent = tierFolder,
+			Size = Vector3.new(12, 1.2, 12),
+			CFrame = pad.CFrame * CFrame.new(0, 8, 14),
+			Color = Color3.fromRGB(120, 200, 255),
+			Material = Enum.Material.ForceField,
+			CanCollide = true,
+			Transparency = 0.35,
+		})
+		MapUtil.EggShape(tierFolder, pad.CFrame * CFrame.new(0, 11, 14), 1.4, Color3.fromRGB(200, 160, 255), GOLD)
+		MapUtil.Light(dragon, Color3.fromRGB(180, 100, 255), 2.5, 24)
+	end
 end
 
 return MapPlots
@@ -8438,6 +8851,16 @@ function PlotService.Release(player: Player)
 	end
 	updateNestLabel(plot, nil)
 	plot:SetAttribute("LockdownUntil", 0)
+	-- Restore showcase tier so empty nests still advertise progression
+	local idx = plot:GetAttribute("PlotIndex")
+	local showcase = { 1, 2, 3, 4, 2, 3, 4, 1 }
+	local tier = if typeof(idx) == "number" then showcase[idx] or 1 else 1
+	local ok, MapPlots = pcall(function()
+		return require(script.Parent.MapPlots)
+	end)
+	if ok and MapPlots and MapPlots.ApplyTier then
+		MapPlots.ApplyTier(plot, tier)
+	end
 	playerToPlot[player] = nil
 end
 
@@ -8674,6 +9097,14 @@ function RebirthService.DoRebirth(player: Player): (boolean, string?)
 	PlayerService.AddCash(player, GameInfo.StartingCash)
 	PlayerService.SyncLeaderstats(player)
 	PlayerService.CheckAchievements(player)
+
+	-- Rebirths raise plot tier; refresh visuals after reset upgrades
+	local okSec, SecurityService = pcall(function()
+		return require(script.Parent.SecurityService)
+	end)
+	if okSec and SecurityService and SecurityService.RefreshNestVisuals then
+		SecurityService.RefreshNestVisuals(player)
+	end
 
 	Remotes.Event("Announcement"):FireAllClients({
 		kind = "rebirth",
@@ -9026,6 +9457,24 @@ function SecurityService.Lockdown(player: Player): (boolean, string?)
 	return true, "Locked"
 end
 
+function SecurityService.ComputePlotTier(profile: any): number
+	local upgrades = profile.Upgrades or {}
+	local score = (profile.Rebirths or 0) * 2
+	for _, v in upgrades do
+		if typeof(v) == "number" then
+			score += v
+		end
+	end
+	if score >= 10 then
+		return 4
+	elseif score >= 6 then
+		return 3
+	elseif score >= 3 then
+		return 2
+	end
+	return 1
+end
+
 function SecurityService.RefreshNestVisuals(player: Player)
 	local plot = PlotService.GetPlot(player)
 	local profile = PlayerService.GetProfile(player)
@@ -9033,87 +9482,14 @@ function SecurityService.RefreshNestVisuals(player: Player)
 		return
 	end
 
-	-- Plot tier cosmetics from total upgrade investment
-	local upgrades = profile.Upgrades or {}
-	local score = 0
-	for _, v in upgrades do
-		if typeof(v) == "number" then
-			score += v
-		end
-	end
-	local tier = if score >= 10 then 4 elseif score >= 6 then 3 elseif score >= 3 then 2 else 1
-	plot:SetAttribute("PlotTier", tier)
-	local oldTier = plot:FindFirstChild("TierDecor")
-	if oldTier then
-		oldTier:Destroy()
-	end
-	local tierFolder = Instance.new("Folder")
-	tierFolder.Name = "TierDecor"
-	tierFolder.Parent = plot
-	local pad = plot:FindFirstChild("NestPad")
-	if pad and pad:IsA("BasePart") then
-		if tier >= 2 then
-			local neon = Instance.new("Part")
-			neon.Name = "TierNeon"
-			neon.Anchored = true
-			neon.CanCollide = false
-			neon.Size = pad.Size + Vector3.new(2, 0, 2)
-			neon.CFrame = pad.CFrame * CFrame.new(0, 0.7, 0)
-			neon.Color = Color3.fromRGB(80, 220, 255)
-			neon.Material = Enum.Material.Neon
-			neon.Transparency = 0.55
-			neon.Parent = tierFolder
-		end
-		if tier >= 3 then
-			local gold = Instance.new("Part")
-			gold.Name = "TierGold"
-			gold.Anchored = true
-			gold.CanCollide = false
-			gold.Size = Vector3.new(8, 1, 8)
-			gold.CFrame = pad.CFrame * CFrame.new(0, 1.2, 0)
-			gold.Color = Color3.fromRGB(255, 200, 70)
-			gold.Material = Enum.Material.Neon
-			gold.Transparency = 0.35
-			gold.Parent = tierFolder
-		end
-		if tier >= 4 then
-			local crystal = Instance.new("Part")
-			crystal.Name = "TierCrystal"
-			crystal.Anchored = true
-			crystal.CanCollide = false
-			crystal.Size = Vector3.new(3, 12, 3)
-			crystal.CFrame = pad.CFrame * CFrame.new(18, 7, 0)
-			crystal.Color = Color3.fromRGB(160, 100, 255)
-			crystal.Material = Enum.Material.Neon
-			crystal.Parent = tierFolder
-			-- Mini dragon statue + floating pad
-			local dragon = Instance.new("Part")
-			dragon.Name = "TierDragon"
-			dragon.Anchored = true
-			dragon.CanCollide = false
-			dragon.Size = Vector3.new(6, 4, 10)
-			dragon.CFrame = pad.CFrame * CFrame.new(-18, 8, 0)
-			dragon.Color = Color3.fromRGB(80, 40, 120)
-			dragon.Material = Enum.Material.SmoothPlastic
-			dragon.Parent = tierFolder
-			local float = Instance.new("Part")
-			float.Name = "TierFloat"
-			float.Anchored = true
-			float.CanCollide = false
-			float.Size = Vector3.new(10, 1, 10)
-			float.CFrame = pad.CFrame * CFrame.new(0, 6, 12)
-			float.Color = Color3.fromRGB(120, 200, 255)
-			float.Material = Enum.Material.ForceField
-			float.Transparency = 0.4
-			float.Parent = tierFolder
-		end
-	end
+	local tier = SecurityService.ComputePlotTier(profile)
+	local MapPlots = require(script.Parent.MapPlots)
+	MapPlots.ApplyTier(plot, tier)
 
 	local mount = plot:FindFirstChild("SecurityMount")
 	if not mount then
 		return
 	end
-	-- clear old
 	for _, c in mount:GetChildren() do
 		if c.Name == "GuardChicken" or c.Name == "LaserViz" then
 			c:Destroy()
@@ -9751,7 +10127,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 4)
+	world:SetAttribute("MapVersion", 5)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)
@@ -10891,6 +11267,7 @@ function ShopUI.Start(hud)
 		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
 		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
 		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
+		{ Id = "IllegalMutation", Text = "Illegal Mutation Shot  $200", Color = Color3.fromRGB(255, 80, 100) },
 	}
 	for i, deal in deals do
 		local btn = Instance.new("TextButton")

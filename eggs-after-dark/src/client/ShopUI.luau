@@ -185,6 +185,7 @@ function ShopUI.Start(hud)
 		{ Id = "SpeedBuff", Text = "Night Speed Shot  $80", Color = Color3.fromRGB(80, 255, 160) },
 		{ Id = "MysteryBox", Text = "Mystery Box  $120", Color = Color3.fromRGB(200, 100, 255) },
 		{ Id = "NightPan", Text = "Shadow Pan Charge  $60", Color = Color3.fromRGB(100, 180, 255) },
+		{ Id = "IllegalMutation", Text = "Illegal Mutation Shot  $200", Color = Color3.fromRGB(255, 80, 100) },
 	}
 	for i, deal in deals do
 		local btn = Instance.new("TextButton")
