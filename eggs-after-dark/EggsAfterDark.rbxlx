@@ -827,7 +827,7 @@ return EventsConfig
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.0.0",
+	Version = "3.0.1",
 	SchemaVersion = 2,
 
 	-- Cycle (seconds)
@@ -1285,6 +1285,19 @@ local GameInfo = {
 	},
 }
 
+-- Fill Source strings (shop vs mystery) once at load
+for _, r in GameInfo.Rarities do
+	if r.ShopDirect then
+		r.Source = "Egg Emporium shop"
+	elseif r.Rank and r.Rank <= 9 then
+		r.Source = "Arcane / Cosmic Mystery · Night Market · Events"
+	elseif r.Rank and r.Rank <= 13 then
+		r.Source = "Cosmic / Omega Mystery · Events"
+	else
+		r.Source = "Omega Mystery Egg · rare events"
+	end
+end
+
 function GameInfo.GetRarity(id: string)
 	for _, rarity in GameInfo.Rarities do
 		if rarity.Id == id then
@@ -1594,6 +1607,9 @@ local REMOTE_FUNCTIONS = {
 	"GetLeaderboards",
 	"UseFryingPan",
 	"BuyBlackMarket",
+	"GetLabEggs",
+	"RerollMutation",
+	"RedeemCode",
 }
 
 local Remotes = {}
@@ -1795,6 +1811,22 @@ WorldAttractions.Init({
 	DataService = DataService,
 })
 
+local LabService = require(script:WaitForChild("LabService"))
+LabService.Init({
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	DataService = DataService,
+	EggService = EggService,
+})
+
+local CodeService = require(script:WaitForChild("CodeService"))
+CodeService.Init({
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	EggService = EggService,
+	DataService = DataService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {
@@ -1893,7 +1925,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "Rebirth")
 	elseif prompt.Name == "OpenBlackMarketPrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
-	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
+	elseif prompt.Name == "OpenLabPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Lab")
+	elseif prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
 	-- EnterBlackMarket is handled by MapBlackMarket (teleport underground at night)
 	end
@@ -2559,6 +2593,87 @@ return CitySystems
       </Item>
       <Item class="ModuleScript" referent="16">
         <Properties>
+          <string name="Name">CodeService</string>
+          <string name="Source"><![CDATA[-- Promo codes (cash / luck / eggs). One redeem per code per player.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local CodeService = {}
+
+local PlayerService
+local PlotService
+local EggService
+local DataService
+
+local CODES = {
+	NEONNEST = { cash = 500, message = "Welcome to the Neon Nest! +$500" },
+	EGGCITY = { cash = 250, luck = 120, message = "Egg City tip — luck for 2 minutes + $250" },
+	YOLKING = { cash = 1000, message = "All hail brunch. +$1,000" },
+	DRAGON = { rarity = "Legendary", mutation = "Golden", message = "A Golden Legendary landed in your nest!" },
+	STREAK7 = { cash = 750, message = "Streak bonus code — +$750" },
+}
+
+function CodeService.Redeem(player: Player, raw: string): (boolean, string?)
+	if typeof(raw) ~= "string" then
+		return false, "Enter a code"
+	end
+	local code = string.upper((string.gsub(raw, "%s+", "")))
+	local def = CODES[code]
+	if not def then
+		return false, "Invalid code"
+	end
+	local profile = PlayerService.GetProfile(player)
+	if not profile then
+		return false, "No profile"
+	end
+	profile.RedeemedCodes = profile.RedeemedCodes or {}
+	if profile.RedeemedCodes[code] then
+		return false, "Already redeemed"
+	end
+	profile.RedeemedCodes[code] = true
+	DataService.MarkDirty(player)
+
+	if def.cash then
+		PlayerService.AddCash(player, def.cash)
+	end
+	if def.luck then
+		profile.LuckUntil = math.max(profile.LuckUntil or 0, workspace:GetServerTimeNow() + def.luck)
+		DataService.MarkDirty(player)
+	end
+	if def.rarity then
+		local plot = PlotService.GetPlot(player)
+		if plot then
+			local rarity = GameInfo.GetRarity(def.rarity)
+			local mut = def.mutation or "Normal"
+			EggService.CreateEggOnPlot(plot, def.rarity, mut, math.floor(rarity.BaseValue * 2))
+		else
+			PlayerService.AddCash(player, 400)
+		end
+	end
+	return true, def.message or "Code redeemed!"
+end
+
+function CodeService.Init(deps)
+	PlayerService = deps.PlayerService
+	PlotService = deps.PlotService
+	EggService = deps.EggService
+	DataService = deps.DataService
+
+	Remotes.Function("RedeemCode").OnServerInvoke = function(player, code)
+		local ok, message = CodeService.Redeem(player, code)
+		return { ok = ok, message = message }
+	end
+end
+
+return CodeService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
           <string name="Name">CollectionService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -2699,7 +2814,7 @@ return CollectionService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">CombatService</string>
           <string name="Source"><![CDATA[-- Frying Pan: non-lethal tag tool. Replaces proximity busting.
@@ -2830,7 +2945,7 @@ return CombatService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">CycleService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2942,7 +3057,7 @@ return CycleService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">DataService</string>
           <string name="Source"><![CDATA[--[[
@@ -3123,7 +3238,7 @@ return DataService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">EggService</string>
           <string name="Source"><![CDATA[local HttpService = game:GetService("HttpService")
@@ -3633,7 +3748,7 @@ return EggService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">EmporiumFX</string>
           <string name="Source"><![CDATA[-- Physical purchase ceremony at Egg Emporium: conveyor egg, flash, arm, announce.
@@ -3753,7 +3868,7 @@ return EmporiumFX
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">EventService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -4256,7 +4371,7 @@ return EventService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">HatchService</string>
           <string name="Source"><![CDATA[local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -4494,7 +4609,155 @@ return HatchService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
+        <Properties>
+          <string name="Name">LabService</string>
+          <string name="Source"><![CDATA[-- Mutation Lab: pay to re-roll an egg's mutation. Never worse; can fizzle.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameInfo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameInfo"))
+local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+local LabService = {}
+
+local PlayerService
+local PlotService
+local DataService
+local EggService
+
+local BASE_COST = 75
+
+local function labCost(currentMult: number): number
+	return math.floor(BASE_COST * (1 + currentMult))
+end
+
+function LabService.ListEggs(player: Player)
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return {}
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	if not folder then
+		return {}
+	end
+	local out = {}
+	for _, egg in folder:GetChildren() do
+		if egg:IsA("Model") then
+			local mut = Mutations.Get(egg:GetAttribute("Mutation") or "Normal")
+			table.insert(out, {
+				id = egg:GetAttribute("EggId"),
+				rarity = egg:GetAttribute("Rarity") or "Common",
+				mutation = mut.Id,
+				value = egg:GetAttribute("Value") or 0,
+				cost = labCost(mut.Multiplier),
+			})
+		end
+	end
+	return out
+end
+
+function LabService.Reroll(player: Player, eggId: string): (boolean, string?)
+	if typeof(eggId) ~= "string" or eggId == "" then
+		return false, "Pick an egg"
+	end
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return false, "Claim a nest first"
+	end
+	local folder = plot:FindFirstChild("Eggs")
+	if not folder then
+		return false, "No eggs"
+	end
+	local target: Model? = nil
+	for _, egg in folder:GetChildren() do
+		if egg:IsA("Model") and egg:GetAttribute("EggId") == eggId then
+			target = egg
+			break
+		end
+	end
+	if not target then
+		return false, "Egg not found"
+	end
+
+	local currentId = target:GetAttribute("Mutation") or "Normal"
+	local current = Mutations.Get(currentId)
+	local cost = labCost(current.Multiplier)
+	if not PlayerService.SpendCash(player, cost) then
+		return false, "Need " .. GameInfo.FormatCash(cost)
+	end
+
+	-- 22% fizzle — keep mutation, keep cash spent
+	if math.random() < 0.22 then
+		return true, "The tube fizzled… mutation unchanged. (Lab fee kept)"
+	end
+
+	-- Roll with boosted luck; reject if worse
+	local rolled = Mutations.Roll(nil, 2.5)
+	local newMut = Mutations.Get(rolled)
+	if newMut.Multiplier < current.Multiplier then
+		-- Try once more
+		rolled = Mutations.Roll(nil, 3)
+		newMut = Mutations.Get(rolled)
+	end
+	if newMut.Multiplier < current.Multiplier then
+		return true, "Lab held the line — wouldn't make it worse. Fee kept."
+	end
+	if newMut.Id == current.Id then
+		return true, "Same mutation again. Fee kept."
+	end
+
+	local rarityId = target:GetAttribute("Rarity") or "Common"
+	local rarity = GameInfo.GetRarity(rarityId)
+	local base = rarity.BaseValue
+	-- Preserve growth progress roughly: scale old value by mutation ratio
+	local oldValue = target:GetAttribute("Value") or base
+	local ratio = if current.Multiplier > 0 then oldValue / (base * current.Multiplier) else 1
+	local newValue = math.floor(base * newMut.Multiplier * math.max(1, ratio))
+	local slot = target:GetAttribute("SlotIndex")
+	local id = target:GetAttribute("EggId")
+
+	target:Destroy()
+	local fresh = EggService.CreateEggOnPlot(plot, rarityId, newMut.Id, newValue, slot, id)
+	if not fresh then
+		-- Emergency: refund and restore old
+		PlayerService.AddCash(player, cost)
+		EggService.CreateEggOnPlot(plot, rarityId, current.Id, oldValue, slot, id)
+		return false, "Lab glitch — refunded"
+	end
+
+	if EggService.SyncStealPrompts then
+		EggService.SyncStealPrompts()
+	end
+	if DataService then
+		DataService.MarkDirty(player)
+	end
+	Remotes.Event("EggUpdate"):FireClient(player, { action = "mutated", rarity = rarityId, mutation = newMut.Id })
+	return true, "Mutation upgraded → " .. newMut.DisplayName .. "!"
+end
+
+function LabService.Init(deps)
+	PlayerService = deps.PlayerService
+	PlotService = deps.PlotService
+	DataService = deps.DataService
+	EggService = deps.EggService
+
+	Remotes.Function("GetLabEggs").OnServerInvoke = function(player)
+		return LabService.ListEggs(player)
+	end
+
+	Remotes.Function("RerollMutation").OnServerInvoke = function(player, eggId)
+		local ok, message = LabService.Reroll(player, eggId)
+		return { ok = ok, message = message, eggs = LabService.ListEggs(player) }
+	end
+end
+
+return LabService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">LeaderboardService</string>
           <string name="Source"><![CDATA[local DataStoreService = game:GetService("DataStoreService")
@@ -4646,7 +4909,7 @@ return LeaderboardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">MapBlackMarket</string>
           <string name="Source"><![CDATA[-- Underground Black Market beneath the eastern Neon District.
@@ -4962,7 +5225,7 @@ return MapBlackMarket
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">MapBuildings</string>
           <string name="Source"><![CDATA[-- Four major plaza buildings with real interiors + interact pads.
@@ -5686,7 +5949,13 @@ function MapBuildings.Build(world: Folder)
 			Color = Color3.fromRGB(50, 45, 40),
 			CanCollide = false,
 		})
-		MapUtil.Label(plaque, rarity.Look or rarity.DisplayName, Color3.fromRGB(220, 210, 190), 2.5, 18)
+		MapUtil.Label(
+			plaque,
+			(rarity.Look or rarity.DisplayName) .. " · " .. (rarity.Source or ""),
+			Color3.fromRGB(220, 210, 190),
+			2.5,
+			18
+		)
 	end
 
 	-- Progress wall (live-updated by CollectionService)
@@ -5930,7 +6199,7 @@ return MapBuildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">MapDistricts</string>
           <string name="Source"><![CDATA[-- Emerald Gardens, Harbor, Crystal Caverns, Event Arena.
@@ -6719,7 +6988,7 @@ return MapDistricts
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">MapExtras</string>
           <string name="Source"><![CDATA[-- Sky Nest, sewers, secrets, ambient decorations.
@@ -7514,7 +7783,7 @@ return MapExtras
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">MapIsland</string>
           <string name="Source"><![CDATA[-- Island silhouette, ocean, cliffs, beaches, ring roads.
@@ -7832,7 +8101,7 @@ return MapIsland
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">MapLife</string>
           <string name="Source"><![CDATA[-- Living-city details: Neon District, shutters, moon, birds, guards, ship, countdown.
@@ -8417,7 +8686,7 @@ return MapLife
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">MapPlaza</string>
           <string name="Source"><![CDATA[-- Central Plaza — multi-level landmark with floating egg fountain.
@@ -8795,7 +9064,7 @@ return MapPlaza
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">MapPlots</string>
           <string name="Source"><![CDATA[-- Eight player plots at exact Egg City coordinates.
@@ -9561,7 +9830,7 @@ return MapPlots
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">MapUtil</string>
           <string name="Source"><![CDATA[-- Shared construction helpers for Egg City. Decorative parts default CanCollide=false.
@@ -9834,7 +10103,7 @@ return MapUtil
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">PlayerService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -10097,7 +10366,7 @@ return PlayerService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">PlotService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -10255,7 +10524,7 @@ return PlotService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">QuestService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10411,7 +10680,7 @@ return QuestService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">RebirthService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10542,7 +10811,7 @@ return RebirthService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">SecretsService</string>
           <string name="Source"><![CDATA[-- Claimable world secrets (one-time per player per server session + profile flag).
@@ -10693,7 +10962,7 @@ return SecretsService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">SecurityService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -10935,7 +11204,7 @@ return SecurityService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">StealService</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -11336,7 +11605,7 @@ return StealService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">TutorialService</string>
           <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11409,7 +11678,7 @@ return TutorialService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">WorldAttractions</string>
           <string name="Source"><![CDATA[--[[
@@ -12257,7 +12526,7 @@ return WorldAttractions
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">WorldBuilder</string>
           <string name="Source"><![CDATA[--[[
@@ -12578,21 +12847,21 @@ return WorldBuilder
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="44">
+  <Item class="SoundService" referent="46">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="45">
+  <Item class="StarterPlayer" referent="47">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="46">
+    <Item class="StarterPlayerScripts" referent="48">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="47">
+      <Item class="LocalScript" referent="49">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -12621,7 +12890,7 @@ InteractController.Start(Hud)
 print(string.format("[%s] client ready for %s — v%s", GameInfo.Name, Players.LocalPlayer.Name, GameInfo.Version))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">CombatController</string>
             <string name="Source"><![CDATA[-- Client helper: when swinging FryingPan, find nearest carrying thief and ask server.
@@ -12706,7 +12975,7 @@ return CombatController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[local Lighting = game:GetService("Lighting")
@@ -12853,7 +13122,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[local Players = game:GetService("Players")
@@ -13321,7 +13590,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">InteractController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13335,7 +13604,7 @@ function InteractController.Start(hud)
 		if typeof(panelName) ~= "string" then
 			return
 		end
-		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" then
+		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" or panelName == "Lab" or panelName == "Collection" then
 			hud.CloseAllPanels()
 			hud.TogglePanel(panelName)
 			if panelName == "Shop" then
@@ -13370,7 +13639,7 @@ return InteractController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13624,7 +13893,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">SoundController</string>
             <string name="Source"><![CDATA[--[[
@@ -13702,7 +13971,7 @@ return SoundController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">UIController</string>
             <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13900,7 +14169,44 @@ function UIController.Start(hud)
 		end
 	end
 
-	-- More: daily, rebirth, leaderboards, settings, tutorial skip
+	-- Mutation Lab
+	local labPanel, labBody, labClose = panelShell(gui, "LabPanel", "MUTATION LAB", Color3.fromRGB(180, 120, 255))
+	labClose.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
+	hud.RegisterPanel("Lab", labPanel)
+
+	local function refreshLab()
+		clearBody(labBody)
+		textRow(labBody, "Re-roll mutation — never worse, can fizzle", Color3.fromRGB(200, 180, 255))
+		local ok, eggs = pcall(function()
+			return Remotes.Function("GetLabEggs"):InvokeServer()
+		end)
+		if not (ok and eggs) or #eggs == 0 then
+			textRow(labBody, "No eggs in your nest", Color3.fromRGB(180, 180, 200))
+			return
+		end
+		for _, egg in eggs do
+			local label = string.format(
+				"%s · %s · %s — reroll %s",
+				tostring(egg.rarity),
+				tostring(egg.mutation),
+				GameInfo.FormatCash(egg.value or 0),
+				GameInfo.FormatCash(egg.cost or 75)
+			)
+			actionButton(labBody, label, Color3.fromRGB(50, 35, 80), function()
+				local ok2, result = pcall(function()
+					return Remotes.Function("RerollMutation"):InvokeServer(egg.id)
+				end)
+				if ok2 and result then
+					hud.Toast(result.message or "", result.ok and "success" or "error")
+					refreshLab()
+				end
+			end)
+		end
+	end
+
+	-- More: daily, rebirth, codes, leaderboards, settings
 	local morePanel, moreBody, moreClose = panelShell(gui, "MorePanel", "MORE", Color3.fromRGB(200, 160, 255))
 	moreClose.MouseButton1Click:Connect(function()
 		hud.CloseAllPanels()
@@ -13913,6 +14219,26 @@ function UIController.Start(hud)
 		actionButton(moreBody, "Claim Daily Reward", Color3.fromRGB(70, 50, 20), function()
 			local ok, result = pcall(function()
 				return Remotes.Function("ClaimDaily"):InvokeServer()
+			end)
+			if ok and result then
+				hud.Toast(result.message or "", result.ok and "success" or "error")
+			end
+		end)
+
+		textRow(moreBody, "Enter code in chat tip: use field below", Color3.fromRGB(180, 170, 210))
+		local codeBox = Instance.new("TextBox")
+		codeBox.Size = UDim2.new(1, 0, 0, 40)
+		codeBox.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+		codeBox.Font = Enum.Font.GothamBold
+		codeBox.TextScaled = true
+		codeBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+		codeBox.PlaceholderText = "CODE (e.g. NEONNEST)"
+		codeBox.Text = ""
+		codeBox.Parent = moreBody
+		Instance.new("UICorner", codeBox).CornerRadius = UDim.new(0, 8)
+		actionButton(moreBody, "Redeem Code", Color3.fromRGB(60, 50, 90), function()
+			local ok, result = pcall(function()
+				return Remotes.Function("RedeemCode"):InvokeServer(codeBox.Text)
 			end)
 			if ok and result then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
@@ -13977,6 +14303,9 @@ function UIController.Start(hud)
 			elseif upPanel.Visible then
 				refreshUpgrades()
 				task.wait(1)
+			elseif labPanel.Visible then
+				refreshLab()
+				task.wait(1)
 			elseif qPanel.Visible then
 				refreshQuests()
 				task.wait(1)
@@ -13995,13 +14324,13 @@ return UIController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="55">
+  <Item class="Workspace" referent="57">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Part" referent="56">
+    <Item class="Part" referent="58">
       <Properties>
         <string name="Name">Baseplate</string>
         <bool name="Anchored">true</bool>

@@ -129,6 +129,22 @@ WorldAttractions.Init({
 	DataService = DataService,
 })
 
+local LabService = require(script:WaitForChild("LabService"))
+LabService.Init({
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	DataService = DataService,
+	EggService = EggService,
+})
+
+local CodeService = require(script:WaitForChild("CodeService"))
+CodeService.Init({
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	EggService = EggService,
+	DataService = DataService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {
@@ -227,7 +243,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		Remotes.Event("OpenPanel"):FireClient(player, "Rebirth")
 	elseif prompt.Name == "OpenBlackMarketPrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "BlackMarket")
-	elseif prompt.Name == "OpenLabPrompt" or prompt.Name == "UpgradePrompt" then
+	elseif prompt.Name == "OpenLabPrompt" then
+		Remotes.Event("OpenPanel"):FireClient(player, "Lab")
+	elseif prompt.Name == "UpgradePrompt" then
 		Remotes.Event("OpenPanel"):FireClient(player, "Upgrades")
 	-- EnterBlackMarket is handled by MapBlackMarket (teleport underground at night)
 	end

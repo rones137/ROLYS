@@ -193,7 +193,44 @@ function UIController.Start(hud)
 		end
 	end
 
-	-- More: daily, rebirth, leaderboards, settings, tutorial skip
+	-- Mutation Lab
+	local labPanel, labBody, labClose = panelShell(gui, "LabPanel", "MUTATION LAB", Color3.fromRGB(180, 120, 255))
+	labClose.MouseButton1Click:Connect(function()
+		hud.CloseAllPanels()
+	end)
+	hud.RegisterPanel("Lab", labPanel)
+
+	local function refreshLab()
+		clearBody(labBody)
+		textRow(labBody, "Re-roll mutation — never worse, can fizzle", Color3.fromRGB(200, 180, 255))
+		local ok, eggs = pcall(function()
+			return Remotes.Function("GetLabEggs"):InvokeServer()
+		end)
+		if not (ok and eggs) or #eggs == 0 then
+			textRow(labBody, "No eggs in your nest", Color3.fromRGB(180, 180, 200))
+			return
+		end
+		for _, egg in eggs do
+			local label = string.format(
+				"%s · %s · %s — reroll %s",
+				tostring(egg.rarity),
+				tostring(egg.mutation),
+				GameInfo.FormatCash(egg.value or 0),
+				GameInfo.FormatCash(egg.cost or 75)
+			)
+			actionButton(labBody, label, Color3.fromRGB(50, 35, 80), function()
+				local ok2, result = pcall(function()
+					return Remotes.Function("RerollMutation"):InvokeServer(egg.id)
+				end)
+				if ok2 and result then
+					hud.Toast(result.message or "", result.ok and "success" or "error")
+					refreshLab()
+				end
+			end)
+		end
+	end
+
+	-- More: daily, rebirth, codes, leaderboards, settings
 	local morePanel, moreBody, moreClose = panelShell(gui, "MorePanel", "MORE", Color3.fromRGB(200, 160, 255))
 	moreClose.MouseButton1Click:Connect(function()
 		hud.CloseAllPanels()
@@ -206,6 +243,26 @@ function UIController.Start(hud)
 		actionButton(moreBody, "Claim Daily Reward", Color3.fromRGB(70, 50, 20), function()
 			local ok, result = pcall(function()
 				return Remotes.Function("ClaimDaily"):InvokeServer()
+			end)
+			if ok and result then
+				hud.Toast(result.message or "", result.ok and "success" or "error")
+			end
+		end)
+
+		textRow(moreBody, "Enter code in chat tip: use field below", Color3.fromRGB(180, 170, 210))
+		local codeBox = Instance.new("TextBox")
+		codeBox.Size = UDim2.new(1, 0, 0, 40)
+		codeBox.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+		codeBox.Font = Enum.Font.GothamBold
+		codeBox.TextScaled = true
+		codeBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+		codeBox.PlaceholderText = "CODE (e.g. NEONNEST)"
+		codeBox.Text = ""
+		codeBox.Parent = moreBody
+		Instance.new("UICorner", codeBox).CornerRadius = UDim.new(0, 8)
+		actionButton(moreBody, "Redeem Code", Color3.fromRGB(60, 50, 90), function()
+			local ok, result = pcall(function()
+				return Remotes.Function("RedeemCode"):InvokeServer(codeBox.Text)
 			end)
 			if ok and result then
 				hud.Toast(result.message or "", result.ok and "success" or "error")
@@ -269,6 +326,9 @@ function UIController.Start(hud)
 				task.wait(1)
 			elseif upPanel.Visible then
 				refreshUpgrades()
+				task.wait(1)
+			elseif labPanel.Visible then
+				refreshLab()
 				task.wait(1)
 			elseif qPanel.Visible then
 				refreshQuests()

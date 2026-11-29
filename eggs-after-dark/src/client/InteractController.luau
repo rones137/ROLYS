@@ -9,7 +9,7 @@ function InteractController.Start(hud)
 		if typeof(panelName) ~= "string" then
 			return
 		end
-		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" then
+		if panelName == "Shop" or panelName == "Bag" or panelName == "Upgrades" or panelName == "Quests" or panelName == "More" or panelName == "Lab" or panelName == "Collection" then
 			hud.CloseAllPanels()
 			hud.TogglePanel(panelName)
 			if panelName == "Shop" then

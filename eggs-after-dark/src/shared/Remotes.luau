@@ -36,6 +36,9 @@ local REMOTE_FUNCTIONS = {
 	"GetLeaderboards",
 	"UseFryingPan",
 	"BuyBlackMarket",
+	"GetLabEggs",
+	"RerollMutation",
+	"RedeemCode",
 }
 
 local Remotes = {}

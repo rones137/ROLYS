@@ -719,7 +719,13 @@ function MapBuildings.Build(world: Folder)
 			Color = Color3.fromRGB(50, 45, 40),
 			CanCollide = false,
 		})
-		MapUtil.Label(plaque, rarity.Look or rarity.DisplayName, Color3.fromRGB(220, 210, 190), 2.5, 18)
+		MapUtil.Label(
+			plaque,
+			(rarity.Look or rarity.DisplayName) .. " · " .. (rarity.Source or ""),
+			Color3.fromRGB(220, 210, 190),
+			2.5,
+			18
+		)
 	end
 
 	-- Progress wall (live-updated by CollectionService)

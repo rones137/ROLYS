@@ -3,7 +3,7 @@
 
 local GameInfo = {
 	Name = "Eggs After Dark",
-	Version = "3.0.0",
+	Version = "3.0.1",
 	SchemaVersion = 2,
 
 	-- Cycle (seconds)
@@ -460,6 +460,19 @@ local GameInfo = {
 		},
 	},
 }
+
+-- Fill Source strings (shop vs mystery) once at load
+for _, r in GameInfo.Rarities do
+	if r.ShopDirect then
+		r.Source = "Egg Emporium shop"
+	elseif r.Rank and r.Rank <= 9 then
+		r.Source = "Arcane / Cosmic Mystery · Night Market · Events"
+	elseif r.Rank and r.Rank <= 13 then
+		r.Source = "Cosmic / Omega Mystery · Events"
+	else
+		r.Source = "Omega Mystery Egg · rare events"
+	end
+end
 
 function GameInfo.GetRarity(id: string)
 	for _, rarity in GameInfo.Rarities do
