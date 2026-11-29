@@ -192,6 +192,26 @@ function SecurityService.RefreshNestVisuals(player: Player)
 			crystal.Color = Color3.fromRGB(160, 100, 255)
 			crystal.Material = Enum.Material.Neon
 			crystal.Parent = tierFolder
+			-- Mini dragon statue + floating pad
+			local dragon = Instance.new("Part")
+			dragon.Name = "TierDragon"
+			dragon.Anchored = true
+			dragon.CanCollide = false
+			dragon.Size = Vector3.new(6, 4, 10)
+			dragon.CFrame = pad.CFrame * CFrame.new(-18, 8, 0)
+			dragon.Color = Color3.fromRGB(80, 40, 120)
+			dragon.Material = Enum.Material.SmoothPlastic
+			dragon.Parent = tierFolder
+			local float = Instance.new("Part")
+			float.Name = "TierFloat"
+			float.Anchored = true
+			float.CanCollide = false
+			float.Size = Vector3.new(10, 1, 10)
+			float.CFrame = pad.CFrame * CFrame.new(0, 6, 12)
+			float.Color = Color3.fromRGB(120, 200, 255)
+			float.Material = Enum.Material.ForceField
+			float.Transparency = 0.4
+			float.Parent = tierFolder
 		end
 	end
 

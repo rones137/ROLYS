@@ -111,6 +111,14 @@ local EventsConfig = {
 			ChickenChaos = true,
 			Tint = Color3.fromRGB(255, 200, 80),
 		},
+		{
+			Id = "FreezeTag",
+			DisplayName = "FREEZE TAG",
+			Description = "Thieves vs defenders — get tagged and freeze!",
+			Weight = 8,
+			FreezeTag = true,
+			Tint = Color3.fromRGB(140, 220, 255),
+		},
 	},
 }
 

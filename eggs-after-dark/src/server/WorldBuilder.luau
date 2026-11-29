@@ -86,7 +86,7 @@ function WorldBuilder.Build()
 
 	-- Tag for debugging / tools
 	world:SetAttribute("MapName", "EggCity_TheNeonNest")
-	world:SetAttribute("MapVersion", 2)
+	world:SetAttribute("MapVersion", 4)
 
 	print("[EggsAfterDark] Building Egg City — Phase 1: Island & roads...")
 	local _, roads = MapIsland.Build(world)
@@ -130,7 +130,6 @@ function WorldBuilder.Build()
 		goldenSpot:SetAttribute("Interact", "GoldenEggSpot")
 	end
 
-	world:SetAttribute("MapVersion", 3)
 	print("[EggsAfterDark] Egg City build complete.")
 	return world
 end

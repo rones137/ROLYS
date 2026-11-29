@@ -109,6 +109,15 @@ BlackMarketService.Init({
 	DataService = DataService,
 })
 
+local CitySystems = require(script:WaitForChild("CitySystems"))
+CitySystems.Init({
+	CycleService = CycleService,
+	PlayerService = PlayerService,
+	PlotService = PlotService,
+	EggService = EggService,
+	LeaderboardService = LeaderboardService,
+})
+
 Remotes.Function("GetState").OnServerInvoke = function(player)
 	local plot = PlotService.GetPlot(player)
 	return {

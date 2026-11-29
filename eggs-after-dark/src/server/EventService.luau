@@ -16,9 +16,15 @@ local activeEvent = nil
 local goldenEgg = nil
 local eventParts: { Instance } = {}
 local kingRunning = false
+local freezeRunning = false
+local dragonDanger = false
 
 function EventService.GetActiveNightEvent()
 	return activeEvent
+end
+
+function EventService.IsDragonAwake(): boolean
+	return dragonDanger
 end
 
 local function clearEventParts()
@@ -252,6 +258,91 @@ local function startKingOfNest()
 	end)
 end
 
+local function startFreezeTag()
+	freezeRunning = true
+	Remotes.Event("Announcement"):FireAllClients({
+		kind = "event",
+		text = "FREEZE TAG — touch rivals in the ARENA to freeze them!",
+	})
+	local origin = arenaCenter()
+	task.spawn(function()
+		local frozenUntil: { [number]: number } = {}
+		while freezeRunning and activeEvent and activeEvent.FreezeTag do
+			local now = workspace:GetServerTimeNow()
+			local bodies = {}
+			for _, player in Players:GetPlayers() do
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if hrp and hum then
+					local inArena = (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - Vector3.new(origin.X, 0, origin.Z)).Magnitude < 55
+					if inArena then
+						table.insert(bodies, { player = player, hrp = hrp, hum = hum })
+					end
+					if frozenUntil[player.UserId] and frozenUntil[player.UserId] > now then
+						hum.WalkSpeed = 0
+					elseif frozenUntil[player.UserId] and frozenUntil[player.UserId] <= now then
+						frozenUntil[player.UserId] = nil
+						hum.WalkSpeed = 16
+					end
+				end
+			end
+			for i = 1, #bodies do
+				for j = i + 1, #bodies do
+					local a, b = bodies[i], bodies[j]
+					if (a.hrp.Position - b.hrp.Position).Magnitude < 5 then
+						-- tag the one not recently frozen
+						local victim = b
+						frozenUntil[victim.player.UserId] = now + 3
+						victim.hum.WalkSpeed = 0
+						Remotes.Event("Notify"):FireClient(victim.player, { kind = "error", text = "FROZEN 3s!" })
+						Remotes.Event("Notify"):FireClient(a.player, { kind = "success", text = "Tagged " .. victim.player.DisplayName })
+						PlayerService.AddCash(a.player, 5)
+					end
+				end
+			end
+			task.wait(0.35)
+		end
+		for _, player in Players:GetPlayers() do
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = 16
+			end
+		end
+	end)
+end
+
+local function startDragonDanger()
+	dragonDanger = true
+	task.spawn(function()
+		while dragonDanger and activeEvent and activeEvent.WakeDragon do
+			for _, player in Players:GetPlayers() do
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if hrp and hum then
+					-- Sky Nest danger bubble
+					if (hrp.Position - Vector3.new(0, 80, -330)).Magnitude < 55 then
+						hum.WalkSpeed = 9
+						if math.random() < 0.12 then
+							hum:TakeDamage(8)
+							Remotes.Event("Notify"):FireClient(player, {
+								kind = "error",
+								text = "The dragon stirs — get out or claim the egg!",
+							})
+						end
+					end
+				end
+			end
+			task.wait(1.5)
+		end
+		for _, player in Players:GetPlayers() do
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.WalkSpeed < 16 then
+				hum.WalkSpeed = 16
+			end
+		end
+	end)
+end
+
 function EventService.StartNightEvent()
 	clearEventParts()
 	activeEvent = EventsConfig.RollNightEvent()
@@ -293,6 +384,12 @@ function EventService.StartNightEvent()
 	if activeEvent.KingOfNest then
 		startKingOfNest()
 	end
+	if activeEvent.FreezeTag then
+		startFreezeTag()
+	end
+	if activeEvent.WakeDragon then
+		startDragonDanger()
+	end
 	if activeEvent.SpeedBoost then
 		for _, player in Players:GetPlayers() do
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -308,6 +405,8 @@ end
 
 function EventService.EndNightEvent()
 	kingRunning = false
+	freezeRunning = false
+	dragonDanger = false
 	clearGolden()
 	clearEventParts()
 	activeEvent = nil

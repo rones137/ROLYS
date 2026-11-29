@@ -94,6 +94,20 @@ local function fetch(storeName: string): { any }
 	return out
 end
 
+function LeaderboardService.GetCached(kind: string?): { any }
+	LeaderboardService.Refresh()
+	if kind == "Stolen" then
+		return cache.Stolen
+	elseif kind == "Level" then
+		return cache.Level
+	elseif kind == "Rebirths" then
+		return cache.Rebirths
+	elseif kind == "Discoveries" then
+		return cache.Discoveries
+	end
+	return cache.Cash
+end
+
 function LeaderboardService.Refresh()
 	if os.clock() - lastRefresh < 30 then
 		return cache
